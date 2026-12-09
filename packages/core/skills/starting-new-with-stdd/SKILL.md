@@ -18,7 +18,7 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ## 設計方針（重要）
 
 - **agent オーケストレーションはしない**。エージェントがメインセッションで手順を進める軽量ドライバー。
-- 立ち上げは判断主体のため、**人間を常にループに入れる**（アーキ判断・フォーマット策定・粒度は必ず確認）。
+- 立ち上げは判断主体のため、**人間を常にループに入れる**（アーキ判断・フォーマット策定・粒度はユーザーに確認する）。
 - 状態は立ち上げPLAN（`docs/common/plans/stdd-bootstrap.md`）にのみ持つ。本スキルはステートレス。
 - 新規は**最初から順行**（Spec → Test → 実装）。`reverse-engineering-*`（遡行）は使わない。
 
@@ -64,7 +64,7 @@ docs/common/plans/stdd-bootstrap.md
 ## 初回フロー（立ち上げPLAN が無いとき）
 
 1. **scaffold 確認**: `npx @careerchain/stdd init` の導入物（`.stdd.config.yml`・`.claude/`・`docs/`）が揃っているか点検。未導入なら `npx @careerchain/stdd init` を案内。
-2. **step 1（★人間判断・最優先）**: 下記「step 1」手順で**プロダクトコンセプトをヒアリング**し、最低 1 レスポンスを得る。技術スタック等の確認より先に必ず実施する。
+2. **step 1（★人間判断・最優先）**: 下記「step 1」手順で**プロダクトコンセプトをヒアリング**し、最低 1 レスポンスを得る。技術スタック等の確認より先に実施する。
 3. **step 2（アプリ骨組み）**: 下記「step 2」手順で stack 固有の骨組み生成を対話駆動。step 1 で得たコンセプトを stack 選定の判断材料に使う。
 4. **step 3（★人間判断）**: `documenting-requirements` で `docs/common/REQUIREMENTS.md` を、`documenting-tech-specs` で `docs/common/ARCHITECTURE.md` を**前方設計**（step 1 のコンセプトを起点に、仮説として埋める）。
 5. **step 4（★人間判断）**: P0 コア機能を 1 つ選び、順行で feature spec を作る。
@@ -85,7 +85,7 @@ docs/common/plans/stdd-bootstrap.md
 
 ## step 1: プロダクトコンセプトのヒアリング（詳細）
 
-**最初に必ず実施する**。技術スタック・骨組み・common ドキュメントなどあらゆる確認の**前に**ユーザーから 1 レスポンスを得る。
+**最初に実施する**（コンセプトが決まらないと、技術スタックや骨組みの判断の基準が無いため）。技術スタック・骨組み・common ドキュメントなどあらゆる確認の**前に**ユーザーから 1 レスポンスを得る。
 ここで得た内容は step 2（stack 選定の判断材料）と step 3（common 階層の前方設計の起点）の双方に流す。
 
 ### 1-1. 何を聞くか
@@ -98,7 +98,7 @@ docs/common/plans/stdd-bootstrap.md
 ### 1-2. 進める条件（重要）
 
 - **最低 1 レスポンス**を得たら、その**詳細度に関わらず**次ステップへ進む。追加質問で深掘りしない。
-- 不足は step 3（common 階層の前方設計）以降で**仮説**として補う。仮説には必ず**要確認マーカー**を添えてユーザーに是非を確認させ、feature 開発で検証して更新する（→ [要確認マーカー](../documenting-requirements/SKILL.md)）。
+- 不足は step 3（common 階層の前方設計）以降で**仮説**として補う。仮説には**要確認マーカー**を添えてユーザーに是非を確認させ、feature 開発で検証して更新する（→ [要確認マーカー](../documenting-requirements/SKILL.md)）。
 
 ### 1-3. 記録
 
@@ -160,7 +160,7 @@ docs/common/plans/stdd-bootstrap.md
 ## 守ること
 
 - **一度に 1 ステップ**。複数 feature を無確認で連続処理しない。
-- **★ポイントでは必ず停止**してユーザーに聞く（アーキ判断・粒度・フォーマット）。
+- **★ポイントでは停止**してユーザーに聞く（アーキ判断・粒度・フォーマット）。
 - common 階層は**前方設計＝仮説**。作り込みすぎず、feature 開発で検証して更新する。確定しない箇所は**章を省略せず**、**要確認マーカー**（`**⚠️要確認**｜仮説: … ／確認: …`）を仮説とセットで置いて網羅性を保つ。構文の SSoT は [documenting-requirements SKILL「要確認マーカー」](../documenting-requirements/SKILL.md)。
 - 立ち上げPLAN 以外に進捗・履歴を持たない（SSOT 原則。spec 本体に「今回」「変更前」等を書かない）。
 - 遡行スキル（`reverse-engineering-*`）は使わない（新規にはコードが無い）。

@@ -1,6 +1,6 @@
 ### 必須チェック: 禁止語の grep
 
-レビュー対象の文書全体に対して以下を grep し、**1件でもヒットしたら必ず指摘する**（正本は `documenting-requirements` の Self-check）:
+レビュー対象の文書全体に対して以下を grep し、**1件でもヒットしたら指摘する**（正本は `documenting-requirements` の Self-check）:
 
 ```
 # 履歴・経緯・過程の記述

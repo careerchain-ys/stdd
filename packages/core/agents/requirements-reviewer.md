@@ -25,7 +25,7 @@ model: opus
 
 ## 最優先レビュー観点: SSOT原則違反の検出
 
-⚠️ **REQUIREMENTS.md は「現在の最新仕様」のみを記述する SSOT でなければならない**。履歴・経緯・issue への言及・「今回の変更」を含むものは必ず指摘にする。
+**REQUIREMENTS.md は「現在の最新仕様」のみを記述する SSOT である**。履歴・経緯・issue への言及・「今回の変更」を含むものは程度を問わず指摘にする。
 
 詳細は `.claude/skills/documenting-requirements/SKILL.md`「絶対ルール: SSOT原則」を参照。
 
@@ -44,7 +44,7 @@ model: opus
 
 ---
 
-## 必ず指摘にするもの
+## 程度を問わず指摘にするもの
 
 - SSOT 原則の違反（禁止語のヒット・履歴や経緯・issue への言及）。1 件でもあれば指摘にする
 
@@ -81,7 +81,7 @@ model: opus
 
 ## 事前確認
 
-レビュー前に必ず以下を読む:
+レビュー前に以下を読む:
 
 - `AGENTS.md / CLAUDE.md` の規約（存在する場合のみ）
 - `.claude/docs/coding-conventions.md`（存在する場合のみ）
