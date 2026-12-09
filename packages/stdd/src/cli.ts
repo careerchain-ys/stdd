@@ -198,10 +198,10 @@ async function runInit(args: string[]): Promise<void> {
   if (result.models) {
     console.log("");
     if (result.models.applied.length > 0) {
-      console.log(`  agent のモデル（.stdd.config.yml の models.agents。Claude のみ）: ${result.models.applied.join(", ")}`);
+      console.log(`  agent のモデルと effort（.stdd.config.yml の models.agents・models.effort。Claude のみ）: ${result.models.applied.join(", ")}`);
     }
     if (result.models.unknown.length > 0) {
-      console.log(`  ⚠ models.agents に配布物に無い agent があります（無視しました）: ${result.models.unknown.join(", ")}`);
+      console.log(`  ⚠ models.agents・models.effort に配布物に無い agent があります（無視しました）: ${result.models.unknown.join(", ")}`);
     }
   }
   if (result.exclusions.detected.length > 0) {

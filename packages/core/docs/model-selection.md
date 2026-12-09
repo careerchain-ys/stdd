@@ -77,6 +77,30 @@ models:
 - `models.mechanical` は、skill の手順で機械的な作業を subagent に任せるときに、その subagent に渡すモデルである
   （Claude Code の Agent ツールの `model` 引数）。`inherit` のときは `model` を渡さない。
 
+### 3.1 推論の強さ（effort）
+
+agent がどれだけ深く考えて作業するかは、指示の文言ではなく effort で決める。`models.effort` に agent ごとの段階
+（`low` / `medium` / `high` / `xhigh` / `max`）を書くと、`stdd init` が Claude 向けの agent の定義に `effort` の行を書く。
+
+```yaml
+models:
+  agents:
+    code-reviewer: opus
+  effort:            # agent ごとの effort。書かなかった agent には effort の行を書かない
+    code-reviewer: high
+```
+
+- **既定では effort を書かない。** 書かない agent は、メインの会話と同じモデルならセッションの effort で、
+  違うモデルならそのモデルの既定の effort で動く。各モデルの既定の段階は変わるので、この章には書かない
+  （公式のモデルの設定のページで確かめる）。
+- **reviewer の出力が浅い、見落としが続くと感じたら、指示を足す前に effort を上げる。** 「必ず」「注意して」のような
+  強調の言葉は効き方が較正されておらず、使用量だけを増やしやすい（`docs/config-driven-authoring.md` §11）。
+  effort を上げても変わらないときに、モデルを上げるか（§2.1）、指示を見直す。
+- 上げたら §5 の方法で前後を比べる。使用量が増えて見落としが減らなければ戻す。
+- 環境変数 `CLAUDE_CODE_EFFORT_LEVEL` は agent の定義の `effort` より優先される。導入先で一律に固定したいときはそちらを使う。
+- モデルが対応していない段階は、対応している範囲の最も高い段階に下がる。
+- Codex 向けの生成物には effort を出力しない（モデルと組で決めるもので、モデルを出力しないため）。
+
 ## 4. skill の手順での任せ方
 
 - 広い範囲のファイル検索や、コードの所在の調査は、Claude Code の組み込みの検索用 subagent（Explore）で足りるならそれを使う。
@@ -94,5 +118,5 @@ models:
 
 ## 6. 対象外
 
-- Codex 向けのモデルの対応表。
-- 推論の強さ（effort）の設定。必要になったら別に検討する。
+- Codex 向けのモデルと effort の対応表。
+- skill（`SKILL.md`）の frontmatter の effort。skill はメインのセッションの手順であり、強さはセッションの effort に従う。

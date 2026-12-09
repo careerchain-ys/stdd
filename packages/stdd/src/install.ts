@@ -85,13 +85,13 @@ export interface InstallResult {
   docs: FileAction;
   /** 除外の記録。 */
   exclusions: ExclusionReport;
-  /** `.stdd.config.yml` の `models.agents` の反映結果（Claude のみ。設定が無ければ省略）。 */
+  /** `.stdd.config.yml` の `models.agents` / `models.effort` の反映結果（Claude のみ。設定が無ければ省略）。 */
   models?: ModelOverrideReport;
 }
 
 /** agent のモデルの上書きの反映結果。 */
 export interface ModelOverrideReport {
-  /** 上書きを書いた agent（`<name>: <alias>`）。 */
+  /** 上書きを書いた agent（`<name>: <alias>` / `<name>: effort <level>`）。 */
   applied: string[];
   /** 配布物に無い agent の名前（設定の誤りの疑い）。 */
   unknown: string[];
@@ -118,6 +118,8 @@ const AGENTS_MARK_BEGIN = "<!-- STDD:BEGIN spec-first -->";
 const AGENTS_MARK_END = "<!-- STDD:END spec-first -->";
 /** agent の model に書けるモデルの別名（packages/core/docs/model-selection.md）。モデルの ID は許さない。 */
 export const MODEL_ALIASES = ["inherit", "opus", "sonnet", "haiku", "fable"] as const;
+/** agent の effort に書ける段階（Claude Code の subagent の frontmatter の effort。packages/core/docs/model-selection.md §3）。 */
+export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 /** manifest.json に記録する 1 ファイル分のエントリ。 */
 interface ManifestEntry {
@@ -231,15 +233,15 @@ export async function install(opts: InstallOptions): Promise<InstallResult> {
     exclusions: { recorded: [], detected: [], file: toPosix(EXCLUSIONS_REL) },
   };
 
-  const modelOverrides = agents.includes("claude") ? await readModelOverrides(targetDir) : {};
+  const overrides = agents.includes("claude") ? await readModelOverrides(targetDir) : { model: {}, effort: {} };
 
   if (agents.includes("claude")) {
-    const merged = await mergeClaude(assetsRoot, targetDir, overwriteClaude, version, state, modelOverrides);
+    const merged = await mergeClaude(assetsRoot, targetDir, overwriteClaude, version, state, overrides);
     result.settings = await mergeSettingsFile(assetsRoot, targetDir, state, merged.manifest);
     await writeManifest(merged.manifestAbs, merged.manifest.files, version, merged.manifest.settingsHooks);
     result.claude = merged.summary;
     result.mcp = await installMcp(assetsRoot, targetDir);
-    if (Object.keys(modelOverrides).length > 0) result.models = merged.models;
+    if (Object.keys(overrides.model).length + Object.keys(overrides.effort).length > 0) result.models = merged.models;
   }
 
   if (agents.includes("codex")) {
@@ -474,7 +476,7 @@ async function mergeClaude(
   overwrite: boolean,
   version: string,
   state: ExclusionState,
-  modelOverrides: Record<string, string> = {},
+  overrides: AgentOverrides = { model: {}, effort: {} },
 ): Promise<TreeMergeResult & { models: ModelOverrideReport }> {
   const src = path.join(assetsRoot, CLAUDE_DIR);
   const dst = path.join(targetDir, CLAUDE_DIR);
@@ -484,17 +486,26 @@ async function mergeClaude(
   const specs: FileSpec[] = shipped.map((rel) => {
     const agent = /^agents\/([^/]+)\.md$/.exec(rel)?.[1];
     if (agent) shippedAgents.add(agent);
-    const model = agent ? modelOverrides[agent] : undefined;
+    const model = agent ? overrides.model[agent] : undefined;
+    const effort = agent ? overrides.effort[agent] : undefined;
     if (agent && model) models.applied.push(`${agent}: ${model}`);
+    if (agent && effort) models.applied.push(`${agent}: effort ${effort}`);
+    const rewrite = (md: string) => {
+      let out = model ? setAgentModel(md, model) : md;
+      if (effort) out = setAgentEffort(out, effort);
+      return out;
+    };
     return {
       rel,
       srcAbs: path.join(src, toNative(rel)),
       dstAbs: path.join(dst, toNative(rel)),
-      // モデルの上書きは Claude の agent の定義だけに書く（Codex の生成物にはモデルを出さない）。
-      transform: model ? (content: Buffer) => Buffer.from(setAgentModel(content.toString("utf8"), model)) : undefined,
+      // モデルと effort の上書きは Claude の agent の定義だけに書く（Codex の生成物には出さない）。
+      transform: model || effort ? (content: Buffer) => Buffer.from(rewrite(content.toString("utf8"))) : undefined,
     };
   });
-  models.unknown = Object.keys(modelOverrides).filter((n) => !shippedAgents.has(n)).sort();
+  models.unknown = [...new Set([...Object.keys(overrides.model), ...Object.keys(overrides.effort)])]
+    .filter((n) => !shippedAgents.has(n))
+    .sort();
   models.applied.sort();
   const manifestAbs = path.join(targetDir, CLAUDE_MANIFEST_REL);
   const merged = await mergeManagedTree(
@@ -511,24 +522,50 @@ async function mergeClaude(
 
 // ---- モデルの上書き（Claude のみ） -------------------------------------------
 
-/** 導入先の `.stdd.config.yml` から `models.agents` を読む。ファイルが無ければ空。 */
-async function readModelOverrides(targetDir: string): Promise<Record<string, string>> {
+/** agent ごとのモデルと effort の上書き。 */
+interface AgentOverrides {
+  model: Record<string, string>;
+  effort: Record<string, string>;
+}
+
+/** 導入先の `.stdd.config.yml` から `models.agents` と `models.effort` を読む。ファイルが無ければ空。 */
+async function readModelOverrides(targetDir: string): Promise<AgentOverrides> {
   let text: string;
   try {
     text = await fs.readFile(path.join(targetDir, CONFIG_FILE), "utf8");
   } catch (err) {
-    if (isErrnoCode(err, "ENOENT")) return {};
+    if (isErrnoCode(err, "ENOENT")) return { model: {}, effort: {} };
     throw err;
   }
-  return parseAgentModelOverrides(text);
+  return { model: parseAgentModelOverrides(text), effort: parseAgentEffortOverrides(text) };
 }
 
 /**
  * `.stdd.config.yml` の本文から `models.agents` の対応（agent の名前 → モデルの別名）を取り出す。
- * 依存を持たないため、この形（ブロック記法の 2 段の対応）だけを読む軽量の読み取りにとどめる。
  * 値が別名でなければ InstallError（モデルの ID を書いた誤りを導入時に止める）。
  */
 export function parseAgentModelOverrides(yaml: string): Record<string, string> {
+  return parseModelsMap(yaml, "agents", MODEL_ALIASES, "モデルの別名");
+}
+
+/**
+ * `.stdd.config.yml` の本文から `models.effort` の対応（agent の名前 → effort の段階）を取り出す。
+ * 値が段階でなければ InstallError。
+ */
+export function parseAgentEffortOverrides(yaml: string): Record<string, string> {
+  return parseModelsMap(yaml, "effort", EFFORT_LEVELS, "effort の段階");
+}
+
+/**
+ * `models.<section>` の対応（agent の名前 → 値）を取り出す。
+ * 依存を持たないため、この形（ブロック記法の 2 段の対応）だけを読む軽量の読み取りにとどめる。
+ */
+function parseModelsMap(
+  yaml: string,
+  section: string,
+  allowed: readonly string[],
+  label: string,
+): Record<string, string> {
   const out: Record<string, string> = {};
   const lines = yaml.split(/\r?\n/);
   const indentOf = (line: string) => line.length - line.trimStart().length;
@@ -537,19 +574,20 @@ export function parseAgentModelOverrides(yaml: string): Record<string, string> {
 
   let i = lines.findIndex((l) => /^models:\s*(#.*)?$/.test(l));
   if (i === -1) return out;
-  let agentsIndent = -1;
+  const header = new RegExp(`^\\s*${section}:\\s*(#.*)?$`);
+  let sectionIndent = -1;
   for (i += 1; i < lines.length; i++) {
     const line = lines[i];
     if (isBlank(line)) continue;
     const indent = indentOf(line);
     if (indent === 0) break; // models の外に出た
-    if (agentsIndent === -1) {
-      if (/^\s*agents:\s*(#.*)?$/.test(line)) agentsIndent = indent;
+    if (sectionIndent === -1) {
+      if (header.test(line)) sectionIndent = indent;
       continue;
     }
-    if (indent <= agentsIndent) {
-      agentsIndent = -1;
-      if (/^\s*agents:\s*(#.*)?$/.test(line)) agentsIndent = indent;
+    if (indent <= sectionIndent) {
+      sectionIndent = -1;
+      if (header.test(line)) sectionIndent = indent;
       continue;
     }
     const m = /^\s*([^:#\s][^:]*):\s*(.*)$/.exec(line);
@@ -557,11 +595,11 @@ export function parseAgentModelOverrides(yaml: string): Record<string, string> {
     const name = strip(m[1]);
     const value = strip(m[2]);
     if (!EXCLUSION_NAME.test(name)) {
-      throw new InstallError(`${CONFIG_FILE} の models.agents の名前が不正です: ${name}`);
+      throw new InstallError(`${CONFIG_FILE} の models.${section} の名前が不正です: ${name}`);
     }
-    if (!(MODEL_ALIASES as readonly string[]).includes(value)) {
+    if (!allowed.includes(value)) {
       throw new InstallError(
-        `${CONFIG_FILE} の models.agents.${name} はモデルの別名（${MODEL_ALIASES.join(" / ")}）で書いてください: ${value}`,
+        `${CONFIG_FILE} の models.${section}.${name} は${label}（${allowed.join(" / ")}）で書いてください: ${value}`,
       );
     }
     out[name] = value;
@@ -571,10 +609,20 @@ export function parseAgentModelOverrides(yaml: string): Record<string, string> {
 
 /** agent の定義（frontmatter + 本文）の `model` の行を書き換える。行が無ければ frontmatter の末尾に足す。 */
 export function setAgentModel(md: string, model: string): string {
+  return setFrontmatterField(md, "model", model);
+}
+
+/** agent の定義の `effort` の行を書き換える。行が無ければ frontmatter の末尾に足す。 */
+export function setAgentEffort(md: string, effort: string): string {
+  return setFrontmatterField(md, "effort", effort);
+}
+
+function setFrontmatterField(md: string, key: string, value: string): string {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(md);
   if (!m) return md;
   const block = m[1];
-  const next = /^model:.*$/m.test(block) ? block.replace(/^model:.*$/m, `model: ${model}`) : `${block}\nmodel: ${model}`;
+  const line = new RegExp(`^${key}:.*$`, "m");
+  const next = line.test(block) ? block.replace(line, () => `${key}: ${value}`) : `${block}\n${key}: ${value}`;
   return md.slice(0, m.index) + m[0].replace(block, () => next) + md.slice(m.index + m[0].length);
 }
 

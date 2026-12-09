@@ -7,7 +7,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { install, mergeSettings, parseAgentModelOverrides, setAgentModel } from "../dist/install.js";
+import { install, mergeSettings, parseAgentEffortOverrides, parseAgentModelOverrides, setAgentEffort, setAgentModel } from "../dist/install.js";
 
 const MANIFEST_REL = path.join(".claude", ".stdd", "manifest.json");
 const CODEX_MANIFEST_REL = path.join(".stdd", "codex-manifest.json");
@@ -684,4 +684,38 @@ test("setAgentModel: model の行を書き換え、無ければ frontmatter に�
     setAgentModel("---\nname: a\n---\nmodel: x\n", "opus"),
     "---\nname: a\nmodel: opus\n---\nmodel: x\n",
   );
+});
+
+test("models.effort は Claude の agent の定義に effort の行を足し、model の上書きと併用できる", async () => {
+  const assets = await makeModelAssets();
+  const target = await makeTarget();
+  await writeConfig(target, "models:\n  agents:\n    implementer: opus\n  effort:\n    implementer: high  # 浅いので上げる\n    missing-agent: low\n");
+
+  const result = await install(baseOpts(target, assets, { agents: ["claude", "codex"] }));
+
+  const md = await read(path.join(target, ".claude", "agents", "implementer.md"));
+  assert.equal(md, AGENT_MD.replace("model: inherit", "model: opus\neffort: high"));
+  assert.equal(await read(path.join(target, ".codex", "agents", "implementer.toml")), CODEX_TOML);
+  assert.deepEqual(result.models, {
+    applied: ["implementer: effort high", "implementer: opus"],
+    unknown: ["missing-agent"],
+  });
+});
+
+test("models.effort に段階でない値を書くと導入を止める", async () => {
+  const assets = await makeModelAssets();
+  const target = await makeTarget();
+  await writeConfig(target, "models:\n  effort:\n    implementer: ultra\n");
+  await assert.rejects(install(baseOpts(target, assets)), /effort の段階/);
+});
+
+test("parseAgentEffortOverrides: models.effort の対応だけを読む", () => {
+  const yaml = ["models:", "  agents:", "    qa-engineer: sonnet", "  effort:", "    code-reviewer: xhigh", "plugins: []"].join("\n");
+  assert.deepEqual(parseAgentEffortOverrides(yaml), { "code-reviewer": "xhigh" });
+  assert.deepEqual(parseAgentModelOverrides(yaml), { "qa-engineer": "sonnet" });
+});
+
+test("setAgentEffort: effort の行を書き換え、無ければ frontmatter に足す", () => {
+  assert.equal(setAgentEffort(AGENT_MD, "high"), AGENT_MD.replace("model: inherit", "model: inherit\neffort: high"));
+  assert.equal(setAgentEffort("---\nname: a\neffort: low\n---\n", "max"), "---\nname: a\neffort: max\n---\n");
 });

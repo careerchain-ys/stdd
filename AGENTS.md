@@ -63,6 +63,7 @@ stdd 本体はランタイムコードを含まないため、伝統的なビル
 | レビューの起動の形の判定の検証 | `bash test/review-runner.test.sh`（agent teams が使えるかの判定。settings の env・環境変数・Codex を確かめる） |
 | agent の役割の検査 | `node --test test/agent-roles.test.mjs`（配る agent が書き込みの道具を持たないか。基準は `packages/core/docs/skill-and-agent.md`） |
 | モデルの使い分けの検査 | `node --test test/model-selection.test.mjs`（agent の既定が章 §2 の表どおり・Codex の生成物にモデルが無い・別名の一覧が生成器と導入コマンドと schema で一致することを確かめる。設定の上書きの振る舞いは `packages/stdd` の `npm test`） |
+| skill / agent の強調の言葉の検査 | `node --test test/harness-wording.test.mjs`（「必ず」「絶対に」や IMPORTANT などを書いていないか。規約は `docs/config-driven-authoring.md` §11） |
 | skill / agent の文字数の検査 | `npm run check:harness-size`（1 本あたりの上限と総量の基準値。規約は `docs/config-driven-authoring.md` §7。スクリプトのテストは `node --test test/harness-size.test.mjs`） |
 | 設計書の構造定義の検査 | `node --test test/doc-structure.test.mjs`（テンプレートの章名・列名・版の宣言が `documenting-tech-specs/references/doc-structure.json` と一致するか） |
 | 改修の伝播と転記の検査の検証 | `bash test/spec-propagation.test.sh` / `bash test/state-claims.test.sh`（依存関係から直す文書を出すこと・古い記述の残りの検出・転記の検出と、STDD 自身の skill・agent・規約に転記が無いことを確かめる） |
