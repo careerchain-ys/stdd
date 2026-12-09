@@ -74,3 +74,29 @@ test("モデルの別名の一覧が生成器・導入コマンド・schema で�
   assert.ok(enumValues.includes("inherit"));
   assert.ok(enumValues.every((v) => !v.startsWith("claude-")));
 });
+
+test("effort の段階の一覧が生成器・導入コマンド・schema で一致する", async () => {
+  const build = aliasesIn(
+    await fs.readFile(path.join(repoRoot, "scripts", "build-adapters.mjs"), "utf8"),
+    /const EFFORT_LEVELS = \[([^\]]*)\]/,
+  );
+  const install = aliasesIn(
+    await fs.readFile(path.join(repoRoot, "packages", "stdd", "src", "install.ts"), "utf8"),
+    /export const EFFORT_LEVELS = \[([^\]]*)\]/,
+  );
+  const schema = JSON.parse(
+    await fs.readFile(path.join(repoRoot, "packages", "core", "schema", ".stdd.config.schema.json"), "utf8"),
+  );
+  const enumValues = schema.$defs.effortLevel.enum;
+  assert.deepEqual(build, enumValues);
+  assert.deepEqual(install, enumValues);
+  assert.deepEqual(schema.properties.models.properties.effort.additionalProperties, { $ref: "#/$defs/effortLevel" });
+});
+
+test("Codex 向けの agent の生成物には effort を出力しない", async () => {
+  for (const name of await agentNames()) {
+    const toml = await fs.readFile(path.join(repoRoot, ".codex", "agents", `${name}.toml`), "utf8");
+    const head = toml.slice(0, toml.indexOf("developer_instructions"));
+    assert.doesNotMatch(head, /effort/m, name);
+  }
+});

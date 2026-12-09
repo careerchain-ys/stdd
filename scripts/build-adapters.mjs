@@ -91,12 +91,17 @@ async function planClaudeView() {
  * モデルの ID は新しいモデルが出るたびに古くなるため書かない。導入先の上書き（models.agents）も同じ値の集合。
  */
 const MODEL_ALIASES = ["inherit", "opus", "sonnet", "haiku", "fable"];
+/** agent の effort に書ける段階（任意。model-selection.md §3）。Codex の生成物には出さない。 */
+const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"];
 
 function assertModelAlias(md, rel) {
   const { data } = parseFrontmatter(md);
   if (data.model === undefined) throw new Error(`agent frontmatter に model がありません（packages/core/docs/model-selection.md §2）: ${rel}`);
   if (!MODEL_ALIASES.includes(data.model.trim())) {
     throw new Error(`agent の model はモデルの別名（${MODEL_ALIASES.join(" / ")}）で書く: ${rel}: ${data.model}`);
+  }
+  if (data.effort !== undefined && !EFFORT_LEVELS.includes(data.effort.trim())) {
+    throw new Error(`agent の effort は段階（${EFFORT_LEVELS.join(" / ")}）で書く: ${rel}: ${data.effort}`);
   }
 }
 
@@ -256,6 +261,7 @@ function agentMdToToml(md, rel) {
   ];
   if (mcpServers.length > 0) lines.push(`mcp_servers = [${mcpServers.map((s) => `"${s}"`).join(", ")}]`);
   // model は Claude 固有名（opus 等）で Codex のモデル ID ではないため意図的に出力しない（session 既定を継承）。
+  // effort もモデルと組で決めるものなので、同じ理由で出力しない。
   lines.push("developer_instructions = '''", instr.replace(/\n$/, ""), "'''", "");
   return lines.join("\n");
 }

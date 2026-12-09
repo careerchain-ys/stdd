@@ -615,7 +615,7 @@
     },
     "models": {
       "type": "object",
-      "description": "Model selection for Claude Code only (packages/core/docs/model-selection.md). Values are model aliases, never model IDs. Codex outputs are not affected. Optional.",
+      "description": "Model and effort selection for Claude Code only (packages/core/docs/model-selection.md). Values are model aliases, never model IDs. Codex outputs are not affected. Optional.",
       "additionalProperties": false,
       "properties": {
         "agents": {
@@ -623,6 +623,12 @@
           "description": "Per-agent model override, keyed by agent name (e.g. qa-engineer). Applied to the 'model' line of .claude/agents/<name>.md when 'stdd init' runs. Agents not listed keep the shipped default (see model-selection.md §2).",
           "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
           "additionalProperties": { "$ref": "#/$defs/modelAlias" }
+        },
+        "effort": {
+          "type": "object",
+          "description": "Per-agent effort override, keyed by agent name. Written as the 'effort' line of .claude/agents/<name>.md when 'stdd init' runs. Agents not listed have no effort line and run at the session level (same model as the main conversation) or the model's default (see model-selection.md §3). Raise effort before adding instructions when a reviewer's output looks shallow.",
+          "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "additionalProperties": { "$ref": "#/$defs/effortLevel" }
         },
         "mechanical": {
           "$ref": "#/$defs/modelAlias",
@@ -666,6 +672,11 @@
       "type": "string",
       "enum": ["inherit", "opus", "sonnet", "haiku", "fable"],
       "description": "Claude Code model alias. 'inherit' uses the main conversation's model. Model IDs are not allowed because they go stale when new models ship."
+    },
+    "effortLevel": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "xhigh", "max"],
+      "description": "Claude Code effort level for a subagent. Levels a model does not support fall back to the highest supported level at or below the one set."
     }
   }
 }
