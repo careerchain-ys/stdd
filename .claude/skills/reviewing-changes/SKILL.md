@@ -99,7 +99,7 @@ bash <create-pr>/scripts/pr-telemetry.sh mark review end
 - 処置が「見送り可」は、直すか、`defer --id <ID> --reason <理由>` で見送る。
 - 修正が局所的（1 つの論点で、ほかの振る舞いに及ばない）なら、回し直さずに 6 へ進んでよい。
   修正が複数の論点にまたがる、設計を変えた、新しいファイルを足した、のどれかなら、**修正の受け入れ検査**を
-  してから 2 に戻る。ラウンドの数に上限は設けない。
+  してから 2 に戻る。ラウンドは既定で 3 回まで（`review.max_rounds`）。上限に達したら [references/fixing.md](references/fixing.md) §4 のとおりユーザーに判断を仰ぐ。
 
 ## 6. ゲートを通して PR を作る
 

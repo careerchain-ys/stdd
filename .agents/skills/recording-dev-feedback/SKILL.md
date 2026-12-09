@@ -102,7 +102,7 @@ bash <skill_dir>/scripts/dev-feedback.sh file \
 
 ## 5. 棚卸しの終了を記録する
 
-**0 件でも必ず実行する。** 上限で起票しなかった件数を渡す。
+**0 件でも実行する**（記録が無いと、棚卸しをしなかった PR と区別できない）。上限で起票しなかった件数を渡す。
 
 ```bash
 bash <skill_dir>/scripts/dev-feedback.sh triage --skipped <上限で起票しなかった件数>

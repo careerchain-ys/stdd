@@ -5,8 +5,10 @@
 #   review-ledger.sh [--root <dir>] [--base <ref>] <command> [args]
 #
 #   plan                       差分から、起動する担当と起動しない担当（理由つき）を表示する（記録しない）
-#   round start [--independent yes|no] [--add <担当>]... [--skip <担当>=<理由>]...
-#                              ラウンドを始める。HEAD をレビューする時点のコミットとして記録し、担当の決定を記録する
+#   round start [--independent yes|no] [--add <担当>]... [--skip <担当>=<理由>]... [--beyond-limit <理由>]
+#                              ラウンドを始める。HEAD をレビューする時点のコミットとして記録し、担当の決定を記録する。
+#                              上限（review.max_rounds、既定 3）を超えるラウンドは、ユーザーの承認を理由に書いた
+#                              --beyond-limit が無ければ始めない
 #   round end                  ラウンドを終える（ラウンドの途中でコミットしていれば警告する）
 #   report --role <担当> (--ids "<ID>,<ID>" | --file <報告のファイル>)
 #                              reviewer の報告の末尾の指摘 ID の一覧を記録する（無ければ --ids none）
@@ -37,6 +39,7 @@
 #   harness_paths  ハーネスのファイルの正規表現。差分がすべてこれに当たれば、指摘の種別をハーネスにする
 #   global_paths   影響先に含まれていれば範囲を「全体」にするパスの正規表現
 #   global_words   影響先に含まれていれば範囲を「全体」にする語の正規表現
+#   max_rounds     ラウンドの上限（既定 3）。超えるには round start --beyond-limit <理由>
 #   triggers.<cross|consistency|requirements|tech_specs|test|code|security>
 #                  担当を起動する差分のパスの正規表現。always は常に、never は起動しない
 # 依存: bash 3.2 以上、git、awk。
@@ -51,7 +54,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --root) ROOT="${2:-}"; shift 2 ;;
         --base) BASE="${2:-}"; shift 2 ;;
-        --help|-h) sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --help|-h) sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *)
             if [ -z "$CMD" ]; then CMD="$1"; else ARGS+=("$1"); fi
             shift ;;
@@ -99,6 +102,8 @@ GLOBAL_PATHS_RE=$(cfg review global_paths)
 GLOBAL_PATHS_RE=${GLOBAL_PATHS_RE:-'(^|[[:space:]/])(AGENTS|CLAUDE)\.md|(^|/)\.claude/rules/|(^|/)docs/common/|(^|/)(shared|common)/'}
 GLOBAL_WORDS_RE=$(cfg review global_words)
 GLOBAL_WORDS_RE=${GLOBAL_WORDS_RE:-'認証|認可|権限|テナント|セッション|全画面|全 API|すべての'}
+MAX_ROUNDS=$(cfg review max_rounds)
+case "$MAX_ROUNDS" in ''|*[!0-9]*|0) MAX_ROUNDS=3 ;; esac
 
 ROLES="cross consistency requirements tech-specs test code-quality code-performance security"
 PROOF_ROLES="test code-quality code-performance security"
@@ -302,7 +307,7 @@ cmd_round() {
     local sub="${1:-}"; shift || true
     case "$sub" in
         start)
-            local indep=no adds="" skips="" a
+            local indep=no adds="" skips="" a beyond="" beyond_set=no
             while [ $# -gt 0 ]; do
                 case "$1" in
                     --independent) indep="${2:-}"; shift 2 ;;
@@ -311,6 +316,7 @@ cmd_round() {
                         a="${2:-}"; is_role "${a%%=*}" || die "知らない担当: ${a%%=*}（$ROLES）"
                         [ -n "${a#*=}" ] && [ "${a#*=}" != "$a" ] || die "--skip は <担当>=<理由> で渡してください"
                         skips="$skips$a"$'\n'; shift 2 ;;
+                    --beyond-limit) beyond="${2:-}"; beyond_set=yes; shift 2 ;;
                     *) die "round start: 知らない引数: $1" ;;
                 esac
             done
@@ -320,6 +326,12 @@ cmd_round() {
             h=$(head_sha) || die "HEAD を解決できません"
             [ -z "$(git -C "$ROOT" status --porcelain 2>/dev/null)" ] || warn "コミットしていない変更があります。レビューはコミットに対して行うので、先にコミットしてください"
             n=$(( $(current_round) + 1 ))
+            if [ "$beyond_set" = yes ] && [ -z "$(printf '%s' "$beyond" | tr -d '[:space:]')" ]; then
+                die "--beyond-limit には理由（ユーザーの判断）を書いてください"
+            fi
+            if [ "$n" -gt "$MAX_ROUNDS" ] && [ "$beyond_set" = no ]; then
+                die "ラウンドの上限（$MAX_ROUNDS）に達しました。残った指摘と、繰り返している論点を添えてユーザーに判断を仰いでください。続けるなら round start --beyond-limit \"<ユーザーの判断>\""
+            fi
             p=$(plan_roles | while IFS="$TAB" read -r kind role agent reason; do
                 s=$(printf '%s' "$skips" | awk -F= -v r="$role" '$1 == r { sub(/^[^=]*=/, ""); print; exit }')
                 if [ -n "$s" ]; then printf 'skip\t%s\t-\t%s\n' "$role" "$s"
@@ -333,6 +345,10 @@ cmd_round() {
                 [ -n "$kind" ] && record "$kind" "$n" "$role" "$(clean "$reason")"
             done
             echo "ラウンド $n を始めました（レビューする時点のコミット: ${h:0:12}、独立性: $indep）"
+            if [ "$n" -gt "$MAX_ROUNDS" ]; then
+                record beyond-limit "$n" "$(clean "$beyond")"
+                echo "上限を超えて始めた理由: $(clean "$beyond")"
+            fi
             print_plan "$p"
             ;;
         end)
