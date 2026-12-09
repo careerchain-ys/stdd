@@ -104,6 +104,7 @@ telemetry:
 #   harness_paths: '^(\.claude|\.agents|\.codex|\.stdd)/|^(AGENTS|CLAUDE)\.md$|^\.stdd\.config\.yml$'
 #   global_paths: '(^|/)docs/common/|(^|/)(shared|common)/'
 #   global_words: '認証|認可|権限|テナント'
+#   max_rounds: 3             # ラウンドの上限。超えるときはユーザーに判断を仰ぐ（round start --beyond-limit）
 #   triggers:
 #     test: '(^|/)(tests?|__tests__|e2e)/|[._-](test|spec)\.[A-Za-z0-9]+$'
 #     code: '^src/'
