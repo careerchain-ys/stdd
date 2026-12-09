@@ -561,6 +561,12 @@
           "type": "string",
           "description": "Extended regular expression for words such as authentication, authorization and tenant isolation. A finding whose target contains a match has the scope 'global'."
         },
+        "max_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 3,
+          "description": "Maximum number of review rounds. Past the limit, 'round start' refuses to start another round; the main session reports the remaining findings to the user and asks for a decision. Continuing requires 'round start --beyond-limit <reason>', and the reason is recorded in the ledger. Default 3."
+        },
         "triggers": {
           "type": "object",
           "additionalProperties": false,

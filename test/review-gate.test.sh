@@ -109,6 +109,22 @@ assert_contains "起動しない担当と理由を記録する" "起動しない
 L round start --skip "nope=x"
 assert_rc "知らない担当は拒否する" 1
 
+echo "[ラウンドの上限]"
+M="$TMP_ROOT/maxr"; new_repo "$M" "" $'review:\n  max_rounds: 2'; D="$M"
+L round start; L round end; L round start; L round end
+L round start
+assert_rc "上限（review.max_rounds）を超えるラウンドは始めない" 1
+assert_contains "上限を超えたらユーザーに判断を仰ぐよう促す" "ユーザーに判断を仰"
+L round start --beyond-limit "ユーザーが続行を承認（同じ論点が 2 回）"
+assert_rc "理由を付ければ上限を超えて始められる" 0
+assert_contains "理由を台帳に残す" "上限を超えて始めた理由"
+L round start --beyond-limit "  "
+assert_rc "空の理由は受け付けない" 1
+M3="$TMP_ROOT/maxr3"; new_repo "$M3"; D="$M3"
+L round start; L round end; L round start; L round end; L round start; L round end
+L round start
+assert_rc "既定の上限は 3 ラウンド" 1
+
 echo "[台帳への記録]"
 D="$TMP_ROOT/derive"
 L round start --independent yes

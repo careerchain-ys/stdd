@@ -75,7 +75,7 @@ bash <skill-dir>/scripts/review-runner.sh
 
   担当は `requirements`（1a）・`tech-specs`（1b）・`test`（2.5）。Phase 3–4 は台帳に記録する（`reviewing-changes`）。
 - **直すのはメインのセッション**: 処置が「直す」の指摘を直し、直した後の全体を同じ reviewer にもう一度見せる（差分だけでなく、別の指摘が出ないかを確かめさせる）。
-- **3 回で止める**: Phase 1a / 1b / 2.5 の差し戻しは最大 3 回（Phase 3–4 の PR 前レビューには上限を設けない）。超えたら現状をコミット・push して draft PR を作り、残った「直す」の指摘を PR description に書く。PR 前レビューを通していないので、`gh pr create` には理由を前置する（例: `STDD_REVIEW_GATE_SKIP_REASON="Phase 1b の差し戻しが 3 回を超えた draft" gh pr create --draft ...`）。
+- **3 回で止める**: Phase 1a / 1b / 2.5 の差し戻しは最大 3 回（Phase 3–4 の PR 前レビューの上限は `review.max_rounds` で、超えたらユーザーに判断を仰ぐ）。超えたら現状をコミット・push して draft PR を作り、残った「直す」の指摘を PR description に書く。PR 前レビューを通していないので、`gh pr create` には理由を前置する（例: `STDD_REVIEW_GATE_SKIP_REASON="Phase 1b の差し戻しが 3 回を超えた draft" gh pr create --draft ...`）。
 
 ## 人間レビューゲート（必読）
 
@@ -261,7 +261,7 @@ bash <create-pr>/scripts/pr-telemetry.sh mark <step> end     # Phase を出る�
 - 指摘の処置（直す・起票・見送り可・未確認）は台帳のスクリプトが決める。
 - 全件のテスト・トレーサビリティ監査・動作確認（Playwright MCP。`commands.dev` が定義され UI を持つ場合）は、
   横断の担当（`qa-engineer`）が必要に応じて行い、結果を指摘として返す。ローカルでの完走はゲートの条件にしない（CI に任せる）。
-- ラウンドの数に上限は設けない。終え方は `reviewing-changes` の `references/fixing.md`。
+- ラウンドは既定で 3 回まで（`review.max_rounds`）。終え方と上限に達したときの扱いは `reviewing-changes` の `references/fixing.md`。
 - ゲートを通ったら、`review-ledger.sh summary` の出力を Phase 5 の PR description の備考に貼る。
 
 ### 既存の機能を改修したとき
