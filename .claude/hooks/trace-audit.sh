@@ -19,6 +19,8 @@
 #   traceability.patterns.{test_tag,impl_annotation}    : テストタグ・実装注釈の正規表現
 #   traceability.scan.{tests,impl}       : テスト・実装のスキャン glob
 #   traceability.require_impl_annotation : 実装注釈の欠落を抜け漏れ扱いにするか（既定 false）
+#   traceability.contract.{declaration,marker,globs} : contract のコードの宣言（既定は注釈 @stdd-contract）。
+#                                        contract のコードは実装と分けて「contract」の層として数える
 #   docs.layout.*                        : Spec のファイル名（要件・設計・テスト計画の見分けに使う。キーが無ければ既定の名前）
 #   docs.lineup / docs.structure / project.language : 設計書の表の突合（layered）で章名・列名・行 ID を読む
 #   response_codes.{feature_code_pattern,common_codes} : レスポンスコードの形式と共通コード
@@ -26,6 +28,9 @@
 # layered の構成では、ID の追跡に加えて設計書の表どうしを突き合わせる（要件 ⇄ API 設計 ⇄ 画面設計 ⇄
 # テスト設計、レスポンスコード）。章名・列名は documenting-tech-specs/references/doc-structure.json から
 # 読む（jq を使う。無ければ突合は「未実施」と表示する）。突合の一覧は packages/core/docs/id-chain.md。
+#
+# 設計書（*.md）の `**SSoT**: \`<パス>\`` の行（引用の `> ` で始まってもよい）が指すファイルが無ければ、
+# 抜け漏れとして報告する。`[` や `<` を含むパスはテンプレートの差し込み箇所とみなして読まない。
 #
 # 設定が無い / traceability セクションが無い場合は監査をスキップする（exit 0）。
 # 詳細な記述規約は docs/config-driven-authoring.md を参照。
@@ -128,6 +133,11 @@ IMPL_GLOBS=$(block_list impl)
 [ -z "$TEST_GLOBS" ] && TEST_GLOBS=$'**/*.test.ts\n**/*.test.tsx\n**/*.spec.ts\ne2e/**/*.spec.ts'
 [ -z "$IMPL_GLOBS" ] && IMPL_GLOBS=$'app/**\ncomponents/**\nlib/**\nactions/**\ndomain/**'
 
+# contract のコードの宣言（annotation | glob | both）
+CONTRACT_DECL=$(strip_quotes "$(block_scalar declaration)"); CONTRACT_DECL=${CONTRACT_DECL:-annotation}
+CONTRACT_MARK=$(strip_quotes "$(block_scalar marker)");      CONTRACT_MARK=${CONTRACT_MARK:-@stdd-contract}
+CONTRACT_GLOBS=$(block_list globs)
+
 # ---------------------------------------------------------------------------
 # ファイル収集
 # ---------------------------------------------------------------------------
@@ -172,6 +182,23 @@ expand_globs() {
 
 TEST_FILES=$(expand_globs "$TEST_GLOBS")
 IMPL_FILES=$(expand_globs "$IMPL_GLOBS")
+
+# contract のコード: 注釈（ファイル内のマーカー。*.md は除く）と glob のどちらか・両方で集める。
+# contract のコードは実装の層から外す。
+contract_candidates() {
+    if [ "$CONTRACT_DECL" = "annotation" ] || [ "$CONTRACT_DECL" = "both" ]; then
+        printf '%s\n' "$ALL_FILES" | grep -v -e '\.md$' -e '^$' | while IFS= read -r f; do
+            grep -qF -- "$CONTRACT_MARK" "$ROOT/$f" 2>/dev/null && printf '%s\n' "$f"
+        done
+    fi
+    if [ "$CONTRACT_DECL" = "glob" ] || [ "$CONTRACT_DECL" = "both" ]; then
+        expand_globs "$CONTRACT_GLOBS"
+    fi
+}
+CONTRACT_FILES=$(contract_candidates | LC_ALL=C sort -u)
+if [ -n "$CONTRACT_FILES" ]; then
+    IMPL_FILES=$(printf '%s\n' "$IMPL_FILES" | grep -vxF -f <(printf '%s\n' "$CONTRACT_FILES"))
+fi
 
 # Spec ファイルのファイル名を docs.layout から読む（キーが無ければ既定のファイル名）。
 #   要件     : requirements
@@ -248,6 +275,11 @@ while IFS= read -r f; do
     [ -z "$f" ] && continue
     emit_from_file "$f" impl "$IMPL_RE"
 done <<< "$IMPL_FILES" >> "$RECORDS"
+
+while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    emit_from_file "$f" contract "$IMPL_RE"
+done <<< "$CONTRACT_FILES" >> "$RECORDS"
 
 # ---------------------------------------------------------------------------
 # 設計書の表どうしの突合（layered の構成）
@@ -458,6 +490,8 @@ extract_facts() {  # $1=kind $2=dir $3=file
         next
     }
     /^[ \t]*\|/ {
+        # 要件の判定表: 先頭の列に受入基準の ID がある行を、受入基準 1 件として数える
+        if (doc == "requirements" && cur_uc != "" && $0 ~ ("^[ \t]*\\|[ \t]*" acp "-[a-z0-9]+-[0-9]+-[0-9]+[ \t]*\\|")) AC[cur_uc]++
         if (tbl == 0) { hn = cells($0, H); tbl = 1; mode = ""; header() ; next }
         if (tbl == 1) { tbl = 2; next }
         rn = cells($0, R); row(); next
@@ -686,10 +720,11 @@ print_links() {  # $1=id
     awk -F'\t' -v id="$id" '
         $1==id { locs[$2]=locs[$2] (locs[$2]?", ":"") $3 }
         END {
-            split("req design plan test impl", order, " ")
-            label["req"]="要件"; label["design"]="技術設計"; label["plan"]="テスト計画"
+            split("req design contract plan test impl", order, " ")
+            label["req"]="要件"; label["design"]="技術設計"; label["contract"]="contract"; label["plan"]="テスト計画"
             label["test"]="テスト"; label["impl"]="実装"
-            for (i=1;i<=5;i++) { k=order[i]
+            for (i=1;i<=6;i++) { k=order[i]
+                if (k == "contract" && !locs[k]) continue
                 printf "    - %-10s : %s\n", label[k], (locs[k] ? locs[k] : "（なし）")
             }
         }
@@ -746,10 +781,12 @@ if [ "$MODE" = "changed" ]; then
     echo "=========================================="
     is_in_set() { printf '%s\n' "$2" | grep -qxF "$1"; }
     UNTRACKED=()
+    CHANGED_CONTRACTS=()
     IMPACT_IDS=""
     [ "${#ARGS[@]}" -eq 0 ] && { echo ""; echo "変更ファイルが指定されていません"; exit 0; }
     for raw in "${ARGS[@]}"; do
         f=${raw#./}
+        is_in_set "$f" "$CONTRACT_FILES" && CHANGED_CONTRACTS+=("$f")
         ids=$(grep -F "	$f:" "$RECORDS" 2>/dev/null | cut -f1 | LC_ALL=C sort -u)
         if [ -n "$ids" ]; then
             IMPACT_IDS="$IMPACT_IDS
@@ -775,6 +812,14 @@ $ids"
     else
         echo ""
         echo "変更ファイルに紐づく ID はありませんでした"
+    fi
+
+    if [ "${#CHANGED_CONTRACTS[@]}" -gt 0 ]; then
+        echo ""
+        echo "## contract のコードの変更（Spec の変更として扱う）"
+        for f in "${CHANGED_CONTRACTS[@]}"; do
+            echo "    ▷ $f : 要件と一致しているかを Spec としてレビューする"
+        done
     fi
 
     BLOCKING=0
@@ -814,8 +859,8 @@ END {
     ng=0; nw=0; nblock=0
     print "## トレーサビリティ行列"
     print ""
-    print "| ID | 種別 | 設計 | テスト計画 | テスト | 実装 |"
-    print "| --- | --- | :---: | :---: | :---: | :---: |"
+    print "| ID | 種別 | 設計 | テスト計画 | テスト | 実装 | contract |"
+    print "| --- | --- | :---: | :---: | :---: | :---: | :---: |"
 
     isort(ucl, nuc)
     for (i=1;i<=nuc;i++) { id=ucl[i]
@@ -825,7 +870,8 @@ END {
         if (has("impl",id))        im="✅"
         else if (req_impl=="true") im="❌"
         else                       im="–"
-        printf "| %s | UC | %s | %s | %s | %s |\n", id, d, p, t, im
+        c = has("contract",id) ? "✅" : "–"
+        printf "| %s | UC | %s | %s | %s | %s | %s |\n", id, d, p, t, im, c
         if (!has("design",id)) { gaps[++ng]="[設計漏れ] " id " : REQUIREMENTS(" locs["req",id] ") にあるが設計書（TECH_DESIGN / API_DESIGN / SCREEN_DESIGN）で参照なし"; nblock++ }
         if (!has("plan",id))   { gaps[++ng]="[テスト計画漏れ] " id " : テスト計画（TEST_PLAN / TEST_DESIGN）に対象 ID の記載なし"; nblock++ }
         if (!has("test",id))   { gaps[++ng]="[テスト実装漏れ] " id " : この ID を持つテストが存在しない"; nblock++ }
@@ -842,7 +888,8 @@ END {
         if (has("impl",id))        im="✅"
         else if (req_impl=="true") im="❌"
         else                       im="–"
-        printf "| %s | FL | – | %s | %s | %s |\n", id, p, t, im
+        c = has("contract",id) ? "✅" : "–"
+        printf "| %s | FL | – | %s | %s | %s | %s |\n", id, p, t, im, c
         if (!has("plan",id)) { gaps[++ng]="[テスト計画漏れ] " id " : テスト計画（TEST_PLAN §2 / API_TEST_DESIGN）に処理フローの記載なし"; nblock++ }
         if (!has("test",id)) { gaps[++ng]="[テスト実装漏れ] " id " : この ID を持つテストが存在しない"; nblock++ }
     }
@@ -852,6 +899,7 @@ END {
         if (startsWith(id, ucp) && !(id in decl_uc)) {
             src=""
             if (has("design",id)) src=src "design(" locs["design",id] ") "
+            if (has("contract",id)) src=src "contract(" locs["contract",id] ") "
             if (has("plan",id))   src=src "test-plan(" locs["plan",id] ") "
             if (has("test",id))   src=src "test(" locs["test",id] ") "
             if (has("impl",id))   src=src "impl(" locs["impl",id] ") "
@@ -859,6 +907,7 @@ END {
         }
         if (startsWith(id, flp) && !(id in decl_fl)) {
             src=""
+            if (has("contract",id)) src=src "contract(" locs["contract",id] ") "
             if (has("plan",id)) src=src "test-plan(" locs["plan",id] ") "
             if (has("test",id)) src=src "test(" locs["test",id] ") "
             if (has("impl",id)) src=src "impl(" locs["impl",id] ") "
@@ -910,11 +959,31 @@ $(printf '%s\n' "$TABLE_GAPS" | sed 's/^/  ✗ /')"
     fi
 fi
 
+# SSoT の所在: 設計書（*.md）の「**SSoT**: `<パス>`」の行が指すファイルが無いものを抜け漏れにする
+SSOT_GAPS=$(printf '%s\n' "$ALL_FILES" | grep '\.md$' | while IFS= read -r f; do
+    grep -nE '^(>[[:space:]]*)?\*\*SSoT\*\*:' "$ROOT/$f" 2>/dev/null | while IFS= read -r m; do
+        line=${m%%:*}
+        printf '%s\n' "${m#*:}" | grep -oE '`[^`]+`' | tr -d '`' | while IFS= read -r p; do
+            p=${p#./}
+            printf '%s' "$p" | grep -q '[[<]' && continue
+            [ -e "$ROOT/$p" ] || echo "[SSoT 所在切れ] $p : SSoT として示したファイルが無い ($f:$line)"
+        done
+    done
+done | LC_ALL=C sort -u)
+SSOT_REPORT=""
+if [ -n "$SSOT_GAPS" ]; then
+    NS=$(printf '%s\n' "$SSOT_GAPS" | grep -c .)
+    SSOT_REPORT="## SSoT の所在: 抜け漏れ $NS 件
+$(printf '%s\n' "$SSOT_GAPS" | sed 's/^/  ✗ /')"
+    BLOCKING=$((BLOCKING + NS))
+fi
+
 echo "=========================================="
 echo "トレーサビリティ監査（enforce=${ENFORCE}）"
 echo "=========================================="
 printf '%s\n' "$REPORT" | grep -v '^__BLOCKING__'
 [ -n "$TABLE_REPORT" ] && { printf '%s\n' "$TABLE_REPORT"; echo ""; }
+[ -n "$SSOT_REPORT" ] && { printf '%s\n' "$SSOT_REPORT"; echo ""; }
 
 if [ "$ENFORCE" = "block" ] && [ "$BLOCKING" -gt 0 ]; then
     echo "✗ 抜け漏れ $BLOCKING 件（enforce=block）。処理を中止します。"

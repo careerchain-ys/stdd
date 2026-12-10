@@ -76,6 +76,11 @@ traceability:
       - "lib/**"
       - "actions/**"
       - "domain/**"
+  # contract のコード（実装より先に決めて Spec としてレビューするスキーマ・型など）の宣言。既定はファイル内の注釈 @stdd-contract
+  # contract:
+  #   declaration: "annotation"  # annotation | glob | both
+  #   globs:
+  #     - "lib/schema/**"
 
 # nextjs-supabase / playwright プラグインを有効化（CLI が各 skills を .claude/skills/ に展開済み）
 plugins:
