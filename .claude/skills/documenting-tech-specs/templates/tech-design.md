@@ -18,7 +18,7 @@
 **横断要素は common を参照**（再定義しない）:
 
 - データ構造 → [`TABLE_DEFINITION.md`](../../common/TABLE_DEFINITION.md)
-- API 契約 → [`API_SPEC.md`](../../common/API_SPEC.md)
+- API contract → [`API_SPEC.md`](../../common/API_SPEC.md)
 - 全体構成・スタック → [`ARCHITECTURE.md`](../../common/ARCHITECTURE.md)
 
 **テスト戦略は本書に書かない** → 同階層の [`TEST_PLAN.md`](./test-plan.md) に置く。
@@ -166,7 +166,7 @@ REQUIREMENTS §2.1 の各ユースケースの実現ロジックを**ユース�
 ## 記述しない内容（責務分界）
 
 - データ構造（テーブル・カラム定義） → common の `TABLE_DEFINITION.md`
-- API 入出力契約・エラーコードカタログ → common の `API_SPEC.md`
+- API 入出力 contract・エラーコードカタログ → common の `API_SPEC.md`
 - 全体構成・技術スタック → common の `ARCHITECTURE.md`
 - テスト戦略 → 同階層の `TEST_PLAN.md`
 - ユースケース（振る舞い＋受入基準） → `REQUIREMENTS.md`

@@ -1,7 +1,7 @@
 ---
 name: reverse-engineering-common-spec
 description: |-
-  既存プロジェクトに STDD を導入する際、コードベース全体をリバースエンジニアリングして common 階層の Spec（docs/common/REQUIREMENTS.md + ARCHITECTURE.md（システム概要）+ TABLE_DEFINITION.md（テーブル定義）+ API_SPEC.md（API がある場合））を作成する。サービス概要・システム構成・リポジトリ構成・レイヤ規約・データモデル・API 契約を俯瞰する SSoT を、導入時に一度だけ生成する。機能/ページ単位のリバースエンジニアリングには reverse-engineering-feature-spec を使用する。
+  既存プロジェクトに STDD を導入する際、コードベース全体をリバースエンジニアリングして common 階層の Spec（docs/common/REQUIREMENTS.md + ARCHITECTURE.md（システム概要）+ TABLE_DEFINITION.md（テーブル定義）+ API_SPEC.md（API がある場合））を作成する。サービス概要・システム構成・リポジトリ構成・レイヤ規約・データモデル・API contract を俯瞰する SSoT を、導入時に一度だけ生成する。機能/ページ単位のリバースエンジニアリングには reverse-engineering-feature-spec を使用する。
 when_to_use: |-
   「STDD導入」「stdd導入」「共通spec生成」「common階層」「プロジェクト全体のリバースエンジニアリング」「ARCHITECTURE.md作成」「アーキテクチャのドキュメント化」「既存プロジェクトにstdd」に関する作業のとき。
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
@@ -16,7 +16,7 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 | `docs/common/REQUIREMENTS.md` | サービス概要・登場アクター・アプリ構成（プロジェクト全体のビジネス要件） |
 | `docs/common/ARCHITECTURE.md` | システム概要（システム構成・リポジトリ構成・レイヤ規約・スタック・連携・セキュリティ・インフラ。データモデル/API は持たない） |
 | `docs/common/TABLE_DEFINITION.md` | 全テーブル定義の SSoT（カード形式・ER図なし） |
-| `docs/common/API_SPEC.md` | API 契約の SSoT（OpenAPI 風 Markdown。API がある場合） |
+| `docs/common/API_SPEC.md` | API contract の SSoT（OpenAPI 風 Markdown。API がある場合） |
 
 このうち `ARCHITECTURE.md` / `TABLE_DEFINITION.md` / `API_SPEC.md` は技術 spec (tech_specs) の common 分にあたる（→ `stdd-methodology.md` §3）。テンプレートは `../documenting-requirements/templates/requirements-common.md`（REQUIREMENTS）/ `../documenting-tech-specs/templates/architecture-common.md`（ARCHITECTURE。TABLE_DEFINITION / API_SPEC も同ディレクトリ）を参照する。
 
@@ -35,7 +35,7 @@ STDD 導入フロー（既存プロジェクト）
 3. auto-implement                    ← 以降の新機能は順行 STDD
 ```
 
-**順序の理由**: 先に common 階層（レイヤ規約・共有ドメインモデル・テーブル定義・API 契約）を固定しておくと、後続の機能単位リバース（`reverse-engineering-feature-spec`）の精度と速度が上がる。
+**順序の理由**: 先に common 階層（レイヤ規約・共有ドメインモデル・テーブル定義・API contract）を固定しておくと、後続の機能単位リバース（`reverse-engineering-feature-spec`）の精度と速度が上がる。
 
 ---
 
@@ -57,7 +57,7 @@ feature 階層と違い、確認する一次情報は **UI 文言ではなく構
 
 ## 読む順序とチェックリスト
 
-`ARCHITECTURE.md`（システム概要）の目次がそのまま読む順序になる。データモデルは `TABLE_DEFINITION.md`、API 契約は `API_SPEC.md` に分離する。
+`ARCHITECTURE.md`（システム概要）の目次がそのまま読む順序になる。データモデルは `TABLE_DEFINITION.md`、API contract は `API_SPEC.md` に分離する。
 
 ### 1. システム構成（`REQUIREMENTS.md` のサービス概要・アクターもここで把握）
 
@@ -91,11 +91,11 @@ feature 階層と違い、確認する一次情報は **UI 文言ではなく構
 □ 設計方針 (論理削除 / 主キー / 時系列カラム / マイグレーション規約)
 ```
 
-### 5. API 契約（API がある場合 → `API_SPEC.md` に記述）
+### 5. API contract（API がある場合 → `API_SPEC.md` に記述）
 
 ```
 □ Server Actions / API Route / RPC のエンドポイントを列挙
-□ 入出力（リクエスト / レスポンス）の型・契約を OpenAPI 風 Markdown で記述
+□ 入出力（リクエスト / レスポンス）の型・contract を OpenAPI 風 Markdown で記述
 ```
 
 ---
@@ -117,7 +117,7 @@ feature 階層と違い、確認する一次情報は **UI 文言ではなく構
 □ docs/common/REQUIREMENTS.md を作成（サービス概要 / アクター / アプリ構成）
 □ docs/common/ARCHITECTURE.md を作成（システム概要：システム構成 / リポジトリ / レイヤ。データモデル/API は持たない）
 □ docs/common/TABLE_DEFINITION.md を作成（全テーブル定義・カード形式・ER 図なし）
-□ docs/common/API_SPEC.md を作成（API がある場合・API 契約の SSoT）
+□ docs/common/API_SPEC.md を作成（API がある場合・API contract の SSoT）
 □ テーブル一覧は生成された型定義ファイルと一致している
 □ 固有名詞・社外秘の値を不要に含めていない（公開を想定する場合）
 □ 要確認マーカーは仮説とセットになっており、「人間に確認すべき項目」としてレビュー依頼にまとめた
