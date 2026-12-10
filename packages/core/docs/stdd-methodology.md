@@ -105,7 +105,7 @@ feature 階層の役割は次のとおり。
 - `ARCHITECTURE.md` — システム全体の構成・スタック・連携（common）
 - `TECH_DESIGN.md` — 機能単位の技術設計：概要・設計判断・画面項目定義・ロジック設計・エラーハンドリング（feature）
 - `TABLE_DEFINITION.md` — 全テーブル定義（common）
-- `API_SPEC.md` — API 契約（common）
+- `API_SPEC.md` — API contract（common）
 - `TEST_PLAN.md` — テスト戦略：どのユースケースをどのテストレベルで担保するか（feature）
 - `DESIGN.md` — デザイン標準（common・任意）
 

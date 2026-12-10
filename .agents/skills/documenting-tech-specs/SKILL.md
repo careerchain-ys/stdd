@@ -54,7 +54,7 @@ docs/common/ARCHITECTURE.md / TABLE_DEFINITION.md / API_SPEC.md / DESIGN.md
 
 - **ARCHITECTURE.md**: システム概要（構成 / スタック / 連携 / セキュリティ / インフラ）。データモデル・API は持たない。[テンプレート](templates/architecture-common.md)
 - **TABLE_DEFINITION.md**: 全テーブル定義のSSoT（カード形式・ER 図なし）。feature が参照する。[テンプレート](templates/table-definition-common.md)
-- **API_SPEC.md**: API 契約（形）のSSoT（OpenAPI 風 Markdown）。feature が参照する。[テンプレート](templates/api-spec-common.md)
+- **API_SPEC.md**: API contract（形）のSSoT（OpenAPI 風 Markdown）。feature が参照する。[テンプレート](templates/api-spec-common.md)
 - **DESIGN.md**（任意）: デザイン標準。[テンプレート](templates/design-common.md)
 
 既存実装からの common 技術 spec 作成は `reverse-engineering-common-spec` スキルを参照。

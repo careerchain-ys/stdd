@@ -140,7 +140,7 @@ async function planCodexView() {
 
   // 2c: hooks → .codex/hooks/<script>（スクリプト実体）+ .codex/hooks.json（配線）。
   // spec-first-check.sh（PreToolUse）は Claude/Codex 共通（出力形状は同一、入力は apply_patch も解釈）。
-  // work-mode-prompt.sh（UserPromptSubmit）は入力の prompt を読み、標準出力を文脈として返す（両者で同じ契約）。
+  // work-mode-prompt.sh（UserPromptSubmit）は入力の prompt を読み、標準出力を文脈として返す（両者で同じ contract）。
   const hooksDst = path.join(repoRoot, ".codex", "hooks");
   managedDirs.push(hooksDst);
   for (const name of CODEX_HOOK_SCRIPTS) {

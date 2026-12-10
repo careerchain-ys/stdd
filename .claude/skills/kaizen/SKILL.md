@@ -73,7 +73,7 @@ allowed-tools: Read, Edit, Grep, Glob
 
 **標準を自動化する**:
 - リンターでスタイルを強制
-- 型チェックで契約を強制
+- 型チェックで contract を強制
 - テストで挙動を検証
 - CI/CDで品質ゲートを強制
 

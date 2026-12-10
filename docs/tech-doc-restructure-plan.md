@@ -99,7 +99,7 @@
 | 対象 | SSoT |
 | --- | --- |
 | データ構造（テーブル・カラム） | `TABLE_DEFINITION.md`（common） |
-| API 入出力契約・エラーコードカタログ | `API_SPEC.md`（common） |
+| API 入出力 contract・エラーコードカタログ | `API_SPEC.md`（common） |
 | **どう計算・処理するか**（アルゴリズム） | TECH_DESIGN §処理ロジック（feature） |
 | API レスポンス / 失敗を本機能がどう捌くか | TECH_DESIGN §エラーハンドリング（feature） |
 | 画面項目 × バリデーション × DB マッピング | TECH_DESIGN §画面項目定義（feature・画面のみ） |

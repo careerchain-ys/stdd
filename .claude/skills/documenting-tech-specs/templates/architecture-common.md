@@ -21,7 +21,7 @@
 **含めない**:
 
 - データモデル（テーブル・カラム定義）→ [`TABLE_DEFINITION.md`](./table-definition-common.md)
-- API 仕様（エンドポイント・契約）→ [`API_SPEC.md`](./api-spec-common.md)
+- API 仕様（エンドポイント・contract）→ [`API_SPEC.md`](./api-spec-common.md)
 - 機能単位のロジック設計・画面項目・テスト戦略 → 各 feature の `TECH_DESIGN.md` / `TEST_PLAN.md`
 - 実装の進捗・履歴・変更経緯（SSoT として常に最新の構成のみ保持する）
 
@@ -184,7 +184,7 @@ sequenceDiagram
 
 - サービスの目的・アクター・ビジネス要件 → common の [`REQUIREMENTS.md`](./requirements-common.md)
 - テーブル・カラム定義 → common の [`TABLE_DEFINITION.md`](./table-definition-common.md)
-- API 契約 → common の [`API_SPEC.md`](./api-spec-common.md)
+- API contract → common の [`API_SPEC.md`](./api-spec-common.md)
 - 機能個別のロジック設計・画面項目・テスト → 各 feature の `TECH_DESIGN.md` / `TEST_PLAN.md`
 - 関数 / メソッドの具体実装コード。特定の型定義は載せない（データ構造は `TABLE_DEFINITION.md`、I/F は `API_SPEC.md`）
 - 履歴・経緯・version（SSoT 原則）

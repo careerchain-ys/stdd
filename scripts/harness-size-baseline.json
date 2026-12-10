@@ -9,11 +9,11 @@
   },
   "over_limit": {},
   "totals": {
-    "skill": 112243,
-    "skill-metadata": 6921,
-    "agent": 24377,
+    "skill": 112311,
+    "skill-metadata": 6928,
+    "agent": 24384,
     "agent-description": 528,
     "rule": 1891,
-    "all": 255454
+    "all": 255576
   }
 }
