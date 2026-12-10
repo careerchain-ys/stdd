@@ -235,7 +235,7 @@ if [ -z "$REL" ]; then
     [ -z "$CONTRACT_REL" ] && exit 0
     [ "$MODE" = "off" ] && exit 0
     CONTRACT_NOTE="STDD リマインダ: contract のコード ($CONTRACT_REL) を編集しようとしています。\
-contract のコードは Spec として扱います。振る舞いの判断（業務ルール・組み合わせ）が変わるなら、先に要件（REQUIREMENTS の受入基準・判定表）を更新し、\
+contract のコードは Spec として扱います。What（業務ルール・組み合わせ）が変わるなら、先に要件（REQUIREMENTS の受入基準・判定表）を更新し、\
 要件と contract のコードが一致しているかを Spec としてレビューしてください（方法論 §3.5）。"
     jq -n --arg r "$CONTRACT_NOTE" \
         '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$r}}'
