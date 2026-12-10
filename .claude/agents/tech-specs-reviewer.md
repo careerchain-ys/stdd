@@ -30,7 +30,7 @@ model: opus
 
 **技術設計ドキュメントも「現在の最新仕様」のみを記述する SSOT である**。履歴・経緯・issue への言及・「今回の変更」を含むものは程度を問わず指摘にする。
 
-詳細は `.claude/skills/documenting-requirements/SKILL.md`「絶対ルール: SSOT原則」（SSoT）を参照。
+詳細は `.claude/skills/documenting-requirements/SKILL.md`「絶対ルール: SSOT原則」を参照。
 
 ### 必須チェック: 禁止語の grep
 
@@ -118,9 +118,9 @@ Spec の指摘の頻度と影響は、`reporting.md` の Spec の目安で決め
 
 | スキル | 参照パス | タイミング |
 | --- | --- | --- |
-| documenting-tech-specs | `.claude/skills/documenting-tech-specs/` | **常に参照**（技術設計・テスト戦略の品質基準・テンプレート準拠） |
-| documenting-requirements | `.claude/skills/documenting-requirements/` | SSOT原則・要件カバレッジ基準の参照（SSoT） |
-| software-architecture | `.claude/skills/software-architecture/` | TECH_DESIGN のアーキテクチャ設計レビュー時 |
+| documenting-tech-specs | `.claude/skills/documenting-tech-specs/` | **常に参照**（品質基準・テンプレート。contract は `guides/contract-code.md`） |
+| documenting-requirements | `.claude/skills/documenting-requirements/` | SSOT原則・要件カバレッジ基準 |
+| software-architecture | `.claude/skills/software-architecture/` | アーキテクチャのレビュー時 |
 | e2e-testing | `plugins/playwright/skills/e2e-testing/` | テスト戦略の妥当性評価時 |
 
 ## 事前確認
