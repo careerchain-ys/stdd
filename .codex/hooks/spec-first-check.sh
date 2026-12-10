@@ -12,6 +12,8 @@
 #   - docs.layout.requirements     : Spec の配置（{{ より前の固定 prefix を Spec 領域とみなす）
 #   - workflow.enforce_spec_first  : off | warn(既定) | block
 #   - project.primary_branch       : block 判定でブランチ差分を比較する基準
+#   - traceability.contract.{declaration,marker,globs} : contract のコードの宣言（既定は注釈 @stdd-contract）。
+#                                    contract のコードは Spec として扱い、実装とはみなさない
 #
 # 入力（PreToolUse stdin JSON）:
 #   - Claude: tool_input.file_path（単一ファイル）
@@ -20,6 +22,7 @@
 # 出力（stdout JSON）は Claude / Codex 共通（hookSpecificOutput.permissionDecision / additionalContext）。
 #
 # 分類で Spec / テスト / docs / .claude / 設定・ロックファイルは免除（無言で許可）する。
+# contract のコードは Spec の変更として許可し、要件との一致を確かめるよう文脈に注入する。
 # 設定が無い / フックが失敗する場合はブロックせずスキップする（フェイルオープン）。
 # 詳細な記述規約は docs/config-driven-authoring.md を参照。
 
@@ -89,11 +92,57 @@ strip_quotes() {
     printf '%s' "$v"
 }
 
+# traceability.contract.<key> のスカラー値 / globs の項目
+contract_block() {
+    awk '
+        /^[^[:space:]]/ { intr = ($1 == "traceability:"); inc = 0; next }
+        intr && $1 == "contract:" { inc = 1; match($0, /^ */); cind = RLENGTH; next }
+        intr && inc {
+            if ($0 ~ /^[[:space:]]*(#.*)?$/) next
+            match($0, /^ */); if (RLENGTH <= cind) { inc = 0; next }
+            print
+        }
+    ' "$CONFIG"
+}
+CONTRACT_BLOCK=$(contract_block)
+contract_scalar() {
+    printf '%s\n' "$CONTRACT_BLOCK" | awk -v k="$1:" '$1 == k { sub(/^[[:space:]]*[^:]*:[[:space:]]*/, ""); print; exit }'
+}
+CONTRACT_GLOBS=$(printf '%s\n' "$CONTRACT_BLOCK" | awk '
+    $1 == "globs:" { inl = 1; next }
+    inl && $1 == "-" { print $2; next }
+    inl && $1 != "-" { inl = 0 }
+')
+
 # docs.layout.requirements の {{ より前の固定 prefix を Spec 領域として導出
 REQ_TPL=$(strip_quotes "$(yaml_requirements)")
 SPEC_PREFIX="${REQ_TPL%%\{\{*}"
 
+CONTRACT_DECL=$(strip_quotes "$(contract_scalar declaration)"); CONTRACT_DECL=${CONTRACT_DECL:-annotation}
+CONTRACT_MARK=$(strip_quotes "$(contract_scalar marker)");      CONTRACT_MARK=${CONTRACT_MARK:-@stdd-contract}
+# 書き込む内容（Write の content / Edit の new_string）。新しく作る contract のコードのマーカーを読む
+NEW_TEXT=$(printf '%s' "$hook_input" | jq -r '[.tool_input.content, .tool_input.new_string] | map(select(. != null)) | join("\n")' 2>/dev/null)
+
 # --- パス分類 ---
+
+is_contract() {
+    local rel="$1" g
+    case "$rel" in *.md) return 1 ;; esac
+    if [ "$CONTRACT_DECL" = "annotation" ] || [ "$CONTRACT_DECL" = "both" ]; then
+        grep -qF -- "$CONTRACT_MARK" "$ROOT_DIR/$rel" 2>/dev/null && return 0
+        [ "$rel" = "$FIRST_REL" ] && printf '%s' "$NEW_TEXT" | grep -qF -- "$CONTRACT_MARK" && return 0
+    fi
+    if [ "$CONTRACT_DECL" = "glob" ] || [ "$CONTRACT_DECL" = "both" ]; then
+        while IFS= read -r g; do
+            g=$(strip_quotes "$g"); [ -z "$g" ] && continue
+            # shellcheck disable=SC2053
+            [[ "$rel" == $g ]] && return 0
+        done <<GLOBS
+$CONTRACT_GLOBS
+GLOBS
+    fi
+    return 1
+}
 
 is_spec() {
     local rel="$1" base
@@ -163,10 +212,13 @@ EOF
 # 編集対象のうち「apps 配下の実装ファイル（Spec/テスト/除外でない）」を 1 つ探す。
 # 該当が無ければ（Spec/テスト/除外/apps 外のみ）無言で許可する。
 REL=""
+CONTRACT_REL=""
+FIRST_REL=$(normalize_rel "$(printf '%s\n' "$FILES_RAW" | head -1)")
 while IFS= read -r cand; do
     [ -z "$cand" ] && continue
     rel=$(normalize_rel "$cand")
     is_spec "$rel" && continue
+    if is_contract "$rel"; then CONTRACT_REL=${CONTRACT_REL:-$rel}; continue; fi
     is_test "$rel" && continue
     is_excluded "$rel" && continue
     in_apps "$rel" || continue
@@ -175,12 +227,22 @@ while IFS= read -r cand; do
 done <<EOF
 $FILES_RAW
 EOF
-[ -z "$REL" ] && exit 0
-
-# --- 実装ファイル編集と判定。enforce_spec_first に従う ---
-
 MODE=$(strip_quotes "$(yaml_scalar workflow enforce_spec_first)")
 MODE=${MODE:-warn}
+
+# contract のコードだけを編集する: Spec の変更として許可し、要件との一致を確かめるよう促す
+if [ -z "$REL" ]; then
+    [ -z "$CONTRACT_REL" ] && exit 0
+    [ "$MODE" = "off" ] && exit 0
+    CONTRACT_NOTE="STDD リマインダ: contract のコード ($CONTRACT_REL) を編集しようとしています。\
+contract のコードは Spec として扱います。What（業務ルール・組み合わせ）が変わるなら、先に要件（REQUIREMENTS の受入基準・判定表）を更新し、\
+要件と contract のコードが一致しているかを Spec としてレビューしてください（方法論 §3.5）。"
+    jq -n --arg r "$CONTRACT_NOTE" \
+        '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$r}}'
+    exit 0
+fi
+
+# --- 実装ファイル編集と判定。enforce_spec_first に従う ---
 
 [ "$MODE" = "off" ] && exit 0
 
@@ -204,7 +266,7 @@ $(git diff --name-only 2>/dev/null)
 $(git diff --name-only --cached 2>/dev/null)"
         while IFS= read -r f; do
             [ -z "$f" ] && continue
-            if is_spec "$f" || is_test "$f"; then return 0; fi
+            if is_spec "$f" || is_test "$f" || is_contract "$f"; then return 0; fi
         done <<EOF
 $files
 EOF

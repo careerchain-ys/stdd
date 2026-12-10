@@ -201,6 +201,46 @@ printf '| UC-applies-01 |\n' > "$D/docs/web/applies/TECH_DESIGN.md"
 run "$D"; assert_contains "custom name: default name not read" "[設計漏れ] UC-applies-01"
 rm -rf "$D"
 
+# 11. contract のコード（既定: ファイル内の注釈 @stdd-contract）を実装と分けて数える
+D=$(mktemp -d); mkbase "$D" warn; write_clean_uc "$D"
+printf '// @stdd-contract\n// @stdd UC-applies-01\nexport type Apply = { id: string }\n' > "$D/lib/apply-schema.ts"
+run "$D"
+assert_contains "contract: matrix column" "| UC-applies-01 | UC | ✅ | ✅ | ✅ | ✅ | ✅ |"
+run "$D" --impact UC-applies-01
+assert_contains "contract: impact lists contract loc" "lib/apply-schema.ts"
+assert_not_contains "contract: not listed as impl" "app/applies.ts, lib/apply-schema.ts"
+run "$D" --changed lib/apply-schema.ts
+assert_contains "contract: changed is treated as spec" "contract のコードの変更"
+assert_not_contains "contract: changed is not untraceable" "追跡不能変更"
+# 注釈の無い contract のコードは impl のまま（追跡不能変更として扱う）
+printf 'export type Apply = { id: string }\n' > "$D/lib/apply-schema.ts"
+run "$D" --changed lib/apply-schema.ts
+assert_not_contains "contract: no marker -> not contract" "contract のコードの変更"
+rm -rf "$D"
+
+# 12. contract のコードを glob で宣言する
+D=$(mktemp -d); mkbase "$D" warn; write_clean_uc "$D"
+printf '  contract:\n    declaration: "glob"\n    globs:\n      - "lib/schema/**"\n' >> "$D/.stdd.config.yml"
+mkdir -p "$D/lib/schema"
+printf '// @stdd UC-applies-01\nexport type Apply = { id: string }\n' > "$D/lib/schema/apply.ts"
+run "$D" --changed lib/schema/apply.ts
+assert_contains "contract glob: changed is treated as spec" "contract のコードの変更"
+rm -rf "$D"
+
+# 13. 設計書の「**SSoT**: `<パス>`」が指すファイルが無ければ抜け漏れ
+D=$(mktemp -d); mkbase "$D" warn; write_clean_uc "$D"
+printf '**SSoT**: `lib/apply-schema.ts`\n' >> "$D/docs/web/applies/TECH_DESIGN.md"
+run "$D"; assert_contains "ssot: missing target reported" "[SSoT 所在切れ] lib/apply-schema.ts"
+sed_i 's/enforce: "warn"/enforce: "block"/' "$D/.stdd.config.yml"
+run "$D"; assert_rc "ssot: blocks under block" 2
+printf 'export type Apply = { id: string }\n' > "$D/lib/apply-schema.ts"
+run "$D"; assert_not_contains "ssot: existing target ok" "SSoT 所在切れ"
+# 引用の行も読む。テンプレートの差し込み箇所（[...]）は読まない
+printf '> **SSoT**: `openapi/api.yaml`\n> **SSoT**: `[OpenAPI のパス]`\n' > "$D/docs/web/applies/API_NOTE.md"
+run "$D"; assert_contains "ssot: blockquote line is read" "[SSoT 所在切れ] openapi/api.yaml"
+assert_not_contains "ssot: template placeholder is skipped" "[OpenAPI"
+rm -rf "$D"
+
 echo ""
 echo "Total: $((PASS+FAIL))  Pass: $PASS  Fail: $FAIL"
 [ "$FAIL" -eq 0 ]

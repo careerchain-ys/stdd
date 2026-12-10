@@ -78,6 +78,11 @@ workflow:
 #       - "e2e/**/*.spec.*"
 #     impl:
 #       - "src/**"
+#   # contract のコード（実装より先に決めて Spec としてレビューするスキーマ・型など）。既定はファイル内の注釈 @stdd-contract
+#   contract:
+#     declaration: "annotation"   # annotation | glob | both
+#     globs:
+#       - "src/schema/**"
 
 # 開発時のフィードバックの収集と集計（packages/core/docs/feedback-loop.md）。
 # PR を作る前にプロセス上の課題を GitHub issue に起票し（recording-dev-feedback）、

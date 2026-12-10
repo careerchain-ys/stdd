@@ -129,6 +129,10 @@ assert_contains "acceptance criterion uncovered" "[受入基準の担保漏れ] 
 fresh; subst 's/(\| UC-orders-01 の受入基準 2 .*\n)/$1| UC-orders-01 の受入基準 3 | 何か | AT-01 |\n/' "$F/TEST_DESIGN.md"; run "$D"
 assert_contains "criterion beyond requirements" "[孤児参照] UC-orders-01 の受入基準 3"
 
+# 判定表の行（先頭の列が受入基準の ID）も受入基準 1 件として数える
+fresh; subst 's/(\[IF\][^\n]*\n```\n)/$1\n| ID | 在庫 | 結果 |\n| --- | --- | --- |\n| AC-orders-01-3 | なし | 作成を拒否する |\n/' "$F/REQUIREMENTS.md"; run "$D"
+assert_contains "decision table row counts as criterion" "[受入基準の担保漏れ] UC-orders-01 の受入基準 3"
+
 fresh; subst 's/API_TEST_DESIGN 1.1 の AT-01/AT-99/' "$F/TEST_DESIGN.md"; run "$D"
 assert_contains "covered_by refers to unknown row" "[孤児参照] AT-99"
 

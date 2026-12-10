@@ -471,6 +471,30 @@
             }
           }
         },
+        "contract": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Declares contract code: code written and reviewed as Spec before implementation (schemas, types, OpenAPI, decision-table data, property-based test properties, formal-verification propositions). Contract files form their own 'contract' layer of the ID chain, are excluded from the 'impl' layer, and edits to them are treated as Spec changes. See packages/core/docs/stdd-methodology.md §3.5.",
+          "properties": {
+            "declaration": {
+              "type": "string",
+              "enum": ["annotation", "glob", "both"],
+              "default": "annotation",
+              "description": "How contract files are declared. 'annotation' (default): a file containing the marker comment is contract code, so the declaration moves with the file. 'glob': files matching 'globs' are contract code. 'both': either."
+            },
+            "marker": {
+              "type": "string",
+              "minLength": 1,
+              "default": "@stdd-contract",
+              "description": "Marker comment that declares a file as contract code when declaration is 'annotation' or 'both'."
+            },
+            "globs": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 },
+              "description": "Globs (relative to repo root) of contract files when declaration is 'glob' or 'both'. Example: ['src/schema/**', 'openapi/**']."
+            }
+          }
+        },
         "require_impl_annotation": {
           "type": "boolean",
           "default": false,
