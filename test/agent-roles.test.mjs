@@ -35,6 +35,13 @@ test("どの agent も書き込みの道具を持たない", async () => {
   }
 });
 
+test("コードを書き換えるコマンドを agent に指示しない", async () => {
+  for (const a of await agents()) {
+    const md = await fs.readFile(path.join(agentsDir, a.file), "utf8");
+    assert.doesNotMatch(md, /\/simplify\b/, `${a.file}: /simplify は修正を適用する。直すのはメインのセッション（skill-and-agent.md §3）`);
+  }
+});
+
 // シェルは実行して確かめる役割だけが持つ（skill-and-agent.md §4）。
 // code-reviewer・test-reviewer は自分の作業ツリーで再現を実行し、qa-engineer は全件のテストを実行する。
 const SHELL_AGENTS = new Set(["code-reviewer.md", "test-reviewer.md", "qa-engineer.md"]);

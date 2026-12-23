@@ -23,12 +23,7 @@
 
 ## タスクリスト
 
-### 1. Specドキュメント更新（既存機能の場合）
-
-- [ ] REQUIREMENTS.md の更新
-- [ ] TECH_DESIGN.md の更新
-
-### 2. テスト作成（Red状態）
+### 1. テスト作成（Red状態）
 
 > 各テストのタイトルに対象ID をタグ付けする（例: `describe('[UC-<feature>-01] …')`）。トレーサビリティ監査の「テストリンク」になる。
 
@@ -41,7 +36,7 @@
 **E2E Test（P0のみ）**:
 - [ ] `e2e/tests/<app>/<feature>.spec.ts` - E2Eテスト（N件）
 
-### 3. 実装（Green状態）
+### 2. 実装（Green状態）
 
 > 実装ファイルには任意で `@stdd <対象ID>` 注釈コメントを付し、実装位置を特定できるようにする（`traceability.require_impl_annotation: true` の場合は必須）。
 
@@ -55,7 +50,7 @@
 **E2E testに対応する実装**:
 - [ ] `app/<feature>/page.tsx` - ページ
 
-### 4. テスト実行・検証
+### 3. テスト実行・検証
 
 - [ ] Unit test 通過確認
 - [ ] Integration test 通過確認
@@ -158,7 +153,7 @@
 
 ### ファイル構成セクションについて
 
-**目的**: TECH_DESIGN.mdの「Implementation Notes」に記載されていた内容をPLANドキュメントに移動
+**目的**: このセッションで触るファイルを明確にする（TECH_DESIGN.md には書かない）
 
 - どのファイルを作成/変更するかを明確にする
 - 各ファイルの役割と対応するテストを明記

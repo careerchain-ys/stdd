@@ -284,7 +284,7 @@ node --test test/shared-parts.test.mjs
 
 ## 11. 強調の言葉を使わず、規則には条件と理由を書く
 
-skill・agent・rule（`packages/core/{skills,agents,rules}`）には、「必ず」「絶対に」「厳守」「最重要」「**重要**」や
+skill・agent・rule（`packages/core/{skills,agents,rules}` と `plugins/`）と `AGENTS.md` には、「必ず」「絶対に」「厳守」「最重要」「**重要**」や
 IMPORTANT・MUST・CRITICAL のような強調の言葉を書かない。
 
 - **強調の言葉は効き方が較正されていない。** 以前のモデルは強調が無いと手を抜くことがあったが、現在のモデルは強調を
@@ -301,6 +301,14 @@ IMPORTANT・MUST・CRITICAL のような強調の言葉を書かない。
 
 この考え方は [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/) による。
 モデルの世代が変わると、適切な指示の量も変わる。規則を足すときだけでなく、モデルを切り替えたときにも見直す。
+
+モデルを切り替えたときに見直すもの（Opus 5.6 への切り替えでの観点。
+[Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/) による）:
+
+- 確認を促す指示。Opus 5.6 は自分から多く確かめるので、促す指示より、どこで終えるかを書く
+  （`rules/stdd-spec-first.md`「確かめる量」）。
+- 文章を極端に縮めさせる古い指示。報告が読みにくくなる。Claude Code の `/doctor prompt-audit` で古い指示を探せる。
+- 以前のモデルに合わせた設定値（effort の段階、固定の思考予算）。[`model-selection.md`](../packages/core/docs/model-selection.md) §3.1 に従う。
 
 ### 11.1 検証
 

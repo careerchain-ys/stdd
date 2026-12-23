@@ -123,10 +123,10 @@ emergency_mode:
 
 # Which model each subagent and skill uses (packages/core/docs/model-selection.md). Claude Code only.
 # Values are model aliases (inherit / opus / sonnet / haiku / fable), not model IDs. effort takes a level.
-# Agents default to opus. Run stdd init again after changing this.
+# Agents default to opus. Run stdd init again after changing this. The main conversation default is model in .claude/settings.json.
 # models:
 #   agents:
-#     code-reviewer: fable    # Example: raise it for reviews of high-impact changes
+#     qa-engineer: sonnet     # Example: lower it to favor speed
 #   effort:
 #     code-reviewer: high     # Example: when output is shallow, raise effort before adding instructions (low to max)
 #   mechanical: haiku         # Model for mechanical work delegated to a subagent (default: haiku)

@@ -32,9 +32,11 @@ cd <apps[].path> && <commands.test>
 cd e2e && npm run test
 ```
 
+全件の実行は 1 回の起動につき 1 度にする。落ちたテストを調べるときは、そのテストだけを実行し直す。
+
 ### Phase 2: Spec⇔テスト⇔実装 整合性チェック
 
-`/verifying-consistency` コマンドを実行して整合性チェックを行う。
+`.claude/skills/verifying-consistency/SKILL.md`（Codex は `.agents/skills/` の下）を読み、その手順で整合性チェックを行う。
 
 チェック内容:
 
@@ -45,13 +47,12 @@ cd e2e && npm run test
    - テストケースが要件を正しく検証しているか
 
 2. **TECH_DESIGN.md ⇔ 実装**:
-   - ファイル構成がTECH_DESIGN.mdと一致しているか
    - ロジック設計（集計式/変換/ドメインルール/トランザクション境界）が実装と一致しているか
    - API contract は common `API_SPEC.md`、データ構造は common `TABLE_DEFINITION.md` と実装が一致しているか
 
 3. **TEST_PLAN.md ⇔ テスト**:
    - テスト戦略に記載されたテストケースが実装されているか
-   - ユースケース別テストマッピング・テスト総数と内訳が実際のテストと一致しているか
+   - 対象 ID ごとのテストレベルが実際のテストと一致しているか
 
 4. **TECH_DESIGN.md 画面項目定義 ⇔ 実装**（画面 feature の場合）:
    - フォーム項目が画面項目定義セクションと一致しているか
@@ -62,11 +63,7 @@ cd e2e && npm run test
 
 `.claude/docs/coding-conventions.md` の全ルールへの準拠を確認する。
 
-### Phase 4: simplify
-
-`/simplify` コマンドを実行してコードの品質・効率性を改善する。
-
-### Phase 5: 型チェック・ビルドチェック
+### Phase 4: 型チェック・ビルドチェック
 
 `.stdd.config.yml` の `apps[]` を読み、各アプリについて `apps[].path` ディレクトリで `commands.typecheck` を実行する。続いて、`commands.build` が定義されている場合は同じく各アプリで実行する（いずれも apps[] の数だけ繰り返す）。
 
@@ -79,7 +76,7 @@ cd <apps[].path> && <commands.typecheck>
 cd <apps[].path> && <commands.build>
 ```
 
-### Phase 6: 動作確認（Playwright MCP）
+### Phase 5: 動作確認（Playwright MCP）
 
 実装した機能を、実際にブラウザを操作して確認する。ユニット／E2E では検出しにくい描画崩れ・コンソールエラー・画面遷移の破綻を拾うのが目的。
 

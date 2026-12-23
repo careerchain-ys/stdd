@@ -1,6 +1,7 @@
 // subagent のモデルの使い分け（packages/core/docs/model-selection.md）の検査。
 // - 配布する agent の既定のモデルが章 §2 の表どおり（判断が中心の agent は opus から下げない）
 // - Codex 向けの生成物にはモデルを出力しない
+// - メインの会話の既定のモデルが opus で、固定の思考予算を配らない（.claude/settings.json）
 // - モデルの別名の一覧が、生成器・導入コマンド・設定の schema で一致している
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -46,6 +47,12 @@ test("章 §2 の表が、テストの既定の一覧と一致する", async () 
   for (const [name, model] of Object.entries(EXPECTED_MODELS)) {
     assert.match(doc, new RegExp(`^\\| ${name} \\| \`${model}\` \\|`, "m"), name);
   }
+});
+
+test("配布する settings.json はメインの会話の既定を opus にし、固定の思考予算を設定しない（章 §2・§3.1）", async () => {
+  const settings = JSON.parse(await fs.readFile(path.join(repoRoot, ".claude", "settings.json"), "utf8"));
+  assert.equal(settings.model, "opus", "モデルの ID ではなく別名で書く");
+  assert.ok(!("MAX_THINKING_TOKENS" in (settings.env ?? {})), "固定の思考予算は今のモデルに適用されない");
 });
 
 test("Codex 向けの agent の生成物にはモデルを出力しない", async () => {

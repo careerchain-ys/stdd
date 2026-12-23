@@ -1,7 +1,7 @@
 ---
 name: migrating-supabase
 description: |-
-  Supabaseマイグレーション作成・実行・修正の包括ガイド。新テーブル作成、カラム追加・変更（ALTER TABLE）、RLSポリシー設計、権限設定（GRANT）、パフォーマンス最適化のベストプラクティスを提供。マイグレーション失敗時のロールバック・修正方法もカバー。「migration」「マイグレーション」「テーブル作成」「カラム追加」「ALTER TABLE」「RLS」「Row Level Security」「Supabase」「データベース」「DB設計」「権限設定」「GRANT」「RLSポリシー修正」「403エラー」に関する作業では必ずこのスキルを参照すること。
+  Supabaseマイグレーション作成・実行・修正の包括ガイド。新テーブル作成、カラム追加・変更（ALTER TABLE）、RLSポリシー設計、権限設定（GRANT）、パフォーマンス最適化のベストプラクティスを提供。マイグレーション失敗時のロールバック・修正方法もカバー。「migration」「マイグレーション」「テーブル作成」「カラム追加」「ALTER TABLE」「RLS」「Row Level Security」「Supabase」「データベース」「DB設計」「権限設定」「GRANT」「RLSポリシー修正」「403エラー」に関する作業で使用。
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob
 ---
 
@@ -15,11 +15,11 @@ allowed-tools: Read, Write, Edit, Bash, Grep, Glob
 
 ```bash
 cd supabase
-# ファイル名は必ず現在時刻の時分秒まで含める
+# ファイル名は現在時刻の時分秒まで含める（000000 は衝突する）
 touch supabase/migrations/$(date +%Y%m%d%H%M%S)_add_table_name.sql
 ```
 
-[テーブル作成テンプレート](templates/table-creation.md)に従い、以下を**必ず全て**記述:
+[テーブル作成テンプレート](templates/table-creation.md)に従い、以下をすべて記述する（ポリシーか GRANT が欠けると 403 エラーになる）:
 
 1. CREATE TABLE
 2. インデックス作成（RLSで使うカラム）
@@ -287,7 +287,7 @@ DB変更後にアプリケーションコードも更新する:
 
 | ミス | 影響 | 対策 |
 |------|------|------|
-| インデックス作成忘れ | RLSが遅い | RLSで使うカラムには必ずインデックス |
+| インデックス作成忘れ | RLSが遅い | RLSで使うカラムにインデックスを作る |
 | `auth.uid()`を直接使用 | パフォーマンス低下 | `(SELECT auth.uid())`でラップ |
 | service_roleのGRANT忘れ | 403エラー | RLSポリシーと**両方**設定 |
 | 時分秒が000000 | ファイル名衝突 | `$(date +%Y%m%d%H%M%S)`を使用 |

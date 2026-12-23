@@ -50,6 +50,7 @@ Claude ビュー（`--agent claude|both`）:
   - 配布から外れた旧 STDD ファイル（未編集）は掃除します。
 - **`.claude/settings.json`**: **deep-merge**。`permissions.allow` / `enabledMcpjsonServers` /
   `hooks` は union、スカラー競合はユーザー値を優先し、STDD の不足設定のみ追記します。
+  メインの会話の既定のモデル（`model: opus`）も、`model` が未設定のときだけ追記します。
 - **`.mcp.json`**: 無ければ生成、既存は保持。
 
 Codex ビュー（`--agent codex|both`）:
