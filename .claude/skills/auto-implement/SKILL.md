@@ -57,7 +57,7 @@ Step 1 で確定した入力を、以降のフェーズが扱える**タスク�
 | ------------------------------------------------------------------------------------------- | ----------- |
 | （issue の場合）ラベルに `bug` を含む / 不具合の修正が主目的                                 | `impl-only` |
 | ラベルに `documentation` を含む、またはタイトルに「Spec」「リバースエンジニアリング」を含む | `spec-only` |
-| タイトルに「typo」「修正」を含む、または本文が短い（200文字以下）                           | `quick`     |
+| 仕様の振る舞いを変えない小さな変更（`rules/stdd-spec-first.md` の例外に当たるもの。本文の短さでは決めない） | `quick`     |
 | 上記いずれにも該当しない                                                                    | `full`      |
 
 作成済みの機能の改修なら、Spec の更新は `revising-specs` で行い、直し終えてから `impl-only` で進める。
@@ -92,19 +92,11 @@ git fetch origin <primary_branch>
 ```
 
 タスク記述のタイトル（issue タイトル、または Step 1 で確定したサマリ）からブランチ名を生成（`<branch_prefix><kebab-case-summary>`。`branch_prefix` は `.stdd.config.yml` の `workflow.branch_prefix`、既定 `claude/`）。
-Worktree作成スクリプトを実行:
+作業場所は `.stdd.config.yml` の `workflow` で決める。
 
-```bash
-./scripts/create-worktree.sh -b claude/<branch-name> -i <instance-id>
-```
-
-devcontainerを起動:
-
-```bash
-devcontainer up --workspace-folder ../worktree-<instance-id> --override-config ../worktree-<instance-id>/.devcontainer/devcontainer.override.json
-```
-
-以降の作業はすべてworktree内のdevcontainerで実行する。
+- `worktree.enabled` が `true`: `worktree.script` のスクリプトで作業ツリーを作る（引数はスクリプトの説明に従う）。
+- `worktree.enabled` が `false` か未設定: 今の作業ツリーで、`origin/<primary_branch>` からブランチを作る。
+- `devcontainer.enabled` が `true`: その作業ツリーの devcontainer を起動し（`override_config` があれば渡す）、以降のコマンドを中で実行する。
 
 作業ツリーで作業するときは、subagent を起動する前に、作業する作業ツリーを宣言する。宣言すると、
 フック `worktree-lock-guard.sh` が subagent の書き込み先と実行先を宣言と突き合わせる（宣言しなければ確かめない）。
@@ -197,4 +189,3 @@ subagent には分けない。subagent に任せるのは、書いた経緯を�
 ## 注意事項
 
 - 広い検索・ログの要約は `models.mechanical` のモデルの subagent に任せる（`packages/core/docs/model-selection.md`）
-- Worktreeベースの開発フローに従う

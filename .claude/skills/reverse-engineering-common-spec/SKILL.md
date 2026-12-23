@@ -3,7 +3,7 @@ name: reverse-engineering-common-spec
 description: |-
   既存プロジェクトに STDD を導入する際、コードベース全体をリバースエンジニアリングして common 階層の Spec（docs/common/REQUIREMENTS.md + ARCHITECTURE.md（システム概要）+ TABLE_DEFINITION.md（テーブル定義）+ API_SPEC.md（API がある場合））を作成する。サービス概要・システム構成・リポジトリ構成・レイヤ規約・データモデル・API contract を俯瞰する SSoT を、導入時に一度だけ生成する。機能/ページ単位のリバースエンジニアリングには reverse-engineering-feature-spec を使用する。
 when_to_use: |-
-  「STDD導入」「stdd導入」「共通spec生成」「common階層」「プロジェクト全体のリバースエンジニアリング」「ARCHITECTURE.md作成」「アーキテクチャのドキュメント化」「既存プロジェクトにstdd」に関する作業のとき。
+  「共通spec生成」「common階層」「プロジェクト全体のリバースエンジニアリング」「ARCHITECTURE.md作成」「アーキテクチャのドキュメント化」に関する作業のとき。STDD の導入の依頼には setup-stdd を使う。
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 

@@ -82,7 +82,7 @@ SUPABASE_DB_PORT = 54322 + INSTANCE_ID * 1000
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "COMMAND"
 ```
 
-**重要**: 変数代入をコマンドの先頭に置かないこと。必ず `devcontainer exec` からコマンドを始める（auto-approve対象パターンに合致させるため）。
+変数代入をコマンドの先頭に置かず、`devcontainer exec` からコマンドを始める（auto-approve対象パターンに合致させるため）。
 
 ## 3. E2Eテスト環境のセットアップ
 

@@ -114,14 +114,18 @@ commands:
   typecheck: <推定>
   test: <推定>
 docs:
+  lineup: layered    # 技術 spec を TECH_DESIGN / TEST_PLAN の 2 本にまとめるなら single
   layout:
     common_requirements: docs/common/REQUIREMENTS.md    # common 階層を使う場合のみ
     common_architecture: docs/common/ARCHITECTURE.md
     common_table_definition: docs/common/TABLE_DEFINITION.md
     common_api_spec: docs/common/API_SPEC.md             # API がある場合
     requirements: docs/{{app.id}}/{{feature_path}}/REQUIREMENTS.md
-    tech_design: docs/{{app.id}}/{{feature_path}}/TECH_DESIGN.md
-    test_plan: docs/{{app.id}}/{{feature_path}}/TEST_PLAN.md
+    api_design: docs/{{app.id}}/{{feature_path}}/API_DESIGN.md
+    api_test_design: docs/{{app.id}}/{{feature_path}}/API_TEST_DESIGN.md
+    screen_design: docs/{{app.id}}/{{feature_path}}/SCREEN_DESIGN.md
+    screen_test_design: docs/{{app.id}}/{{feature_path}}/SCREEN_TEST_DESIGN.md
+    test_design: docs/{{app.id}}/{{feature_path}}/TEST_DESIGN.md
     plan: docs/{{app.id}}/{{feature_path}}/plans/{{date}}.md
 ```
 
@@ -143,7 +147,7 @@ docs:
 - スキーマ検証（`packages/core/README.md`「JSON Schema のローカル検証」の手順）:
   ```
   npx -y js-yaml .stdd.config.yml > /tmp/stdd.json
-  npx -y ajv-cli validate -s packages/core/schema/.stdd.config.schema.json -d /tmp/stdd.json
+  npx -y ajv-cli@5 validate --spec=draft2020 -s packages/core/schema/.stdd.config.schema.json -d /tmp/stdd.json
   ```
 - skill / agent / テンプレの配置（vendoring または参照）が未了なら案内する。
 - 検証が通ったら step 1 へ進む。

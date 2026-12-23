@@ -9,8 +9,6 @@ allowed-tools: Read, Edit, Grep, Glob
 
 # ソフトウェアアーキテクチャ
 
-Clean ArchitectureとDDD（ドメイン駆動設計）の原則に基づく、対象プロジェクトの設計ガイドライン。
-
 ## Domain層の実装パターン
 
 > **本セクションのコード例は Next.js + Supabase + TypeScript スタックでの一例**。Clean Architecture /
@@ -46,10 +44,12 @@ export type OpportunityEntity = {
 export class Opportunity {
   public readonly id: string;
   public readonly salaryMin: number;
+  public readonly deletedAt: string | null;
 
   constructor(entity: OpportunityEntity) {
     this.id = entity.id;
     this.salaryMin = entity.salary_min;
+    this.deletedAt = entity.deleted_at;
   }
 
   isHighPay(): boolean {
@@ -64,7 +64,7 @@ export class Opportunity {
   toJob(): Job {
     return {
       id: this.id,
-      salary: this.formatSalary(),
+      salary: `${this.salaryMin.toLocaleString()}円〜`,
       highPay: this.isHighPay(),
     };
   }
@@ -90,6 +90,7 @@ export interface ISavedAgentRepository {
     userId: string,
     agentId: string,
   ): Promise<SavedAgent | null>;
+  restore(userId: string, agentId: string): Promise<SavedAgent | null>;
 }
 
 export class SavedAgentRepository implements ISavedAgentRepository {
@@ -200,11 +201,10 @@ export async function approveCertification(id: string) {
 - **関数の長さ**: 50行を超えたら分割を検討
 - **ファイルの長さ**: 200行を超えたら分割を検討
 - **ネストの深さ**: 最大3レベル
-- **コード重複回避**: 再利用可能な関数・モジュールに切り出す
 
 ### Library-Firstアプローチ
 
-カスタムコードを書く前に、既存のライブラリ・サービスを検討する。すべてのカスタムコードは保守・テスト・ドキュメントのコストを伴うため、ライブラリで解決できるならそちらを優先する。
+カスタムコードは保守・テストのコストを伴うため、既存のライブラリで解決できるならそちらを優先する。
 
 **カスタムコードが正当化される場合**:
 

@@ -281,7 +281,7 @@ node --test test/shared-parts.test.mjs
 
 ## 11. 強調の言葉を使わず、規則には条件と理由を書く
 
-skill・agent・rule（`packages/core/{skills,agents,rules}`）には、「必ず」「絶対に」「厳守」「最重要」「**重要**」や
+skill・agent・rule（`packages/core/{skills,agents,rules}` と `plugins/`）と `AGENTS.md` には、「必ず」「絶対に」「厳守」「最重要」「**重要**」や
 IMPORTANT・MUST・CRITICAL のような強調の言葉を書かない。
 
 - **強調の言葉は効き方が較正されていない。** 以前のモデルは強調が無いと手を抜くことがあったが、現在のモデルは強調を
