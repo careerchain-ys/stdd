@@ -147,12 +147,14 @@ subagent を起動する側（メインのエージェント）が、作業す�
 | 配る agent に書き込みの道具を持たせない | テスト `test/agent-roles.test.mjs`（[`skill-and-agent.md`](skill-and-agent.md)） | — |
 | subagent は指定された作業ツリーで作業する | フック `worktree-lock-guard.sh` と宣言のスクリプト | 宣言するかどうかは起動する側の手順（`auto-implement` Step 4）に任せる |
 | Red / Green の確認ではテストの対象を絞る | フック `test-scope-guard.sh` | どのテストが対象かの選び方は技術スタックに依存する |
+| 確かめる量を決めておく（通ったテストを再実行しない・頼まれていない計測や比較をしない・範囲外の作業は一覧にして返す） | 文章のみ（`rules/stdd-spec-first.md`「確かめる量」と `auto-implement` の implementation.md §6）。全件の実行だけはフック `test-scope-guard.sh` | 再実行や計測が要るかは、変更の危険さによる判断を伴う |
+| reviewer の指摘は、現物で確かめてから従う | テストとコードの指摘は確信の段階の条件（`review-ledger.sh`）。それ以外は skill の手順（`auto-implement` の phases.md「依頼と判定」） | 要件や設計の指摘が当たっているかは判断を伴う |
 | skill・agent の正本と生成物は一致している | `npm run check:adapters` | — |
 | 複数の agent に共通する規律は書き写さず、部品として差し込む | 生成器 `scripts/build-adapters.mjs`（参照が壊れていれば失敗）とテスト `node --test test/shared-parts.test.mjs`（書き写しの検出。`docs/config-driven-authoring.md` §10） | 1 文程度の言い回しの一致と、意図して文面を変えた箇所は追わない。部品にするかどうかは文面が揃っているかの判断を伴う |
 | skill・agent・rule の定義は文字数の上限と総量の基準値を超えない | `npm run check:harness-size`（`docs/config-driven-authoring.md` §7） | 基準値を上げるかどうかは判断を伴うので、理由を PR の本文に書く |
 | 着手前に、ほかの作業ツリーや作成中の PR との重なりを確かめる | `work-overlap.sh`（[`parallel-work.md`](parallel-work.md)） | 着手の時点を機械で知る手段が無いので、フックにせず手順で呼ぶ |
 | 開発の課題を PR の前に棚卸しする | skill の手順（[`feedback-loop.md`](feedback-loop.md) §7） | 何を起票するかは判断を伴う |
-| agent のモデルは別名で書き、判断が中心の agent は既定で下げない | `build-adapters.mjs` の検査（別名以外で失敗）、導入時の設定の検査（`stdd init`）、`test/model-selection.test.mjs`（[`model-selection.md`](model-selection.md)） | どの作業を軽いモデルに任せるかは判断を伴う |
+| agent のモデルは別名で書き、判断が中心の agent は既定で下げない。メインの会話の既定は `opus` にし、固定の思考予算を設定しない | `build-adapters.mjs` の検査（別名以外で失敗）、導入時の設定の検査（`stdd init`）、`test/model-selection.test.mjs`（[`model-selection.md`](model-selection.md)） | どの作業を軽いモデルに任せるかは判断を伴う |
 | 緊急モードはユーザーが明示したときだけ入る | フック `work-mode-prompt.sh` と宣言のスクリプト（[`work-modes-and-limits.md`](work-modes-and-limits.md)） | — |
 | 変更の安全性が依存する事実を、実行で確かめてからマージする | skill の手順（`assessing-change-impact`）。Spec 側の影響は `trace-audit.sh --changed` | どの事実が根拠になるか、どこまで確かめるかは判断を伴う。確かめたスクリプトは可能ならテストとして残し、以降はテストが確かめる |
 | PR はレビューを通してから作る | フック `review-gate.sh` と `review-ledger.sh gate`（[`review-process.md`](review-process.md) §9） | `gh pr create` 以外の方法で作る PR は確かめられない |

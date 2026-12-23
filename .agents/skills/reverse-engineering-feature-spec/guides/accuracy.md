@@ -185,13 +185,6 @@ const { data } = await supabase
 ✅ first_name: string | null（生成された DB 型定義で確認。例: Supabase の database.types.ts）
 ```
 
-### パターン5: テスト総数の不正確
-
-```
-❌ Unit 9件（describeブロック数を数えた）
-✅ Unit 41件（itブロック数を正確にカウントした）
-```
-
 ---
 
 ## 検証方法

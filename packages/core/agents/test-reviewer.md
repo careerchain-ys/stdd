@@ -1,6 +1,6 @@
 ---
 name: test-reviewer
-description: テストコードレビュー専門家。TEST_PLAN.mdのテスト戦略準拠・テストコード品質・形骸的テストの検出を行う。auto-implementのPhase 2（Red直後・実装前）で使用。
+description: テストコードレビュー専門家。TEST_PLAN.mdのテスト戦略準拠・テストコード品質・形骸的テストの検出。auto-implementのPhase 2.5（Red直後・実装前）で使用。
 tools: Read, Grep, Glob, Bash
 model: opus
 isolation: worktree
@@ -27,7 +27,7 @@ TEST_PLAN.md の「テスト戦略」セクションと照合する。
 
 - [ ] テストのレベル（E2E / Integration / Unit）の分類が、TEST_PLAN.md の**ユースケース別テスト戦略**と一致している
 - [ ] 各テストのタイトルに**対象 ID タグ**（`[UC-<feature>-NN]` / `[FL-<feature>-NN]`）があり、TEST_PLAN の対象 ID と一致している（`bash .claude/hooks/trace-audit.sh` で「テスト実装漏れ」「孤児テスト」が出ない）
-- [ ] TEST_PLAN.md のテストケースリストと実際のテストが個別に一致し、テスト総数・内訳も計画と大きく乖離していない（過不足の検出）
+- [ ] TEST_PLAN.md で実施とした対象 ID とテストレベルに、過不足なくテストがある
 - [ ] REQUIREMENTS.md の **P0（Critical path）ユースケースがすべて E2E または同等レベルでカバー**されている
 - [ ] REQUIREMENTS.md の受入基準がいずれかのテストで検証されている（網羅性）
 - [ ] TEST_PLAN.md で「E2E 対象外」とされたユースケースに E2E を書いていない（過剰）
@@ -87,7 +87,7 @@ TEST_PLAN.md の「テスト戦略」セクションと照合する。
 <!-- shared: report-format -->
 <!-- shared: report-run-evidence -->
 
-報告の「確かめて問題が無かったもの」には、Spec 準拠のチェック（TEST_PLAN.md のテスト総数と内訳、P0 の E2E、受入基準の網羅）の結果を書く。
+報告の「確かめて問題が無かったもの」には、Spec 準拠のチェック（TEST_PLAN.md の対象 ID とテストレベル、P0 の E2E、受入基準の網羅）の結果を書く。
 
 ## 程度を問わず指摘にするもの
 

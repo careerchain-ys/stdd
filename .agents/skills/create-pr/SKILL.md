@@ -38,7 +38,7 @@ git diff origin/<primary_branch>...HEAD
 ## 2. 変更内容の分析
 
 1. **変更の種類を特定**: feat / fix / refactor / docs / test / style / perf / chore
-2. **影響範囲を特定**: `.stdd.config.yml` の各 `apps[].id` / supabase / e2e / docs（apps[] を読み、変更があったアプリを列挙する）
+2. **影響範囲を特定**: `.stdd.config.yml` の各 `apps[].id` と、アプリの外で変更があった領域（DB・E2E・docs など、実在するもの）
 3. **主要な変更点を抽出**: 新規ファイル、削除ファイル、大幅変更ファイル
 
 ## 3. Issue情報の確認
@@ -95,9 +95,7 @@ bash <reviewing-changes>/scripts/review-ledger.sh gate
 ## 影響範囲
 
 - [ ] <apps[].id>   <!-- .stdd.config.yml の apps[] を読み、apps[] の数だけ列挙する -->
-- [ ] supabase
-- [ ] e2e
-- [ ] docs
+- [ ] <アプリの外の領域>   <!-- DB・E2E・docs など、実在するものだけを列挙する -->
 
 ## 確認手順
 
@@ -120,7 +118,8 @@ bodyは一時ファイル経由で渡す（ヒアドキュメントは避ける�
 
 ```bash
 # <primary_branch> は .stdd.config.yml の project.primary_branch
-gh pr create --base <primary_branch> --title "タイトル" --body-file /tmp/pr-body.md
+# 本文はこのセッション専用の一時ファイルに書く（固定のパスだと、並行するセッションの本文と混ざる）
+gh pr create --base <primary_branch> --title "タイトル" --body-file <本文のファイル>
 ```
 
 ## 5. 工程テレメトリを投稿する

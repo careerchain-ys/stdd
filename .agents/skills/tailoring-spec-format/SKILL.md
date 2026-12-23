@@ -10,7 +10,7 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 # spec フォーマットのテーラリング
 
 STDD のテンプレートを**このプロジェクト固有**に仕立て直す（テーラリング）。
-STDD 導入（既存プロジェクト, step 3-4）・立ち上げ（新規プロジェクト, step 4）の **初期フォーマット策定** と、運用中の **ブラッシュアップ**（step 7）を担う。
+STDD 導入（既存プロジェクト, step 3-4）・立ち上げ（新規プロジェクト, step 5）の **初期フォーマット策定** と、運用中の **ブラッシュアップ**（step 7）を担う。
 
 > 導入/立ち上げフロー全体は [`guide-for-existing-project.md`](../../../packages/core/docs/guide-for-existing-project.md) / [`guide-for-new-project.md`](../../../packages/core/docs/guide-for-new-project.md)、
 > 駆動役は [`introducing-stdd`](../introducing-stdd/SKILL.md)（既存）/ [`starting-new-with-stdd`](../starting-new-with-stdd/SKILL.md)（新規）を参照。本スキルは単体でも呼べる。

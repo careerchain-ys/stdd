@@ -76,15 +76,14 @@ bash .claude/hooks/trace-audit.sh --impact UC-<feature>-01
 
 ### B. TECH_DESIGN.md ⇔ 実装
 
-- [ ] TECH_DESIGN.md の「Technical Implementation」セクションの設計方針に従っているか
-- [ ] TECH_DESIGN.md の「Decision」セクションの決定事項が実装に反映されているか
-- [ ] TECH_DESIGN.md に記載されたファイル構成と実際のファイル構成が一致しているか
+- [ ] 「ロジック設計」と「エラーハンドリング戦略」のとおりに実装されているか
+- [ ] 「主要な設計判断」がある場合、選択した方式が実装に反映されているか
+- [ ] 画面 feature では「画面項目定義」と実装が一致しているか
 
-### C. TECH_DESIGN.md ⇔ テスト
+### C. TEST_PLAN.md ⇔ テスト
 
-- [ ] TECH_DESIGN.md に記載されたテスト総数と、実際のテストケース数が一致しているか
-- [ ] TECH_DESIGN.md の「Test Strategy」セクションに記載された全テストケースが実装されているか
-- [ ] 実装されたテストで、TECH_DESIGN.md に記載されていないものがないか
+- [ ] TEST_PLAN.md で実施とした対象 ID とテストレベルのテストがすべてあるか
+- [ ] TEST_PLAN.md に載っていない対象 ID のテストがないか
 
 ### D. テスト ⇔ 実装
 
@@ -116,7 +115,7 @@ bash .claude/hooks/trace-audit.sh --impact UC-<feature>-01
 | 追跡不能変更 | OK / WARN / NG | ID に紐づかないテスト/実装変更 |
 | REQUIREMENTS.md ⇔ 実装 | OK / WARN / NG | |
 | TECH_DESIGN.md ⇔ 実装 | OK / WARN / NG | |
-| TECH_DESIGN.md ⇔ テスト | OK / WARN / NG | |
+| TEST_PLAN.md ⇔ テスト | OK / WARN / NG | |
 | テスト ⇔ 実装 | OK / WARN / NG | |
 
 ### 検出された不整合

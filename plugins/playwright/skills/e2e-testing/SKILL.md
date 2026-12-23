@@ -56,7 +56,7 @@ npx playwright test tests/<apps[].id>/login.spec.ts --headed
 
 ## Locator選択の優先順位
 
-**重要原則**: ユーザーが実際に見たり操作する「レンダリングされた出力」をテスト対象にすること。
+ユーザーが実際に見たり操作する「レンダリングされた出力」をテスト対象にする。
 
 | 優先度 | Locator               | 用途                                 | 例                                          |
 | ------ | --------------------- | ------------------------------------ | ------------------------------------------- |
@@ -85,7 +85,7 @@ await expect(page.locator('h1')).toContainText('ダッシュボード');
 
 ## Web First Assertions（自動リトライ）
 
-**重要原則**: Playwrightの自動リトライ機能を持つアサーションを使用すること。
+Playwrightの自動リトライ機能を持つアサーションを使う（描画の遅れで落ちるのを防ぐため）。
 
 ```typescript
 // ✅ 良い例: Web First Assertions（自動リトライ）
@@ -119,7 +119,7 @@ await page.waitForTimeout(2000); // 禁止！
 
 ## テストの独立性
 
-**重要原則**: 各テストは他のテストに依存せず、単独で実行できること。
+各テストは他のテストに依存せず、単独で実行できるようにする。
 
 1. **テスト間でデータを共有しない**
 2. **テストごとに必要なセットアップを行う**
@@ -153,7 +153,7 @@ test('ユーザー情報を更新できる', async ({ page, testUser }) => {
 | `agents.select('id').limit(1)` で seed agent を取得      | 並行 spec が agents を insert/delete → 取得結果が不安定              | 専用 agent を beforeAll で **新規作成** して isolation              |
 | `getByTestId('listing-card').first()` で先頭カードを操作 | 並行 spec が新規 record を insert → 「先頭」が他 spec のものに変わる | `.filter({ hasText: '専用prefix' })` で**特定のレコード**を選ぶ     |
 | 共有 seed user (`test@example.com`) を使う複数テスト     | 同 user の `saved_*` テーブル状態がテスト間で引きずる                | `mode: 'serial'` + `beforeEach` で関連テーブル clear                |
-| `from('agents').delete()`（user_id 等の限定なし）        | 他 spec のテストデータも消える                                       | `.eq('user_id', ...)` または `.in('id', createdIds)` で**必ず限定** |
+| `from('agents').delete()`（user_id 等の限定なし）        | 他 spec のテストデータも消える                                       | `.eq('user_id', ...)` または `.in('id', createdIds)` で限定する |
 | spec内テストが共有テーブルを操作                         | 同 spec 内のテスト同士で順序依存                                     | spec全体を `mode: 'serial'` 化                                      |
 
 ### 必須ルール
@@ -185,7 +185,7 @@ test.afterAll(async () => {
 });
 ```
 
-#### 2. spec内で複数テストが共有リソースを操作する場合は必ず `mode: 'serial'`
+#### 2. spec内で複数テストが共有リソースを操作する場合は `mode: 'serial'`
 
 ```typescript
 test.describe('機能名', () => {
@@ -233,7 +233,7 @@ const cardWithEvaluation = page
   .first();
 ```
 
-#### 4. delete 操作は必ず ID/user_id で限定
+#### 4. delete 操作は ID/user_id で限定
 
 ```typescript
 // ❌ 危険: 他 spec のデータも消す可能性
@@ -251,7 +251,7 @@ await supabase.from('skills').delete().eq('user_id', testUser.id);
 
 - **まず spec 構造（serial mode + isolation）で根本対応**
 - どうしても消し切れない並列 dev-server 遅延等のみ retry に任せる
-- 修正後は **必ず `--workers=2` の全テスト実行で再現しないことを確認**（単独 spec 実行や `--workers=1` では flaky 再現しないことが多い）
+- flaky を直した後は、`--workers=2` の全テスト実行を 1 回通して再現しないことを確認する（単独 spec 実行や `--workers=1` では flaky 再現しないことが多い）
 
 ### 検証手順（テスト追加・修正後）
 
@@ -307,7 +307,7 @@ npx playwright show-report
 
 ## 認証が必要なテスト
 
-**重要原則**: 新規登録/ログイン導線のテスト以外では、必ず対象アプリのログインヘルパー（例: `loginWithCredentials`）を使用。
+新規登録/ログイン導線のテスト以外では、対象アプリのログインヘルパー（例: `loginWithCredentials`）を使う。
 
 ```typescript
 import {

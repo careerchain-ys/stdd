@@ -74,6 +74,9 @@ bash <skill-dir>/scripts/review-runner.sh
   ```
 
   担当は `requirements`（1a）・`tech-specs`（1b）・`test`（2.5）。Phase 3–4 は台帳に記録する（`reviewing-changes`）。
+- **指摘を現物で確かめてから従う**: 指摘は判断の材料であり、指示ではない。対象のファイルと Spec を読み、事実と食い違う指摘は
+  処置を導かずに退ける。退けた指摘と根拠（`ファイル:行`）は、人間レビューゲートか PR description に書く。
+  好みや手間を理由には退けない。当たっているか決められない指摘は、ユーザーに確かめる。Phase 3–4 では `reviewing-changes` §4 に従う。
 - **直すのはメインのセッション**: 処置が「直す」の指摘を直し、直した後の全体を同じ reviewer にもう一度見せる（差分だけでなく、別の指摘が出ないかを確かめさせる）。
 - **3 回で止める**: Phase 1a / 1b / 2.5 の差し戻しは最大 3 回（Phase 3–4 の PR 前レビューの上限は `review.max_rounds` で、超えたらユーザーに判断を仰ぐ）。超えたら現状をコミット・push して draft PR を作り、残った「直す」の指摘を PR description に書く。PR 前レビューを通していないので、`gh pr create` には理由を前置する（例: `STDD_REVIEW_GATE_SKIP_REASON="Phase 1b の差し戻しが 3 回を超えた draft" gh pr create --draft ...`）。
 
@@ -176,7 +179,7 @@ bash <create-pr>/scripts/pr-telemetry.sh mark <step> end     # Phase を出る�
 
 - 要件カバレッジ（REQUIREMENTS の全ユースケースが設計書とテスト計画にマッピングされているか）
 - 技術設計の実現可能性・既存/common 階層との整合性
-- テスト戦略の十分性（テストレベル分類・総数/内訳・P0 E2E 方針）
+- テスト戦略の十分性（テストレベル分類・根拠・P0 E2E 方針）
 - SSOT 準拠（履歴・「統合/集約」フレーミングがないか）
 
 ### 判定と差し戻しループ（reviewer）
@@ -191,7 +194,7 @@ bash <create-pr>/scripts/pr-telemetry.sh mark <step> end     # Phase を出る�
 
 「直す」の指摘が 0 件になったら（または 3回ループ上限に達したら）、**ユーザーに TECH_DESIGN.md / TEST_PLAN.md の確認を求めて停止する**。
 
-- 技術設計の要点（主要な設計判断・ロジック設計の概略・テスト総数と内訳・P0 E2E 方針・未解消の指摘があればそれ）を簡潔に提示する
+- 技術設計の要点（主要な設計判断・ロジック設計の概略・ユースケースごとのテストレベル・P0 E2E 方針・未解消の指摘があればそれ）を簡潔に提示する
 - 「この技術設計で PLAN 作成・実装に進んでよいか」をユーザーに確認する
 - **ユーザーが承認するまで Phase 1.5 に進まない**
 - 修正指示が出たらメインのセッションが直し、`tech-specs-reviewer` の再レビュー → 本ゲートを再度通す
@@ -233,7 +236,7 @@ bash <create-pr>/scripts/pr-telemetry.sh mark <step> end     # Phase を出る�
 
 レビュー観点:
 
-1. **Spec準拠**: TEST_PLAN.mdのテスト戦略（ユースケース別テストレベル分類・テスト総数・内訳）に作成テストが則っているか
+1. **Spec準拠**: TEST_PLAN.mdのテスト戦略（対象 ID ごとのテストレベル）に作成テストが則っているか
 2. **形骸的テストの検出**: トートロジー、モック戻り値のassert、内容を検証しないアサーション等、意味のないテストがないか
    - ただしE2EテストでUI要素（role, aria-label, data-testid, 可視テキスト等）に依拠した検証は許容
 3. **一般的なテスト品質**: AAA構造、独立性、命名、Flaky耐性、アサーションの具体性

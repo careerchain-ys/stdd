@@ -34,6 +34,9 @@ auto-implement の対象（実装したい issue / 課題 / 要望）を確定�
    - **スコープ・制約**（対象アプリ / 機能、含める・含めないもの、既知の制約）
 3. **確定**: 課題内容が「Spec 作成に着手できる程度」に具体化できたら、要点をユーザーに復唱して確認を取る。曖昧なまま先に進まない。
 
+手書きの図・画面の画像・図面があれば、文章での説明を求めずに画像をそのまま読む。入力が複数あるとき（issue と画像、
+既存の Spec と資料など）は、互いに食い違う点を挙げて復唱に含める。食い違いは後の工程ほど直す手間が増えるためである。
+
 このヒアリングの結果（タスクのタイトル相当・本文相当・スコープ）を、以降のフェーズの**入力（タスク記述）**として扱う。
 
 ## Step 2: 入力情報の取得・正規化
@@ -54,7 +57,7 @@ Step 1 で確定した入力を、以降のフェーズが扱える**タスク�
 | ------------------------------------------------------------------------------------------- | ----------- |
 | （issue の場合）ラベルに `bug` を含む / 不具合の修正が主目的                                 | `impl-only` |
 | ラベルに `documentation` を含む、またはタイトルに「Spec」「リバースエンジニアリング」を含む | `spec-only` |
-| タイトルに「typo」「修正」を含む、または本文が短い（200文字以下）                           | `quick`     |
+| 仕様の振る舞いを変えない小さな変更（`rules/stdd-spec-first.md` の例外に当たるもの。本文の短さでは決めない） | `quick`     |
 | 上記いずれにも該当しない                                                                    | `full`      |
 
 作成済みの機能の改修なら、Spec の更新は `revising-specs` で行い、直し終えてから `impl-only` で進める。
@@ -89,19 +92,11 @@ git fetch origin <primary_branch>
 ```
 
 タスク記述のタイトル（issue タイトル、または Step 1 で確定したサマリ）からブランチ名を生成（`<branch_prefix><kebab-case-summary>`。`branch_prefix` は `.stdd.config.yml` の `workflow.branch_prefix`、既定 `claude/`）。
-Worktree作成スクリプトを実行:
+作業場所は `.stdd.config.yml` の `workflow` で決める。
 
-```bash
-./scripts/create-worktree.sh -b claude/<branch-name> -i <instance-id>
-```
-
-devcontainerを起動:
-
-```bash
-devcontainer up --workspace-folder ../worktree-<instance-id> --override-config ../worktree-<instance-id>/.devcontainer/devcontainer.override.json
-```
-
-以降の作業はすべてworktree内のdevcontainerで実行する。
+- `worktree.enabled` が `true`: `worktree.script` のスクリプトで作業ツリーを作る（引数はスクリプトの説明に従う）。
+- `worktree.enabled` が `false` か未設定: 今の作業ツリーで、`origin/<primary_branch>` からブランチを作る。
+- `devcontainer.enabled` が `true`: その作業ツリーの devcontainer を起動し（`override_config` があれば渡す）、以降のコマンドを中で実行する。
 
 作業ツリーで作業するときは、subagent を起動する前に、作業する作業ツリーを宣言する。宣言すると、
 フック `worktree-lock-guard.sh` が subagent の書き込み先と実行先を宣言と突き合わせる（宣言しなければ確かめない）。
@@ -133,6 +128,7 @@ subagent には分けない。subagent に任せるのは、書いた経緯を�
 - reviewer には、対象のファイルと基準の Spec のパスを渡し、書いたときの判断の理由は渡さない。
 - 互いの結果を必要としないレビュー（QA とコードレビューの観点ごと、文書ごと）は、既定で同時に起動する。agent teams が使えれば既定でそれを使う（phases.md「起動の仕方」）。
 - **人間レビューゲートを尊重する**: Phase 1a（要件）と Phase 1b（技術設計）は、reviewer のレビューで「直す」の指摘が 0 件になった後に**ユーザーの確認**を求めて止まる（詳細は phases.md）。
+- 始める前に進め方を 1〜2 文で伝え、その後は、Phase に入るとき・進め方を変えるとき・時間のかかる処理を始めるときに短く伝える。
 - 長い会話になるので、進捗は PLAN とコミットに残す。会話が圧縮されても、ファイルから続きを再開できるようにする。
 
 各フェーズの詳細な手順は [references/phases.md](references/phases.md) を参照。
@@ -192,8 +188,4 @@ subagent には分けない。subagent に任せるのは、書いた経緯を�
 
 ## 注意事項
 
-- 書く作業は agent teams を使わず、メインのセッションで順に進める（基準は `skill-and-agent.md` §2）
-- reviewer は対象の変更があるときだけ起動する（条件は phases.md）
 - 広い検索・ログの要約は `models.mechanical` のモデルの subagent に任せる（`packages/core/docs/model-selection.md`）
-- Worktreeベースの開発フローに従う
-- AGENTS.md / CLAUDE.mdのすべてのルールを遵守する

@@ -1,4 +1,4 @@
-// 配る skill・agent・rule に強調の言葉（「必ず」「絶対に」「最重要」、IMPORTANT など）が無いことの検査。
+// 配る skill・agent・rule（プラグインを含む）と AGENTS.md に強調の言葉（「必ず」「絶対に」「最重要」、IMPORTANT など）が無いことの検査。
 // 規約は docs/config-driven-authoring.md §11。強調の言葉は効き方が較正されておらず、使用量を増やすだけになりやすい。
 // 作業の深さは effort で決め（packages/core/docs/model-selection.md §3.1）、残す規則には適用の条件と理由を書く。
 //   node --test test/harness-wording.test.mjs
@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const coreRoot = path.join(repoRoot, "packages", "core");
-const SCANNED_DIRS = ["skills", "agents", "rules"];
+const SCANNED_DIRS = [...["skills", "agents", "rules"].map((d) => path.join(coreRoot, d)), path.join(repoRoot, "plugins")];
+const SCANNED_FILES = [path.join(repoRoot, "AGENTS.md")];
 const SCANNED_EXT = new Set([".md", ".html"]);
 
 const BOOSTER = /必ず|絶対に|厳守|最重要|\*\*(⚠️\s*)?重要|\b(IMPORTANT|CRITICAL|MUST)\b/;
@@ -45,9 +46,10 @@ test("findBooster: 強調の言葉を見つけ、言及は数えない", () => {
   assert.equal(findBooster("重要な変更はリリースノートに書く"), null);
 });
 
-test("配る skill・agent・rule に強調の言葉が無い", async () => {
-  const files = (await Promise.all(SCANNED_DIRS.map((d) => listFiles(path.join(coreRoot, d))))).flat();
-  assert.ok(files.length > 0, "走査の対象が 0 件（置き場の取り違え）");
+test("配る skill・agent・rule・プラグインと AGENTS.md に強調の言葉が無い", async () => {
+  const perDir = await Promise.all(SCANNED_DIRS.map(listFiles));
+  perDir.forEach((f, i) => assert.ok(f.length > 0, `走査の対象が 0 件（置き場の取り違え）: ${SCANNED_DIRS[i]}`));
+  const files = [...perDir.flat(), ...SCANNED_FILES];
   const hits = [];
   for (const file of files) {
     const lines = (await fs.readFile(file, "utf8")).split("\n");

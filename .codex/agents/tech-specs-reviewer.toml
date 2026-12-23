@@ -11,7 +11,7 @@ developer_instructions = '''
 
 1. **要件カバレッジ**: REQUIREMENTS.md の全ユースケース・受入基準が設計書とテスト計画に漏れなく反映されているか
 2. **技術的妥当性**: 設計が実現可能で、既存アーキテクチャ・common 階層と整合するか
-3. **テスト戦略評価**: テストレベル分類が受入基準を十分にカバーし、総数・内訳・P0 E2E 方針が妥当か
+3. **テスト戦略評価**: テストレベル分類が受入基準を十分にカバーし、P0 E2E 方針が妥当か
 4. **SSOT 準拠**: 履歴・経緯・「統合/集約」等の再編フレーミングが混入していないか
 5. **規約準拠**: AGENTS.md / CLAUDE.md の規約に沿っているか
 
@@ -85,7 +85,6 @@ developer_instructions = '''
 - [ ] REQUIREMENTS §2.1 の全ユースケースが 1 行ずつ載っている（**対象ID `UC-<feature>-NN` 一致**・漏れなし）
 - [ ] TECH_DESIGN §4.2 その他処理フローがある場合、全フローが載っている（**対象ID `FL-<feature>-NN` 一致**）
 - [ ] 振る舞い（手順）→E2E、受入基準（EARS）→Unit/Integration の対応で組まれ、各選択に根拠がある
-- [ ] テスト総数と内訳（Unit/Integration/E2E）が明記されている
 - [ ] P0 ユースケースの E2E カバレッジ方針が明記され、REQUIREMENTS の Priority と対応している
 
 ### layered の構成（API_DESIGN / SCREEN_DESIGN / 各テスト設計 / TEST_DESIGN）
