@@ -124,7 +124,7 @@ violation() {
         jq -n --arg r "$reason" \
             '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
     else
-        jq -n --arg r "$reason（enforce_agent_scope=warn のため操作は止めていません）" \
+        jq -n --arg r "$reason (The operation was not stopped because enforce_agent_scope=warn.)" \
             '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$r}}'
     fi
     exit 0
@@ -146,9 +146,9 @@ check_write_target() {
         while [ ! -d "$d" ] && [ "$d" != "/" ]; do d=$(dirname "$d"); done
         top=$(toplevel_of "$d") || return 0
         [ "$top" = "$PROJECT_TOP" ] || return 0
-        violation "$AGENT_TYPE はレビューされる作業ツリー（$PROJECT_TOP）を書き換えない担当ですが、$abs を編集しようとしています。再現用のファイルは自分の作業ツリー（$CWD_TOP）に置き、指摘はレビュー結果として返してください。"
+        violation "$AGENT_TYPE is a role that does not modify the worktree under review ($PROJECT_TOP), but it is trying to edit $abs. Put reproduction files in your own worktree ($CWD_TOP), and return findings in your review result."
     fi
-    violation "$AGENT_TYPE はファイルを書き換えない担当ですが、$abs を編集しようとしています。指摘はレビュー結果として返してください。"
+    violation "$AGENT_TYPE is a role that does not modify files, but it is trying to edit $abs. Return findings in your review result."
 }
 
 case "$TOOL" in
@@ -182,18 +182,18 @@ esac
 CMD=$(jqr '.tool_input.command')
 [ -z "$CMD" ] && exit 0
 
-READ_ONLY_HINT="作業ツリーが分かれていないので、使えるのは読み取りのコマンド（ls / cat / head / tail / wc / grep / rg / find / pwd、git の log / show / diff / status / blame / ls-files / rev-parse / grep、bash .claude/hooks/trace-audit.sh）を 1 回に 1 つだけです。ファイルの編集は Edit / Write で行ってください。"
+READ_ONLY_HINT="You are not in a separate worktree, so you can run only one read-only command per call (ls / cat / head / tail / wc / grep / rg / find / pwd, git log / show / diff / status / blame / ls-files / rev-parse / grep, bash .claude/hooks/trace-audit.sh). Edit files with Edit / Write."
 
 # シェルの制御文字（連結・パイプ・リダイレクト・置換・グループ・行継続・改行）
 # （$ は展開につながる形だけを拒否する。正規表現の行末の $ は通す）
 case "$CMD" in
     *';'*|*'&'*|*'|'*|*'>'*|*'<'*|*'`'*|*'$('*|*'${'*|*'$'[A-Za-z_0-9@*#?!-]*|*'('*|*')'*|*'{'*|*'}'*|*'\'*)
-        violation "$AGENT_TYPE のシェル実行に、連結・パイプ・リダイレクト・置換のいずれかが含まれています（$CMD）。$READ_ONLY_HINT" ;;
+        violation "The shell command from $AGENT_TYPE contains chaining, a pipe, a redirect, or a substitution ($CMD). $READ_ONLY_HINT" ;;
 esac
 NL='
 '
 case "$CMD" in
-    *"$NL"*) violation "$AGENT_TYPE のシェル実行が複数行です。$READ_ONLY_HINT" ;;
+    *"$NL"*) violation "The shell command from $AGENT_TYPE has multiple lines. $READ_ONLY_HINT" ;;
 esac
 
 # 読み取りの許可一覧。1 語目（と git はサブコマンド）で決め、書き込みや外部コマンドの起動につながる
@@ -237,4 +237,4 @@ is_read_only_command() {
 }
 
 is_read_only_command "$CMD" && exit 0
-violation "$AGENT_TYPE が読み取りの許可一覧にないコマンドを実行しようとしています（$CMD）。$READ_ONLY_HINT"
+violation "$AGENT_TYPE is trying to run a command that is not on the read-only allowlist ($CMD). $READ_ONLY_HINT"

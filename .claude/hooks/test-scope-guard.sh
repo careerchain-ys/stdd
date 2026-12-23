@@ -122,16 +122,16 @@ $SEGMENTS
 EOF
 [ -z "$FOUND" ] && exit 0
 
-REASON="STDD test-scope: テストを全件で実行しようとしています（$FOUND）。\
-Red / Green の確認では、対象のテストファイルやテスト名を引数で渡して実行してください（例: $TEST_CMD <テストファイル>）。\
-全件の実行は QA の工程・pre-push・CI が受け持ちます。どうしても全件が必要なら、理由を前置して実行してください\
-（例: STDD_FULL_TEST_REASON=\"共通部品を変更したため\" $TEST_CMD）。"
+REASON="STDD test-scope: you are about to start a full test run ($FOUND). \
+To check Red / Green, pass the target test file or test name as an argument (example: $TEST_CMD <test file>). \
+Full test runs belong to the QA phase, pre-push, and CI. If you do need a full test run, put the reason in front of the command \
+(example: STDD_FULL_TEST_REASON=\"changed a shared component\" $TEST_CMD)."
 
 if [ "$MODE" = "block" ]; then
     jq -n --arg r "$REASON" \
         '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
 else
-    jq -n --arg r "$REASON（enforce_test_scope=warn のため実行は止めていません）" \
+    jq -n --arg r "$REASON (The run was not stopped because enforce_test_scope=warn.)" \
         '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$r}}'
 fi
 exit 0

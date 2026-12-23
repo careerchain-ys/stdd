@@ -77,7 +77,7 @@ echo "trace-audit.sh tests"
 
 # 1. config 無し → スキップ（フェイルオープン）
 D=$(mktemp -d)
-run "$D"; assert_rc "no config -> skip" 0; assert_contains "no config message" "スキップ"
+run "$D"; assert_rc "no config -> skip" 0; assert_contains "no config message" "skipped"
 rm -rf "$D"
 
 # 2. enabled=false → スキップ
@@ -87,14 +87,14 @@ rm -rf "$D"
 
 # 3. 完全に揃った feature → 抜け漏れなし / exit 0
 D=$(mktemp -d); mkbase "$D" warn; write_clean_uc "$D"
-run "$D"; assert_rc "clean feature rc0" 0; assert_contains "clean: no gaps" "抜け漏れ: なし"
+run "$D"; assert_rc "clean feature rc0" 0; assert_contains "clean: no gaps" "Gaps: none"
 assert_contains "clean: matrix row all green" "| UC-applies-01 | UC | ✅ | ✅ | ✅ | ✅ |"
 rm -rf "$D"
 
 # 4. 設計漏れ: REQUIREMENTS の UC が TECH_DESIGN に無い
 D=$(mktemp -d); mkbase "$D" warn
 printf '#### 未設計 [UC-applies-02]\n' > "$D/docs/web/applies/REQUIREMENTS.md"
-run "$D"; assert_contains "design gap detected" "[設計漏れ] UC-applies-02"
+run "$D"; assert_contains "design gap detected" "[missing design] UC-applies-02"
 rm -rf "$D"
 
 # 5. テスト計画漏れ / テスト実装漏れ（設計はあるが計画・テストが無い）
@@ -102,14 +102,14 @@ D=$(mktemp -d); mkbase "$D" warn
 printf '#### 詳細 [UC-applies-03]\n' > "$D/docs/web/applies/REQUIREMENTS.md"
 printf '| UC-applies-03 | P1 | §4.1 |\n' > "$D/docs/web/applies/TECH_DESIGN.md"
 run "$D"
-assert_contains "test-plan gap" "[テスト計画漏れ] UC-applies-03"
-assert_contains "test-impl gap" "[テスト実装漏れ] UC-applies-03"
+assert_contains "test-plan gap" "[missing test plan] UC-applies-03"
+assert_contains "test-impl gap" "[missing test implementation] UC-applies-03"
 rm -rf "$D"
 
 # 6. 孤児参照: 実在しない UC を検証するテスト
 D=$(mktemp -d); mkbase "$D" warn; write_clean_uc "$D"
 printf "describe('[UC-applies-99] orphan', () => {})\n" > "$D/app/orphan.test.ts"
-run "$D"; assert_contains "orphan test detected" "[孤児参照] UC-applies-99"
+run "$D"; assert_contains "orphan test detected" "[orphan reference] UC-applies-99"
 rm -rf "$D"
 
 # 7. FL（その他処理フロー）: 宣言・計画済みだがテスト無し → テスト実装漏れ
@@ -120,7 +120,7 @@ printf '| UC-applies-04 | ✅ |\n| FL-applies-01 | ❌ |\n' > "$D/docs/web/appli
 printf "describe('[UC-applies-04] 集計', () => {})\n" > "$D/e2e/a.spec.ts"
 run "$D"
 assert_contains "FL row present" "| FL-applies-01 | FL |"
-assert_contains "FL test-impl gap" "[テスト実装漏れ] FL-applies-01"
+assert_contains "FL test-impl gap" "[missing test implementation] FL-applies-01"
 rm -rf "$D"
 
 # 8. enforce=warn は抜け漏れがあっても exit 0、block は exit 2
@@ -137,18 +137,18 @@ printf '#### 閲覧 [UC-applies-06]\n' > "$D/docs/web/applies/REQUIREMENTS.md"
 printf '| UC-applies-06 | P0 | §4.1 |\n' > "$D/docs/web/applies/TECH_DESIGN.md"
 printf '| UC-applies-06 | ✅ |\n' > "$D/docs/web/applies/TEST_PLAN.md"
 printf "describe('[UC-applies-06]', () => {})\n" > "$D/e2e/a.spec.ts"
-run "$D"; assert_contains "missing impl is warning by default" "[実装未注釈] UC-applies-06"
+run "$D"; assert_contains "missing impl is warning by default" "[unannotated implementation] UC-applies-06"
 sed_i 's/require_impl_annotation: false/require_impl_annotation: true/' "$D/.stdd.config.yml"
-run "$D"; assert_contains "require_impl_annotation promotes to gap" "[実装漏れ] UC-applies-06"
+run "$D"; assert_contains "require_impl_annotation promotes to gap" "[missing implementation] UC-applies-06"
 rm -rf "$D"
 
 # 10. --impact: 既存 ID は全リンクを列挙 / 未知 ID は警告
 D=$(mktemp -d); mkbase "$D" warn; write_clean_uc "$D"
 run "$D" --impact UC-applies-01
-assert_contains "impact lists requirement" "要件"
+assert_contains "impact lists requirement" "requirements"
 assert_contains "impact lists impl loc" "app/applies.ts"
 run "$D" --impact UC-applies-77
-assert_contains "impact unknown id warned" "存在しません"
+assert_contains "impact unknown id warned" "does not exist"
 rm -rf "$D"
 
 # 11. --changed: 追跡可能な実装は影響範囲 / ID 無しは追跡不能変更
@@ -156,9 +156,9 @@ D=$(mktemp -d); mkbase "$D" warn; write_clean_uc "$D"
 printf 'export const y = 2\n' > "$D/app/untracked.ts"
 run "$D" --changed app/applies.ts
 assert_contains "changed tracked shows impact id" "UC-applies-01"
-assert_not_contains "changed tracked has no untraceable" "追跡不能変更"
+assert_not_contains "changed tracked has no untraceable" "Untraceable changes"
 run "$D" --changed app/untracked.ts
-assert_contains "changed untracked flagged" "追跡不能変更"
+assert_contains "changed untracked flagged" "Untraceable changes"
 assert_contains "changed untracked names file" "app/untracked.ts"
 # block では追跡不能変更で exit 2
 sed_i 's/enforce: "warn"/enforce: "block"/' "$D/.stdd.config.yml"
@@ -182,12 +182,12 @@ printf '| UC-applies-01 | P0 |\n| UC-applies-02 | P1 |\n' > "$D/docs/web/applies
 printf '| AT-01 | FL-applies-01 |\n' > "$D/docs/web/applies/API_TEST_DESIGN.md"
 printf "describe('[UC-applies-01] [UC-applies-02] [FL-applies-01] 一式', () => {})\n" > "$D/e2e/applies.spec.ts"
 run "$D"
-assert_not_contains "layered: no design gap" "[設計漏れ]"
-assert_not_contains "layered: no plan gap" "[テスト計画漏れ]"
+assert_not_contains "layered: no design gap" "[missing design]"
+assert_not_contains "layered: no plan gap" "[missing test plan]"
 assert_contains "layered: FL declared in API_DESIGN" "| FL-applies-01 | FL | – | ✅ | ✅ |"
 # API_DESIGN から UC を外すと設計漏れになる
 printf '#### 夜間集計\n**ID**: FL-applies-01\n' > "$D/docs/web/applies/API_DESIGN.md"
-run "$D"; assert_contains "layered: design gap when missing" "[設計漏れ] UC-applies-01"
+run "$D"; assert_contains "layered: design gap when missing" "[missing design] UC-applies-01"
 rm -rf "$D"
 
 # 10. docs.layout で変えたファイル名を設計書として読む（既定の名前は読まない）
@@ -195,10 +195,10 @@ D=$(mktemp -d); mkbase "$D" warn
 sed_i 's#TECH_DESIGN.md"#DESIGN_NOTE.md"#' "$D/.stdd.config.yml"
 printf '#### 閲覧 [UC-applies-01]\n' > "$D/docs/web/applies/REQUIREMENTS.md"
 printf '| UC-applies-01 |\n' > "$D/docs/web/applies/DESIGN_NOTE.md"
-run "$D"; assert_not_contains "custom name: read as design" "[設計漏れ] UC-applies-01"
+run "$D"; assert_not_contains "custom name: read as design" "[missing design] UC-applies-01"
 rm "$D/docs/web/applies/DESIGN_NOTE.md"
 printf '| UC-applies-01 |\n' > "$D/docs/web/applies/TECH_DESIGN.md"
-run "$D"; assert_contains "custom name: default name not read" "[設計漏れ] UC-applies-01"
+run "$D"; assert_contains "custom name: default name not read" "[missing design] UC-applies-01"
 rm -rf "$D"
 
 # 11. contract のコード（既定: ファイル内の注釈 @stdd-contract）を実装と分けて数える
@@ -210,12 +210,12 @@ run "$D" --impact UC-applies-01
 assert_contains "contract: impact lists contract loc" "lib/apply-schema.ts"
 assert_not_contains "contract: not listed as impl" "app/applies.ts, lib/apply-schema.ts"
 run "$D" --changed lib/apply-schema.ts
-assert_contains "contract: changed is treated as spec" "contract のコードの変更"
-assert_not_contains "contract: changed is not untraceable" "追跡不能変更"
+assert_contains "contract: changed is treated as spec" "Changes to contract code"
+assert_not_contains "contract: changed is not untraceable" "Untraceable changes"
 # 注釈の無い contract のコードは impl のまま（追跡不能変更として扱う）
 printf 'export type Apply = { id: string }\n' > "$D/lib/apply-schema.ts"
 run "$D" --changed lib/apply-schema.ts
-assert_not_contains "contract: no marker -> not contract" "contract のコードの変更"
+assert_not_contains "contract: no marker -> not contract" "Changes to contract code"
 rm -rf "$D"
 
 # 12. contract のコードを glob で宣言する
@@ -224,20 +224,20 @@ printf '  contract:\n    declaration: "glob"\n    globs:\n      - "lib/schema/**
 mkdir -p "$D/lib/schema"
 printf '// @stdd UC-applies-01\nexport type Apply = { id: string }\n' > "$D/lib/schema/apply.ts"
 run "$D" --changed lib/schema/apply.ts
-assert_contains "contract glob: changed is treated as spec" "contract のコードの変更"
+assert_contains "contract glob: changed is treated as spec" "Changes to contract code"
 rm -rf "$D"
 
 # 13. 設計書の「**SSoT**: `<パス>`」が指すファイルが無ければ抜け漏れ
 D=$(mktemp -d); mkbase "$D" warn; write_clean_uc "$D"
 printf '**SSoT**: `lib/apply-schema.ts`\n' >> "$D/docs/web/applies/TECH_DESIGN.md"
-run "$D"; assert_contains "ssot: missing target reported" "[SSoT 所在切れ] lib/apply-schema.ts"
+run "$D"; assert_contains "ssot: missing target reported" "[broken SSoT reference] lib/apply-schema.ts"
 sed_i 's/enforce: "warn"/enforce: "block"/' "$D/.stdd.config.yml"
 run "$D"; assert_rc "ssot: blocks under block" 2
 printf 'export type Apply = { id: string }\n' > "$D/lib/apply-schema.ts"
-run "$D"; assert_not_contains "ssot: existing target ok" "SSoT 所在切れ"
+run "$D"; assert_not_contains "ssot: existing target ok" "broken SSoT reference"
 # 引用の行も読む。テンプレートの差し込み箇所（[...]）は読まない
 printf '> **SSoT**: `openapi/api.yaml`\n> **SSoT**: `[OpenAPI のパス]`\n' > "$D/docs/web/applies/API_NOTE.md"
-run "$D"; assert_contains "ssot: blockquote line is read" "[SSoT 所在切れ] openapi/api.yaml"
+run "$D"; assert_contains "ssot: blockquote line is read" "[broken SSoT reference] openapi/api.yaml"
 assert_not_contains "ssot: template placeholder is skipped" "[OpenAPI"
 rm -rf "$D"
 

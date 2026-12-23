@@ -34,18 +34,18 @@ echo "== 重なりなし"
 setup none
 wo --path docs/new.md
 assert_rc "重なりが無ければ 0" 0
-assert_contains "対象と確認した範囲を要約する" "対象 1 件、ほかの作業ツリー 1 本、作成中の PR 0 本。重なり 0 件（基点 origin/main）"
+assert_contains "対象と確認した範囲を要約する" "targets: 1, other worktrees: 1, open PRs: 0, overlaps: 0 (base origin/main)"
 
 echo "== ほかの作業ツリーのコミット済みの変更"
 setup committed
 ( cd "$OTHER" && echo changed > docs/a.md && git commit -q -am other )
 wo --path docs/a.md
 assert_rc "重なりがあれば 2" 2
-assert_contains "相手の作業ツリーとブランチを示す" "docs/a.md  ← 作業ツリー"
-assert_contains "相手のブランチ名を示す" "ブランチ claude/other"
+assert_contains "相手の作業ツリーとブランチを示す" "docs/a.md  ← worktree"
+assert_contains "相手のブランチ名を示す" "branch claude/other"
 wo --path docs
 assert_rc "ディレクトリを指定すると配下のファイルと重なる" 2
-assert_contains "ディレクトリと相手のファイルを並べて示す" "docs（相手は docs/a.md）"
+assert_contains "ディレクトリと相手のファイルを並べて示す" "docs (theirs: docs/a.md)"
 wo --path docs/a
 assert_rc "接頭辞だけが同じ兄弟のパスとは重ならない" 0
 
@@ -70,11 +70,11 @@ setup own
 ( cd "$REPO_DIR" && echo mine > docs/a.md )
 wo
 assert_rc "--path が無ければ自分の未コミットの変更を対象にする" 2
-assert_contains "自分の変更の件数を数える" "対象 1 件"
+assert_contains "自分の変更の件数を数える" "targets: 1,"
 ( cd "$REPO_DIR" && git checkout -q -- docs/a.md )
 wo
 assert_rc "対象が 0 件なら成功にしない" 1
-assert_contains "--path を案内する" "--path で触る予定のファイルを指定する"
+assert_contains "--path を案内する" "specify the files you plan to touch with --path"
 
 echo "== 作成中の PR"
 setup pr
@@ -86,10 +86,10 @@ cat > "$FAKE_GH/pr-list-open.json" <<'JSON'
 JSON
 wo --path src/app.ts
 assert_rc "open な PR の変更ファイルと重なれば 2" 2
-assert_contains "PR の番号とブランチを示す" "src/app.ts  ← PR #7（ブランチ feature/x）"
+assert_contains "PR の番号とブランチを示す" "src/app.ts  ← PR #7 (branch feature/x)"
 wo --path docs/a.md
 assert_rc "いまのブランチの PR は相手に数えない" 0
-assert_contains "PR の本数を数える" "作成中の PR 2 本"
+assert_contains "PR の本数を数える" "open PRs: 2,"
 jq -n '[range(0; 200) | {number: ., headRefName: "b\(.)", files: []}]' > "$FAKE_GH/pr-list-open.json"
 wo --path docs/new.md
 assert_rc "PR が上限の本数に達したら打ち切りを疑って 1" 1
@@ -100,7 +100,7 @@ assert_rc "gh が無ければ 1" 1
 assert_contains "--no-pr を案内する" "--no-pr"
 OUT=$(cd "$REPO_DIR" && PATH="/usr/bin:/bin" bash "$SCRIPT" --path docs/new.md --no-pr 2>&1); RC=$?
 assert_rc "--no-pr なら gh が無くても進む" 0
-assert_contains "PR を確かめていないことを示す" "作成中の PR は未確認"
+assert_contains "PR を確かめていないことを示す" "open PRs: not checked"
 
 echo "== 引数と基点"
 setup args
@@ -114,17 +114,17 @@ wo --bogus
 assert_rc "未知の引数は 1" 1
 wo --path docs/a.md --base origin/nope
 assert_rc "基点が無ければ 1" 1
-assert_contains "fetch か --base を案内する" "git fetch するか --base で指定する"
+assert_contains "fetch か --base を案内する" "run git fetch or specify it with --base"
 OUT=$(cd "$REPO_DIR/docs" && bash "$SCRIPT" --path a.md --no-pr 2>&1); RC=$?
-assert_contains "サブディレクトリからの相対パスをリポジトリ相対に直す" "対象 1 件"
+assert_contains "サブディレクトリからの相対パスをリポジトリ相対に直す" "targets: 1,"
 write_config ""
 sed -i.bak 's/primary_branch: "main"/primary_branch: "develop"/' "$REPO_DIR/.stdd.config.yml"
 git -C "$REPO_DIR" update-ref refs/remotes/origin/develop main
 wo --path docs/a.md --no-pr
-assert_contains "基点は project.primary_branch から決める" "基点 origin/develop"
+assert_contains "基点は project.primary_branch から決める" "base origin/develop"
 rm "$REPO_DIR/.stdd.config.yml" "$REPO_DIR/.stdd.config.yml.bak"
 wo --path docs/a.md --no-pr
 assert_rc "設定が無くても動く" 0
-assert_contains "設定が無ければ main とみなすと知らせる" "主ブランチを main とみなします"
+assert_contains "設定が無ければ main とみなすと知らせる" "assuming the primary branch is main"
 
 finish

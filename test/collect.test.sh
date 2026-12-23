@@ -40,20 +40,20 @@ echo "== 集計"
 run --since 2026-01-01 --until 2026-01-31
 assert_rc "集計できる" 0
 assert_file_contains "窓を GitHub の検索に渡す" "$FAKE_GH/calls.log" "merged:2026-01-01..2026-01-31"
-assert_contains "母集団を数える" "マージ済み PR: 5 本（テレメトリあり 3 本）"
-assert_contains "メンバー以外の payload と別の schema は数えない" "テレメトリの無い PR: #4, #5"
-assert_contains "PR ごとに最後の payload を採る（規模）" "| 変更ファイル数 | 3 | 2 | 4 |"
-assert_contains "測れない所要は数から外す" "| 所要（分。最初の記録か最初のコミットから投稿まで） | 2 | 30 | 90 |"
+assert_contains "母集団を数える" "Merged PRs: 5 (with telemetry: 3)"
+assert_contains "メンバー以外の payload と別の schema は数えない" "PRs without telemetry: #4, #5"
+assert_contains "PR ごとに最後の payload を採る（規模）" "| Files changed | 3 | 2 | 4 |"
+assert_contains "測れない所要は数から外す" "| Lead time (minutes, from the first record or first commit to posting) | 2 | 30 | 90 |"
 assert_contains "工程別の合計と中央値" "| spec | 2 | 30 | 10 | 20 |"
-assert_contains "レビュー回数の分布" "| レビュー 3 回以上 | 1 |"
-assert_contains "免除の区分" "| 免除: typo_format_only | 1 |"
-assert_contains "棚卸しの有無" "棚卸しの記録あり: 2 本 ／ 記録なし: 1 本"
-assert_contains "起票・再発・上限" "起票 6 件 ／ 再発コメント 2 件 ／ 上限で起票しなかったもの 3 件"
-assert_contains "上限まで起票した PR" "上限（5 件）まで起票した PR: 1 本"
-assert_not_contains "取得の上限に達していなければ警告しない" "--limit（"
+assert_contains "レビュー回数の分布" "| 3 or more reviews | 1 |"
+assert_contains "免除の区分" "| Exempt: typo_format_only | 1 |"
+assert_contains "棚卸しの有無" "PRs with a triage record: 2 / without: 1"
+assert_contains "起票・再発・上限" "Filed 6 / recurrence comments 2 / not filed because of the limit 3"
+assert_contains "上限まで起票した PR" "PRs that reached the limit (5): 1"
+assert_not_contains "取得の上限に達していなければ警告しない" "reached --limit"
 
 run --since 2026-01-01 --until 2026-01-31 --limit 5
-assert_contains "取得の上限に達したら警告する" "--limit（5）に達しました"
+assert_contains "取得の上限に達したら警告する" "reached --limit (5)"
 
 run --since 2026-01-01 --until 2026-01-31 --raw
 assert_contains "--raw は見出し行を出す" "number	merged_at	author	has_telemetry"
@@ -71,17 +71,17 @@ jq -n '[
   {number:11, title:"見送り", state:"CLOSED", stateReason:"NOT_PLANNED", createdAt:"2025-11-01T00:00:00Z", closedAt:"2026-01-20T00:00:00Z", labels:[{name:"process-fb"},{name:"prio-medium"}], comments:[]},
   {number:12, title:"反映", state:"CLOSED", stateReason:"COMPLETED", createdAt:"2026-01-02T00:00:00Z", closedAt:"2026-01-03T00:00:00Z", labels:[{name:"process-fb"},{name:"prio-medium"}], comments:[]},
   {number:13, title:"在庫", state:"OPEN", stateReason:null, createdAt:"2025-10-01T00:00:00Z", closedAt:null, labels:[{name:"process-fb"},{name:"prio-medium"}],
-   comments:[{authorAssociation:"MEMBER",body:"再発 — x",createdAt:"2026-01-12T00:00:00Z"},{authorAssociation:"MEMBER",body:"再発 — y",createdAt:"2026-01-13T00:00:00Z"}]},
+   comments:[{authorAssociation:"MEMBER",body:"再発 — x",createdAt:"2026-01-12T00:00:00Z"},{authorAssociation:"MEMBER",body:"Recurrence — y",createdAt:"2026-01-13T00:00:00Z"}]},
   {number:14, title:"優先度なし", state:"OPEN", stateReason:null, createdAt:"2025-10-01T00:00:00Z", closedAt:null, labels:[{name:"process-fb"}], comments:[]}
 ]' > "$FAKE_GH/issue-list.json"
 run --since 2026-01-01 --until 2026-01-31 --issues
 assert_rc "--issues を集計できる" 0
 assert_file_contains "ラベル名は設定から読む" "$FAKE_GH/calls.log" "issue list --label process-fb"
-assert_contains "窓の中の起票" "窓の中の起票: 2 件"
-assert_contains "窓の中の close を理由ごとに数える" "NOT_PLANNED 1 件"
-assert_contains "在庫を優先度ごとに数える" "open の在庫: 3 件（high 1 ／ medium 1 ／ 優先度が不正 1）"
-assert_contains "窓の中の再発（メンバーのものだけ）を多い順に出す" "- 再発 2 本: #13 在庫 (OPEN)"
-assert_contains "窓の外の再発は数えない" "- 再発 1 本: #10 窓の中で起票 (OPEN)"
+assert_contains "窓の中の起票" "Filed in the window: 2"
+assert_contains "窓の中の close を理由ごとに数える" "NOT_PLANNED 1"
+assert_contains "在庫を優先度ごとに数える" "Open: 3 (high 1 / medium 1 / invalid priority 1)"
+assert_contains "窓の中の再発（メンバーのものだけ）を多い順に出す" "- 2 recurrences: #13 在庫 (OPEN)"
+assert_contains "窓の外の再発は数えない" "- 1 recurrence: #10 窓の中で起票 (OPEN)"
 
 echo "== open の PR の滞留"
 jq -n --arg old "$(iso_days -10)" --arg new "$(iso_days -1)" '[
@@ -90,9 +90,9 @@ jq -n --arg old "$(iso_days -10)" --arg new "$(iso_days -1)" '[
   {number:22, title:"動いている", updatedAt:$new, isDraft:false, mergeable:"MERGEABLE"}
 ]' > "$FAKE_GH/pr-list-open.json"
 run --since 2026-01-01 --until 2026-01-31 --open
-assert_contains "更新の止まった PR" "- #20 止まっている（10 日更新なし）"
-assert_contains "衝突している PR" "- #21 衝突（衝突・draft）"
+assert_contains "更新の止まった PR" "- #20 止まっている (no update for 10 days)"
+assert_contains "衝突している PR" "- #21 衝突 (conflicting, draft)"
 assert_not_contains "動いている PR は出さない" "#22"
-assert_contains "件数をまとめる" "open の PR: 3 本のうち滞留 2 本"
+assert_contains "件数をまとめる" "Open PRs: 3, stalled: 2"
 
 finish

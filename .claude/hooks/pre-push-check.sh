@@ -34,7 +34,7 @@ ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 CONFIG="$ROOT_DIR/.stdd.config.yml"
 
 if [ ! -f "$CONFIG" ]; then
-    echo "Pre-push check: .stdd.config.yml が見つからないためスキップします"
+    echo "Pre-push check: skipped because .stdd.config.yml was not found"
     exit 0
 fi
 
@@ -81,7 +81,7 @@ WORK_MODE="$ROOT_DIR/.claude/skills/choosing-work-mode/scripts/work-mode.sh"
 EMERGENCY=0
 if [ -f "$WORK_MODE" ] && bash "$WORK_MODE" --root "$ROOT_DIR" active >/dev/null 2>&1; then
     EMERGENCY=1
-    echo "Pre-push check: 緊急モードのブランチです。検査の失敗は警告にとどめ、push は止めません"
+    echo "Pre-push check: this branch is in emergency mode. Failed checks only warn and do not stop the push"
 fi
 
 # --- トレーサビリティ監査ゲート（設定駆動） ---
@@ -94,21 +94,21 @@ if [ -f "$TRACE_AUDIT" ]; then
     TRACE_OUT=$(bash "$TRACE_AUDIT" --root "$ROOT_DIR" 2>&1)
     TRACE_RC=$?
     if [ "$TRACE_RC" -ne 0 ] && [ "$EMERGENCY" -eq 1 ]; then
-        echo "⚠ トレーサビリティ監査で抜け漏れを検知しました（緊急モードのため push は続けます）"
+        echo "⚠ The traceability audit found gaps (the push continues because of emergency mode)"
         echo "$TRACE_OUT"
-        echo "  PR 本文の「緊急モード」節に、赤のまま残した検査として書いてください"
+        echo "  Record it in the emergency mode section of the PR body as a check left failing"
     elif [ "$TRACE_RC" -ne 0 ]; then
         echo "=========================================="
-        echo "✗ トレーサビリティ監査で抜け漏れを検知しました（traceability.enforce=block）"
+        echo "✗ The traceability audit found gaps (traceability.enforce=block)"
         echo "=========================================="
         echo "$TRACE_OUT"
-        echo "push を中止します。抜け漏れを解消するか、enforce を warn に下げてください。"
+        echo "The push is stopped. Resolve the gaps, or lower enforce to warn."
         exit 2
     fi
 fi
 
 if [ -z "$TEST_CMD" ]; then
-    echo "Pre-push check: commands.test が未定義のためスキップします"
+    echo "Pre-push check: skipped because commands.test is not defined"
     exit 0
 fi
 
@@ -126,7 +126,7 @@ if [ -z "$APPS_PATHS" ]; then
 fi
 
 echo "=========================================="
-echo "Pre-push check: 変更のあったアプリを検査します"
+echo "Pre-push check: checking apps with changes"
 echo "=========================================="
 
 FAILED=0
@@ -146,28 +146,28 @@ while IFS= read -r raw_path; do
     fi
 
     if [ "$changed" -eq 0 ]; then
-        echo "⏭ $appdir: 変更がないためスキップ"
+        echo "⏭ $appdir: skipped, no changes"
         continue
     fi
 
     ANY=1
     echo ""
-    echo "▶ $appdir: テスト実行中... ($TEST_CMD)"
+    echo "▶ $appdir: running tests... ($TEST_CMD)"
     if ( cd "$ROOT_DIR/$appdir" && eval "$TEST_CMD" 2>&1 ); then
-        echo "✓ $appdir: テスト成功"
+        echo "✓ $appdir: tests passed"
     else
-        echo "✗ $appdir: テスト失敗"
+        echo "✗ $appdir: tests failed"
         FAILED=1
         break
     fi
 
     if [ -n "$BUILD_CMD" ]; then
         echo ""
-        echo "▶ $appdir: ビルド実行中... ($BUILD_CMD)"
+        echo "▶ $appdir: running build... ($BUILD_CMD)"
         if ( cd "$ROOT_DIR/$appdir" && eval "$BUILD_CMD" 2>&1 ); then
-            echo "✓ $appdir: ビルド成功"
+            echo "✓ $appdir: build passed"
         else
-            echo "✗ $appdir: ビルド失敗"
+            echo "✗ $appdir: build failed"
             FAILED=1
             break
         fi
@@ -179,22 +179,22 @@ EOF
 echo ""
 echo "=========================================="
 if [ "$ANY" -eq 0 ]; then
-    echo "Pre-push check: 対象アプリに変更がないためスキップします"
+    echo "Pre-push check: skipped because no target app has changes"
     echo "=========================================="
     exit 0
 fi
 
 if [ "$FAILED" -eq 1 ] && [ "$EMERGENCY" -eq 1 ]; then
-    echo "⚠ テストまたはビルドが失敗しました（緊急モードのため push は続けます）"
-    echo "  PR 本文の「緊急モード」節に、赤のまま残した検査として書いてください"
+    echo "⚠ Tests or the build failed (the push continues because of emergency mode)"
+    echo "  Record it in the emergency mode section of the PR body as a check left failing"
     echo "=========================================="
     exit 0
 elif [ "$FAILED" -eq 1 ]; then
-    echo "✗ テストまたはビルドが失敗しました。push を中止します。"
+    echo "✗ Tests or the build failed. The push is stopped."
     echo "=========================================="
     exit 2
 else
-    echo "✓ すべてのテスト・ビルドが成功しました。push を続行します。"
+    echo "✓ All tests and builds passed. The push continues."
     echo "=========================================="
     exit 0
 fi

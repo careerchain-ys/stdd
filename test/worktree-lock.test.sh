@@ -31,7 +31,7 @@ OUT=$(cd "$A" && CLAUDE_CODE_SESSION_ID=sess-1 "$LOCK" lock --allow "$SCRATCH" 2
 F="$M/.git/stdd-worktree-lock/sess-1"
 grep -qx "root=$A" "$F" && ok "宣言は共通ディレクトリに置く" || { OUT=$(cat "$F" 2>&1); ng "宣言は共通ディレクトリに置く"; }
 OUT=$(cd "$A" && "$LOCK" status --session sess-1 2>&1); expect_out_contains "status で宣言を表示する" "root=$A"
-OUT=$(cd "$M" && "$LOCK" lock --session sess-main 2>&1); expect_out_contains "メインの作業ツリーを宣言すると警告する" "警告"
+OUT=$(cd "$M" && "$LOCK" lock --session sess-main 2>&1); expect_out_contains "メインの作業ツリーを宣言すると警告する" "Warning: you declared the main worktree"
 
 echo "[書き込み]"
 run_hook $H "$(edit "$A/src/a.ts" general-purpose "$A")" "$A"; expect_silent "宣言した作業ツリーの中は通す"

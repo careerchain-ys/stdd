@@ -1,39 +1,39 @@
 #!/bin/bash
-# trace-audit.sh — ID ベース・トレーサビリティ監査（依存なしスキャナ）
+# trace-audit.sh — ID-based traceability audit (dependency-free scanner)
 #
-# 要件（ユースケース）に振った安定 ID を、技術設計・テスト・実装へ貫通させ、
-#   要件 → 技術設計 → テスト → 実装
-# の対応関係と抜け漏れを機械的に検知する。verifying-consistency スキルと
-# pre-push フックの共通スキャナ（二重実装を防ぐ単一の正典）。
+# Follows the stable IDs given to requirements (use cases) through technical design, tests, and implementation:
+#   requirements → technical design → tests → implementation
+# and detects missing links and gaps mechanically. This is the single scanner shared by the
+# verifying-consistency skill and the pre-push hook (so the logic is not implemented twice).
 #
-# 使い方:
-#   trace-audit.sh [--root <dir>]                 順方向監査（トレーサビリティ行列＋抜け漏れ）
-#   trace-audit.sh --impact <ID> [<ID>...]        逆方向: 指定 ID の影響範囲（全リンク先）
-#   trace-audit.sh --changed <file> [<file>...]   逆方向: 変更ファイルの影響範囲＋追跡不能変更
+# Usage:
+#   trace-audit.sh [--root <dir>]                 forward audit (traceability matrix and gaps)
+#   trace-audit.sh --impact <ID> [<ID>...]        reverse: impact of the given IDs (all linked locations)
+#   trace-audit.sh --changed <file> [<file>...]   reverse: impact of the changed files, and untraceable changes
 #
-# このフックは下流プロジェクト固有の値をハードコードせず、リポジトリルートの
-# .stdd.config.yml を実行時に読み取って動作する（設定駆動）。参照する設定:
-#   traceability.enabled                 : 監査の有効化（既定 true）
-#   traceability.enforce                 : off | warn | block（既定 warn）。exit code を左右する
-#   traceability.id_prefixes.{use_case,flow,acceptance} : ID 接頭辞（既定 UC / FL / AC）
-#   traceability.patterns.{test_tag,impl_annotation}    : テストタグ・実装注釈の正規表現
-#   traceability.scan.{tests,impl}       : テスト・実装のスキャン glob
-#   traceability.require_impl_annotation : 実装注釈の欠落を抜け漏れ扱いにするか（既定 false）
-#   traceability.contract.{declaration,marker,globs} : contract のコードの宣言（既定は注釈 @stdd-contract）。
-#                                        contract のコードは実装と分けて「contract」の層として数える
-#   docs.layout.*                        : Spec のファイル名（要件・設計・テスト計画の見分けに使う。キーが無ければ既定の名前）
-#   docs.lineup / docs.structure / project.language : 設計書の表の突合（layered）で章名・列名・行 ID を読む
-#   response_codes.{feature_code_pattern,common_codes} : レスポンスコードの形式と共通コード
+# This hook hardcodes no project-specific values. It reads .stdd.config.yml at the repository root
+# at run time (config-driven). Settings it reads:
+#   traceability.enabled                 : turns the audit on (default true)
+#   traceability.enforce                 : off | warn | block (default warn). Decides the exit code
+#   traceability.id_prefixes.{use_case,flow,acceptance} : ID prefixes (default UC / FL / AC)
+#   traceability.patterns.{test_tag,impl_annotation}    : regular expressions for test tags and implementation annotations
+#   traceability.scan.{tests,impl}       : globs of tests and implementation to scan
+#   traceability.require_impl_annotation : whether a missing implementation annotation is a gap (default false)
+#   traceability.contract.{declaration,marker,globs} : how contract code is declared (default: the @stdd-contract annotation).
+#                                        Contract code is counted as its own "contract" layer, apart from implementation
+#   docs.layout.*                        : Spec file names (used to tell requirements, design, and test plan apart; default names if a key is absent)
+#   docs.lineup / docs.structure / project.language : chapter names, column names, and row IDs for the table cross-check (layered)
+#   response_codes.{feature_code_pattern,common_codes} : response code format and common codes
 #
-# layered の構成では、ID の追跡に加えて設計書の表どうしを突き合わせる（要件 ⇄ API 設計 ⇄ 画面設計 ⇄
-# テスト設計、レスポンスコード）。章名・列名は documenting-tech-specs/references/doc-structure.json から
-# 読む（jq を使う。無ければ突合は「未実施」と表示する）。突合の一覧は packages/core/docs/id-chain.md。
+# With the layered lineup, it also cross-checks the tables of the design documents (requirements ⇄ API design ⇄
+# screen design ⇄ test design, response codes). Chapter and column names come from documenting-tech-specs/references/doc-structure.json
+# (needs jq; without it the cross-check is shown as "not performed"). The list of checks is in packages/core/docs/id-chain.md.
 #
-# 設計書（*.md）の `**SSoT**: \`<パス>\`` の行（引用の `> ` で始まってもよい）が指すファイルが無ければ、
-# 抜け漏れとして報告する。`[` や `<` を含むパスはテンプレートの差し込み箇所とみなして読まない。
+# If the file named by a `**SSoT**: \`<path>\`` line in a design document (*.md; the line may start with the quote mark `> `)
+# does not exist, it is reported as a gap. A path that contains `[` or `<` is a template placeholder and is not read.
 #
-# 設定が無い / traceability セクションが無い場合は監査をスキップする（exit 0）。
-# 詳細な記述規約は docs/config-driven-authoring.md を参照。
+# If there is no config file or no traceability section, the audit is skipped (exit 0).
+# See docs/config-driven-authoring.md for the detailed conventions.
 
 set -u
 
@@ -62,7 +62,7 @@ fi
 CONFIG="$ROOT/.stdd.config.yml"
 
 if [ ! -f "$CONFIG" ]; then
-    echo "trace-audit: .stdd.config.yml が見つからないためスキップします"
+    echo "trace-audit: .stdd.config.yml not found; skipped"
     exit 0
 fi
 
@@ -116,7 +116,7 @@ ENFORCE=${ENFORCE:-warn}
 REQ_IMPL=${REQ_IMPL:-false}
 
 if [ "$ENABLED" = "false" ]; then
-    echo "trace-audit: traceability.enabled=false のためスキップします"
+    echo "trace-audit: traceability.enabled=false; skipped"
     exit 0
 fi
 
@@ -383,9 +383,9 @@ N_LAYERED=$(printf '%s' "$TABLE_DOCS" | awk -F'\t' '$1 != "requirements"' | grep
 if [ "$LINEUP" != "layered" ] && [ "$N_LAYERED" -eq 0 ]; then
     TABLES_STATUS="single"
 elif ! command -v jq >/dev/null 2>&1; then
-    TABLES_STATUS="jq が見つからないため、設計書の表の突合を実施していません"
+    TABLES_STATUS="jq not found, so the design document tables were not cross-checked"
 elif [ -z "$STRUCT_JSON" ]; then
-    TABLES_STATUS="doc-structure.json が見つからないため、設計書の表の突合を実施していません"
+    TABLES_STATUS="doc-structure.json not found, so the design document tables were not cross-checked"
 fi
 
 if [ -z "$TABLES_STATUS" ]; then
@@ -505,26 +505,26 @@ extract_facts() {  # $1=kind $2=dir $3=file
     function header() {
         if (doc == "api_design") {
             if (inresp) { ci = col(nm("api_design.tables.response_codes.columns.code")); cc = col(nm("api_design.tables.response_codes.columns.common_code"))
-                if (ci == 0) unreadable("レスポンスコードの表に「" nm("api_design.tables.response_codes.columns.code") "」の列が無い")
+                if (ci == 0) unreadable("the response code table has no \"" nm("api_design.tables.response_codes.columns.code") "\" column")
                 else { mode = "resp"; emit("optable\t" dir "\t" op) }
                 inresp = 0 }
             else if (ch == "state_transitions") { ti = col(nm("api_design.tables.transitions.columns.id"))
-                if (ti == 0) unreadable("状態遷移の表に「" nm("api_design.tables.transitions.columns.id") "」の列が無い"); else mode = "tr" }
+                if (ti == 0) unreadable("the state transition table has no \"" nm("api_design.tables.transitions.columns.id") "\" column"); else mode = "tr" }
         } else if (doc == "api_test_design" || doc == "screen_test_design") {
             ii = col(nm(doc ".tables.test_rows.columns.id")); ti = col(nm(doc ".tables.test_rows.columns.target")); ri = col(nm(doc ".tables.test_rows.columns.test_ref"))
-            if (ii == 0 || ti == 0) unreadable("テスト設計の表に「" nm(doc ".tables.test_rows.columns.id") "」「" nm(doc ".tables.test_rows.columns.target") "」の列が無い")
+            if (ii == 0 || ti == 0) unreadable("the test design table lacks the \"" nm(doc ".tables.test_rows.columns.id") "\" or \"" nm(doc ".tables.test_rows.columns.target") "\" column")
             else mode = "rows"
         } else if (doc == "screen_design") {
             if (ch == "items" || ch == "ui_logic") mode = "sdef"
             if (sub3 == "events") { ei = col(nm("screen_design.tables.events.columns.operation"))
-                if (ei == 0) unreadable("イベント処理の表に「" nm("screen_design.tables.events.columns.operation") "」の列が無い"); else mode = "events" }
+                if (ei == 0) unreadable("the event handling table has no \"" nm("screen_design.tables.events.columns.operation") "\" column"); else mode = "events" }
             if (sub3 == "responses") { ei = col(nm("screen_design.tables.responses.columns.event")); ci = col(nm("screen_design.tables.responses.columns.code"))
-                if (ci == 0) unreadable("レスポンス処理の表に「" nm("screen_design.tables.responses.columns.code") "」の列が無い"); else mode = "responses" }
+                if (ci == 0) unreadable("the response handling table has no \"" nm("screen_design.tables.responses.columns.code") "\" column"); else mode = "responses" }
         } else if (doc == "test_design") {
             if (ch == "use_cases" && !inh3) { ui = col(nm("test_design.tables.use_cases.columns.use_case")); ri = col(nm("test_design.tables.use_cases.columns.test_ref"))
-                if (ui == 0) unreadable("ユースケースの表に「" nm("test_design.tables.use_cases.columns.use_case") "」の列が無い"); else mode = "tduc" }
+                if (ui == 0) unreadable("the use case table has no \"" nm("test_design.tables.use_cases.columns.use_case") "\" column"); else mode = "tduc" }
             if (sub3 == "acceptance") { ci = col(nm("test_design.tables.acceptance.columns.criterion")); bi = col(nm("test_design.tables.acceptance.columns.covered_by"))
-                if (ci == 0 || bi == 0) unreadable("受入基準の担保先の表に「" nm("test_design.tables.acceptance.columns.criterion") "」「" nm("test_design.tables.acceptance.columns.covered_by") "」の列が無い"); else mode = "tdac" }
+                if (ci == 0 || bi == 0) unreadable("the acceptance criteria coverage table lacks the \"" nm("test_design.tables.acceptance.columns.criterion") "\" or \"" nm("test_design.tables.acceptance.columns.covered_by") "\" column"); else mode = "tdac" }
         }
     }
     function row(   n, a, i, id, t, k, rest, cnt) {
@@ -566,8 +566,8 @@ extract_facts() {  # $1=kind $2=dir $3=file
             } else if (tokens(R[ci], ID_UC, a) > 0) {
                 rest = R[ci]; sub(".*" a[1], "", rest)
                 if (match(rest, /[0-9]+/)) emit("tdac\t" dir "\t" a[1] "\t" substr(rest, RSTART, RLENGTH) "\t" loc())
-                else emit("unreadable\t" loc() "\t受入基準の番号を読めない: " R[ci])
-            } else emit("unreadable\t" loc() "\t受入基準のユースケース ID を読めない: " R[ci])
+                else emit("unreadable\t" loc() "\tcannot read the acceptance criterion number: " R[ci])
+            } else emit("unreadable\t" loc() "\tcannot read the use case ID of the acceptance criterion: " R[ci])
             cnt = 0
             n = tokens(R[bi], "(^|[^A-Za-z])(" P_AT "|" P_ST ")-[0-9]+", a); for (i = 1; i <= n; i++) { t = strip(a[i]); k = t; sub(/-.*/, "", k); emit("tdcov\t" dir "\t" (k == P_AT ? "AT" : "ST") "\t" t "\t" loc()); cnt++ }
             if (R[bi] ~ /::/) { trefs(R[bi]); cnt++ }
@@ -576,7 +576,7 @@ extract_facts() {  # $1=kind $2=dir $3=file
     }
     END {
         if (doc == "requirements") for (u in AC) emit("reqac\t" dir "\t" u "\t" AC[u])
-        if ((doc == "api_test_design" || doc == "screen_test_design") && nrows == 0) emit("unreadable\t" file "\tテスト設計の行（" (doc == "api_test_design" ? P_AT : P_ST) "-NN）が 1 行も読めない")
+        if ((doc == "api_test_design" || doc == "screen_test_design") && nrows == 0) emit("unreadable\t" file "\tno test design row (" (doc == "api_test_design" ? P_AT : P_ST) "-NN) can be read")
     }
     ' "$ROOT/$3"
 }
@@ -598,16 +598,16 @@ check_tables() {
     BEGIN { n = split(ENVIRON["STDD_COMMON_CODES"], cl, "\n"); for (i = 1; i <= n; i++) { split(cl[i], kv, "\t"); CC_CODE[kv[1]] = kv[2]; CC_NAME[kv[2]] = kv[1] } }
     $1 == "doc"        { DOC[$2, $3] = 1; DOCS[$3] = 1; if ($2 == "api_design") napi++ }
     $1 == "chap"       { CHAP[$2, $3, $4] = 1 }
-    $1 == "unreadable" { add("[表を読めない] " $2 " : " $3) }
+    $1 == "unreadable" { add("[unreadable table] " $2 " : " $3) }
     $1 == "op"         { OP[$2, $3] = $4; OPS[++nop] = $2 SUBSEP $3 }
     $1 == "optable"    { OPT[$2, $3] = 1 }
     $1 == "code"       { k = $2 SUBSEP $3 SUBSEP $4
-                         if (k in CODE) add("[コード重複] " $4 " : 操作 " $3 " の表に同じコードが複数ある (" CODE[k] ", " $6 ")")
+                         if (k in CODE) add("[duplicate code] " $4 " : the table of operation " $3 " has the same code more than once (" CODE[k] ", " $6 ")")
                          else { CODE[k] = $6; CODES[++ncode] = k; COMMONOF[k] = $5 }
                          OPCODE[$3, $4] = 1; OPCODES[$3] = OPCODES[$3] " " $4; KNOWNOP[$3] = 1 }
-    $1 == "badcode"    { add("[コード形式] " $2 " : コード表の行にレスポンスコードが無い（" $3 "）") }
+    $1 == "badcode"    { add("[code format] " $2 " : a code table row has no response code (" $3 ")") }
     $1 == "def"        { k = $3 SUBSEP $4 SUBSEP $6
-                         if (k in DEF) add("[ID重複] " $6 " : 同じ文書の中で複数回定義されている (" DEF[k] ", " $7 ")")
+                         if (k in DEF) add("[duplicate ID] " $6 " : defined more than once in the same document (" DEF[k] ", " $7 ")")
                          else DEF[k] = $7
                          DEFS[$2, $5, $6] = $7; DEFL[++ndef] = $2 SUBSEP $5 SUBSEP $6 }
     $1 == "brdesign"   { BRD[$2, $3] = $4; BRDL[++nbrd] = $2 SUBSEP $3 }
@@ -625,70 +625,70 @@ check_tables() {
     $1 == "tduc"       { TDUC[$2, $3] = 1 }
     $1 == "tdac"       { TDAC[$2, $3, $4] = 1; TDACL[++ntdac] = $2 SUBSEP $3 SUBSEP $4 SUBSEP $5 }
     $1 == "tdcov"      { TDCOV[++ntdcov] = $2 SUBSEP $3 SUBSEP $4 SUBSEP $5 }
-    $1 == "nocov"      { add("[担保先なし] " $2 " : 受入基準（" $3 "）の担保先に、テスト設計の行の ID もテスト参照（パス::テスト名）も無い") }
+    $1 == "nocov"      { add("[no coverage target] " $2 " : the coverage target of the acceptance criterion (" $3 ") has neither a test design row ID nor a test reference (path::test name)") }
     END {
         # 文書の組: 要件を持つ機能に統括のテスト設計、設計書に対のテスト設計
-        for (d in UCDIR) if (lineup == "layered" && !(("test_design", d) in DOC)) add("[文書の欠落] " d " : 要件にユースケースがあるが TEST_DESIGN が無い")
+        for (d in UCDIR) if (lineup == "layered" && !(("test_design", d) in DOC)) add("[missing document] " d " : the requirements have use cases but there is no TEST_DESIGN")
         for (d in DOCS) {
-            if (("api_design", d) in DOC && !(("api_test_design", d) in DOC)) add("[文書の欠落] " d " : API_DESIGN に対になる API_TEST_DESIGN が無い")
-            if (("screen_design", d) in DOC && !(("screen_test_design", d) in DOC)) add("[文書の欠落] " d " : SCREEN_DESIGN に対になる SCREEN_TEST_DESIGN が無い")
-            if (("api_design", d) in DOC && !(("api_design", d, "operations") in CHAP)) add("[表を読めない] " d " : API_DESIGN に操作の章が見つからない")
-            if (("screen_design", d) in DOC && !(("screen_design", d, "ui_logic") in CHAP)) add("[表を読めない] " d " : SCREEN_DESIGN に UI ロジックの章が見つからない")
-            if (("test_design", d) in DOC && !(("test_design", d, "use_cases") in CHAP)) add("[表を読めない] " d " : TEST_DESIGN にユースケースの章が見つからない")
+            if (("api_design", d) in DOC && !(("api_test_design", d) in DOC)) add("[missing document] " d " : API_DESIGN has no matching API_TEST_DESIGN")
+            if (("screen_design", d) in DOC && !(("screen_test_design", d) in DOC)) add("[missing document] " d " : SCREEN_DESIGN has no matching SCREEN_TEST_DESIGN")
+            if (("api_design", d) in DOC && !(("api_design", d, "operations") in CHAP)) add("[unreadable table] " d " : the operations chapter is not found in API_DESIGN")
+            if (("screen_design", d) in DOC && !(("screen_design", d, "ui_logic") in CHAP)) add("[unreadable table] " d " : the UI logic chapter is not found in SCREEN_DESIGN")
+            if (("test_design", d) in DOC && !(("test_design", d, "use_cases") in CHAP)) add("[unreadable table] " d " : the use cases chapter is not found in TEST_DESIGN")
         }
         # API 設計: 操作の数とコード表の数の突き合わせ・コードの帯と共通コード
-        for (i = 1; i <= nop; i++) { split(OPS[i], p, SUBSEP); if (!((p[1], p[2]) in OPT)) add("[表を読めない] " OP[p[1], p[2]] " : 操作 " p[2] " にレスポンスコードの表が無い") }
+        for (i = 1; i <= nop; i++) { split(OPS[i], p, SUBSEP); if (!((p[1], p[2]) in OPT)) add("[unreadable table] " OP[p[1], p[2]] " : operation " p[2] " has no response code table") }
         for (i = 1; i <= ncode; i++) { split(CODES[i], p, SUBSEP); c = p[3]; cm = COMMONOF[CODES[i]]; s = serial(c); bc = band(c) sprintf("%03d", s)
             if (s >= 800) {
-                if (!(bc in CC_NAME)) add("[コード形式] " c " : 連番 800〜999 は共通コードの枠だが、共通コードの一覧に " bc " が無い (" CODE[CODES[i]] ")")
-                else if (cm != CC_NAME[bc]) add("[コード形式] " c " : 共通コード " bc " の commonCode は " CC_NAME[bc] " (" CODE[CODES[i]] ")")
-            } else if (cm != "") add("[コード形式] " c " : 機能固有のコード（連番 001〜799）に commonCode " cm " がある (" CODE[CODES[i]] ")")
+                if (!(bc in CC_NAME)) add("[code format] " c " : serials 800-999 are reserved for common codes, but " bc " is not in the common code list (" CODE[CODES[i]] ")")
+                else if (cm != CC_NAME[bc]) add("[code format] " c " : the commonCode of common code " bc " is " CC_NAME[bc] " (" CODE[CODES[i]] ")")
+            } else if (cm != "") add("[code format] " c " : a feature-specific code (serial 001-799) has commonCode " cm " (" CODE[CODES[i]] ")")
             if (("api_test_design", p[1]) in DOC && !((p[1], "api", "code", p[2] "|" c) in TGT))
-                add("[テスト設計漏れ] " c " : 操作 " p[2] " のコード（" CODE[CODES[i]] "）に API_TEST_DESIGN の行が無い")
+                add("[missing test design] " c " : the code of operation " p[2] " (" CODE[CODES[i]] ") has no API_TEST_DESIGN row")
         }
         for (i = 1; i <= ndef; i++) { split(DEFL[i], p, SUBSEP)
-            if (p[2] == "TR" && ("api_test_design", p[1]) in DOC && !((p[1], "api", "TR", p[3]) in TGT)) add("[テスト設計漏れ] " p[3] " : 状態遷移（" DEFS[DEFL[i]] "）に API_TEST_DESIGN の行が無い")
-            if (p[2] ~ /^(validation|event|response)$/ && ("screen_test_design", p[1]) in DOC && !((p[1], "screen", p[2], p[3]) in TGT)) add("[テスト設計漏れ] " p[3] " : 画面設計の行（" DEFS[DEFL[i]] "）に SCREEN_TEST_DESIGN の行が無い")
+            if (p[2] == "TR" && ("api_test_design", p[1]) in DOC && !((p[1], "api", "TR", p[3]) in TGT)) add("[missing test design] " p[3] " : the state transition (" DEFS[DEFL[i]] ") has no API_TEST_DESIGN row")
+            if (p[2] ~ /^(validation|event|response)$/ && ("screen_test_design", p[1]) in DOC && !((p[1], "screen", p[2], p[3]) in TGT)) add("[missing test design] " p[3] " : the screen design row (" DEFS[DEFL[i]] ") has no SCREEN_TEST_DESIGN row")
         }
         for (i = 1; i <= nbrd; i++) { split(BRDL[i], p, SUBSEP)
-            if (("api_test_design", p[1]) in DOC && !((p[1], "api", "BR", p[2]) in TGT)) add("[テスト設計漏れ] " p[2] " : 機能ルール（" BRD[BRDL[i]] "）に API_TEST_DESIGN の行が無い")
-            if (!(BRDL[i] in REQBR)) add("[孤児参照] " p[2] " : API_DESIGN の機能ルール（" BRD[BRDL[i]] "）が要件の業務ルールに無い") }
+            if (("api_test_design", p[1]) in DOC && !((p[1], "api", "BR", p[2]) in TGT)) add("[missing test design] " p[2] " : the feature rule (" BRD[BRDL[i]] ") has no API_TEST_DESIGN row")
+            if (!(BRDL[i] in REQBR)) add("[orphan reference] " p[2] " : the API_DESIGN feature rule (" BRD[BRDL[i]] ") is not in the business rules of the requirements") }
         for (i = 1; i <= nreqbr; i++) { split(REQBRL[i], p, SUBSEP)
-            if (("api_design", p[1]) in DOC && !(REQBRL[i] in BRD)) add("[設計漏れ] " p[2] " : 業務ルール（" REQBR[REQBRL[i]] "）に API_DESIGN の機能ルールの節が無い") }
+            if (("api_design", p[1]) in DOC && !(REQBRL[i] in BRD)) add("[missing design] " p[2] " : the business rule (" REQBR[REQBRL[i]] ") has no feature rule section in API_DESIGN") }
         for (i = 1; i <= nfld; i++) { split(FLDL[i], p, SUBSEP)
-            if (("api_test_design", p[1]) in DOC && !((p[1], "api", "FL", p[2]) in TGT)) add("[テスト設計漏れ] " p[2] " : その他処理フロー（" FLD[FLDL[i]] "）に API_TEST_DESIGN の行が無い") }
+            if (("api_test_design", p[1]) in DOC && !((p[1], "api", "FL", p[2]) in TGT)) add("[missing test design] " p[2] " : the other process flow (" FLD[FLDL[i]] ") has no API_TEST_DESIGN row") }
         # テスト設計の対象が設計書にあるか
         for (i = 1; i <= ntgt; i++) { split(TGTL[i], p, SUBSEP); d = p[1]; where = p[6] " " p[5]
-            if (p[3] == "code") { split(p[4], q, "|"); if (!((d, q[1], q[2]) in CODE)) add("[孤児参照] " q[2] " : テスト設計の行（" where "）の対象が、API_DESIGN の操作 " q[1] " のコード表に無い") }
-            else if (p[3] == "TR") { if (!((d, "TR", p[4]) in DEFS)) add("[孤児参照] " p[4] " : テスト設計の行（" where "）の対象が API_DESIGN の状態遷移に無い") }
-            else if (p[3] == "BR") { if (!((d, p[4]) in BRD)) add("[孤児参照] " p[4] " : テスト設計の行（" where "）の対象が API_DESIGN の機能ルールに無い") }
-            else if (p[3] == "FL") { if (!((d, p[4]) in FLD)) add("[孤児参照] " p[4] " : テスト設計の行（" where "）の対象が API_DESIGN のその他処理フローに無い") }
-            else if (!((d, p[3], p[4]) in DEFS)) add("[孤児参照] " p[4] " : テスト設計の行（" where "）の対象が SCREEN_DESIGN に無い")
+            if (p[3] == "code") { split(p[4], q, "|"); if (!((d, q[1], q[2]) in CODE)) add("[orphan reference] " q[2] " : the target of the test design row (" where ") is not in the code table of API_DESIGN operation " q[1]) }
+            else if (p[3] == "TR") { if (!((d, "TR", p[4]) in DEFS)) add("[orphan reference] " p[4] " : the target of the test design row (" where ") is not in the state transitions of API_DESIGN") }
+            else if (p[3] == "BR") { if (!((d, p[4]) in BRD)) add("[orphan reference] " p[4] " : the target of the test design row (" where ") is not in the feature rules of API_DESIGN") }
+            else if (p[3] == "FL") { if (!((d, p[4]) in FLD)) add("[orphan reference] " p[4] " : the target of the test design row (" where ") is not in the other process flows of API_DESIGN") }
+            else if (!((d, p[3], p[4]) in DEFS)) add("[orphan reference] " p[4] " : the target of the test design row (" where ") is not in SCREEN_DESIGN")
         }
         # 画面設計: 呼ぶ操作が返しうるすべてのコードを、レスポンス処理の行（個別・帯のまとめ行・共通コード名）が受けるか
         for (i = 1; i <= ncall; i++) { split(CALLL[i], p, SUBSEP); d = p[1]; o = p[2]
-            if (!(o in KNOWNOP)) { if (napi > 0) add("[孤児参照] " o " : 画面が呼ぶ操作（" CALL[CALLL[i]] "）が、どの API_DESIGN のコード表にも無い"); continue }
+            if (!(o in KNOWNOP)) { if (napi > 0) add("[orphan reference] " o " : the operation called by the screen (" CALL[CALLL[i]] ") is not in the code table of any API_DESIGN"); continue }
             m = split(OPCODES[o], cs, " ")
             for (j = 1; j <= m; j++) { c = cs[j]; if (c == "" || ((d, o, c) in SEEN)) continue; SEEN[d, o, c] = 1
                 if ((d, o, c) in RSC) continue
                 if ((d, o, band(c)) in RSB) continue
                 nmc = ""; for (k in COMMONOF) { split(k, q, SUBSEP); if (q[2] == o && q[3] == c && COMMONOF[k] != "") nmc = COMMONOF[k] }
                 if (nmc != "" && (d, o, nmc) in RSN) continue
-                add("[画面の受け漏れ] " c " : 画面が呼ぶ操作 " o "（" CALL[CALLL[i]] "）が返すコードを、レスポンス処理のどの行も受けていない")
+                add("[unhandled on screen] " c " : no response handling row receives this code, returned by operation " o " that the screen calls (" CALL[CALLL[i]] ")")
             }
         }
-        for (i = 1; i <= nrsc; i++) { split(RSCL[i], p, SUBSEP); if ((p[2] in KNOWNOP) && !((p[2], p[3]) in OPCODE)) add("[孤児参照] " p[3] " : レスポンス処理の行（" RSC[RSCL[i]] "）のコードを、操作 " p[2] " は返さない") }
-        for (i = 1; i <= nrsev; i++) { split(RSEV[i], p, SUBSEP); if (!((p[1], "event", p[2]) in DEFS)) add("[孤児参照] " p[2] " : レスポンス処理の行（" p[3] "）のイベントがイベント処理の表に無い") }
+        for (i = 1; i <= nrsc; i++) { split(RSCL[i], p, SUBSEP); if ((p[2] in KNOWNOP) && !((p[2], p[3]) in OPCODE)) add("[orphan reference] " p[3] " : operation " p[2] " does not return the code in the response handling row (" RSC[RSCL[i]] ")") }
+        for (i = 1; i <= nrsev; i++) { split(RSEV[i], p, SUBSEP); if (!((p[1], "event", p[2]) in DEFS)) add("[orphan reference] " p[2] " : the event in the response handling row (" p[3] ") is not in the event handling table") }
         # 要件と統括のテスト設計: ユースケースと受入基準を双方向に
         for (i = 1; i <= nrequc; i++) { split(REQUCL[i], p, SUBSEP)
-            if (("test_design", p[1]) in DOC && !(REQUCL[i] in TDUC)) add("[テスト設計漏れ] " p[2] " : ユースケース（" REQUC[REQUCL[i]] "）が TEST_DESIGN のユースケースの表に無い") }
+            if (("test_design", p[1]) in DOC && !(REQUCL[i] in TDUC)) add("[missing test design] " p[2] " : the use case (" REQUC[REQUCL[i]] ") is not in the use case table of TEST_DESIGN") }
         for (i = 1; i <= nreqac; i++) { split(REQACL[i], p, SUBSEP); if (!(("test_design", p[1]) in DOC)) continue
-            for (k = 1; k <= REQAC[REQACL[i]] + 0; k++) if (!((p[1], p[2], k) in TDAC)) add("[受入基準の担保漏れ] " p[2] " の受入基準 " k " : TEST_DESIGN の受入基準の担保先の表に行が無い（" REQUC[p[1], p[2]] "）") }
+            for (k = 1; k <= REQAC[REQACL[i]] + 0; k++) if (!((p[1], p[2], k) in TDAC)) add("[uncovered acceptance criterion] " p[2] " acceptance criterion " k " : no row in the acceptance criteria coverage table of TEST_DESIGN (" REQUC[p[1], p[2]] ")") }
         for (i = 1; i <= ntdac; i++) { split(TDACL[i], p, SUBSEP)
-            if (!((p[1], p[2]) in REQUC)) add("[孤児参照] " p[2] " : 受入基準の行（" p[4] "）のユースケースが要件に無い")
-            else if (p[3] + 0 < 1 || p[3] + 0 > REQAC[p[1], p[2]] + 0) add("[孤児参照] " p[2] " の受入基準 " p[3] " : 要件の受入基準は " (REQAC[p[1], p[2]] + 0) " 件（" p[4] "）") }
+            if (!((p[1], p[2]) in REQUC)) add("[orphan reference] " p[2] " : the use case of the acceptance criterion row (" p[4] ") is not in the requirements")
+            else if (p[3] + 0 < 1 || p[3] + 0 > REQAC[p[1], p[2]] + 0) add("[orphan reference] " p[2] " acceptance criterion " p[3] " : the number of acceptance criteria in the requirements is " (REQAC[p[1], p[2]] + 0) " (" p[4] ")") }
         for (i = 1; i <= ntdcov; i++) { split(TDCOV[i], p, SUBSEP)
-            if (!((p[1], p[2], p[3]) in DEFS)) add("[孤児参照] " p[3] " : 受入基準の担保先（" p[4] "）の行がテスト設計に無い") }
+            if (!((p[1], p[2], p[3]) in DEFS)) add("[orphan reference] " p[3] " : the row named as the coverage target of the acceptance criterion (" p[4] ") is not in the test design") }
         for (i = 1; i <= ng; i++) print G[i]
     }
     ' "$TABLE_FACTS"
@@ -698,12 +698,12 @@ check_tables() {
 check_codes_and_refs() {
     awk -F'\t' '$1 == "code" { print $4 "\t" $6 }' "$TABLE_FACTS" | while IFS=$'\t' read -r c l; do
         printf '%s\n' "$c" | grep -qE "^(${FEATURE_CODE_RE})-[019][0-9]{3}\$" ||
-            echo "[コード形式] $c : 「<機能略号>-<帯 0/1/9><連番 3 桁>」の形でない、または機能略号が response_codes.feature_code_pattern に合わない ($l)"
-        case "$c" in *-?000) echo "[コード形式] $c : 連番 000 は使わない ($l)" ;; esac
+            echo "[code format] $c : not in the form <feature code>-<band 0/1/9><3-digit serial>, or the feature code does not match response_codes.feature_code_pattern ($l)"
+        case "$c" in *-?000) echo "[code format] $c : serial 000 is not used ($l)" ;; esac
     done
     awk -F'\t' '$1 == "tref" { print $2 "\t" $3 }' "$TABLE_FACTS" | while IFS=$'\t' read -r l p; do
         p=${p#./}
-        [ -e "$ROOT/$p" ] || echo "[テスト参照切れ] $p : テスト参照のファイルが無い ($l)"
+        [ -e "$ROOT/$p" ] || echo "[broken test reference] $p : the file of the test reference does not exist ($l)"
     done
 }
 
@@ -721,11 +721,11 @@ print_links() {  # $1=id
         $1==id { locs[$2]=locs[$2] (locs[$2]?", ":"") $3 }
         END {
             split("req design contract plan test impl", order, " ")
-            label["req"]="要件"; label["design"]="技術設計"; label["contract"]="contract"; label["plan"]="テスト計画"
-            label["test"]="テスト"; label["impl"]="実装"
+            label["req"]="requirements"; label["design"]="technical design"; label["contract"]="contract"; label["plan"]="test plan"
+            label["test"]="tests"; label["impl"]="implementation"
             for (i=1;i<=6;i++) { k=order[i]
                 if (k == "contract" && !locs[k]) continue
-                printf "    - %-10s : %s\n", label[k], (locs[k] ? locs[k] : "（なし）")
+                printf "    - %-10s : %s\n", label[k], (locs[k] ? locs[k] : "(none)")
             }
         }
     ' "$RECORDS"
@@ -736,12 +736,12 @@ table_locations() {  # $1=id
     [ -s "$TABLE_FACTS" ] || return 0
     awk -F'\t' -v id="$1" '
         function put(label, l) { if (!((label, l) in seen)) { seen[label, l] = 1; out[label] = out[label] (out[label] ? ", " : "") l } }
-        $1 == "code"   && $4 == id { put("API 設計のコード表", $6) }
-        $1 == "rscode" && $4 == id { put("画面設計のレスポンス処理", $5) }
-        $1 == "tgt"    && ($5 == id || $5 ~ ("[|]" id "$")) { put("テスト設計の行", $7) }
-        $1 == "tduc"   && $3 == id { put("統括テスト設計", $4) }
-        $1 == "tdac"   && $3 == id { put("統括テスト設計", $5) }
-        END { n = split("API 設計のコード表|画面設計のレスポンス処理|テスト設計の行|統括テスト設計", o, "|")
+        $1 == "code"   && $4 == id { put("API design code table", $6) }
+        $1 == "rscode" && $4 == id { put("screen design response handling", $5) }
+        $1 == "tgt"    && ($5 == id || $5 ~ ("[|]" id "$")) { put("test design row", $7) }
+        $1 == "tduc"   && $3 == id { put("overall test design", $4) }
+        $1 == "tdac"   && $3 == id { put("overall test design", $5) }
+        END { n = split("API design code table|screen design response handling|test design row|overall test design", o, "|")
               for (i = 1; i <= n; i++) if (o[i] in out) printf "    - %s : %s\n", o[i], out[o[i]] }
     ' "$TABLE_FACTS"
 }
@@ -751,16 +751,16 @@ table_locations() {  # $1=id
 # ---------------------------------------------------------------------------
 if [ "$MODE" = "impact" ]; then
     echo "=========================================="
-    echo "トレーサビリティ影響範囲（--impact）"
+    echo "Traceability impact (--impact)"
     echo "=========================================="
     BLOCKING=0
-    [ "${#ARGS[@]}" -eq 0 ] && { echo ""; echo "ID が指定されていません"; exit 0; }
+    [ "${#ARGS[@]}" -eq 0 ] && { echo ""; echo "No ID was given"; exit 0; }
     for id in "${ARGS[@]}"; do
         echo ""
         echo "▶ $id"
         TABLE_LOCS=$(table_locations "$id")
         if ! grep -q "^$id	" "$RECORDS" && [ -z "$TABLE_LOCS" ]; then
-            echo "    ⚠ この ID はどのレイヤにも存在しません（未定義 / タイプミスの可能性）"
+            echo "    ⚠ This ID does not exist in any layer (it may be undefined or a typo)"
             [ "$ENFORCE" = "block" ] && BLOCKING=$((BLOCKING+1))
             continue
         fi
@@ -777,13 +777,13 @@ fi
 # ---------------------------------------------------------------------------
 if [ "$MODE" = "changed" ]; then
     echo "=========================================="
-    echo "テスト/実装起点の影響範囲（--changed）"
+    echo "Impact of test/implementation changes (--changed)"
     echo "=========================================="
     is_in_set() { printf '%s\n' "$2" | grep -qxF "$1"; }
     UNTRACKED=()
     CHANGED_CONTRACTS=()
     IMPACT_IDS=""
-    [ "${#ARGS[@]}" -eq 0 ] && { echo ""; echo "変更ファイルが指定されていません"; exit 0; }
+    [ "${#ARGS[@]}" -eq 0 ] && { echo ""; echo "No changed files were given"; exit 0; }
     for raw in "${ARGS[@]}"; do
         f=${raw#./}
         is_in_set "$f" "$CONTRACT_FILES" && CHANGED_CONTRACTS+=("$f")
@@ -802,7 +802,7 @@ $ids"
     UNIQ_IDS=$(printf '%s\n' "$IMPACT_IDS" | grep -vE '^$' | LC_ALL=C sort -u)
     if [ -n "$UNIQ_IDS" ]; then
         echo ""
-        echo "## 変更が紐づく ID と影響範囲"
+        echo "## IDs linked to the changes, and their impact"
         while IFS= read -r id; do
             [ -z "$id" ] && continue
             echo ""
@@ -811,23 +811,23 @@ $ids"
         done <<< "$UNIQ_IDS"
     else
         echo ""
-        echo "変更ファイルに紐づく ID はありませんでした"
+        echo "No IDs are linked to the changed files"
     fi
 
     if [ "${#CHANGED_CONTRACTS[@]}" -gt 0 ]; then
         echo ""
-        echo "## contract のコードの変更（Spec の変更として扱う）"
+        echo "## Changes to contract code (treated as Spec changes)"
         for f in "${CHANGED_CONTRACTS[@]}"; do
-            echo "    ▷ $f : 要件と一致しているかを Spec としてレビューする"
+            echo "    ▷ $f : review it as a Spec and check that it matches the requirements"
         done
     fi
 
     BLOCKING=0
     if [ "${#UNTRACKED[@]}" -gt 0 ]; then
         echo ""
-        echo "## 追跡不能変更（ID に紐づかないテスト/実装）"
+        echo "## Untraceable changes (tests/implementation not linked to any ID)"
         for f in "${UNTRACKED[@]}"; do
-            echo "    ✗ $f : ID タグ / 注釈が無く、どの要件に紐づくか辿れません"
+            echo "    ✗ $f : no ID tag or annotation, so it cannot be traced to a requirement"
         done
         [ "$ENFORCE" = "block" ] && BLOCKING=${#UNTRACKED[@]}
     fi
@@ -857,9 +857,9 @@ function isort(a, n,   i, j, key) {
 }
 END {
     ng=0; nw=0; nblock=0
-    print "## トレーサビリティ行列"
+    print "## Traceability matrix"
     print ""
-    print "| ID | 種別 | 設計 | テスト計画 | テスト | 実装 | contract |"
+    print "| ID | type | design | test plan | tests | implementation | contract |"
     print "| --- | --- | :---: | :---: | :---: | :---: | :---: |"
 
     isort(ucl, nuc)
@@ -872,12 +872,12 @@ END {
         else                       im="–"
         c = has("contract",id) ? "✅" : "–"
         printf "| %s | UC | %s | %s | %s | %s | %s |\n", id, d, p, t, im, c
-        if (!has("design",id)) { gaps[++ng]="[設計漏れ] " id " : REQUIREMENTS(" locs["req",id] ") にあるが設計書（TECH_DESIGN / API_DESIGN / SCREEN_DESIGN）で参照なし"; nblock++ }
-        if (!has("plan",id))   { gaps[++ng]="[テスト計画漏れ] " id " : テスト計画（TEST_PLAN / TEST_DESIGN）に対象 ID の記載なし"; nblock++ }
-        if (!has("test",id))   { gaps[++ng]="[テスト実装漏れ] " id " : この ID を持つテストが存在しない"; nblock++ }
+        if (!has("design",id)) { gaps[++ng]="[missing design] " id " : in REQUIREMENTS(" locs["req",id] ") but not referenced in a design document (TECH_DESIGN / API_DESIGN / SCREEN_DESIGN)"; nblock++ }
+        if (!has("plan",id))   { gaps[++ng]="[missing test plan] " id " : the test plan (TEST_PLAN / TEST_DESIGN) does not mention this ID"; nblock++ }
+        if (!has("test",id))   { gaps[++ng]="[missing test implementation] " id " : no test has this ID"; nblock++ }
         if (!has("impl",id)) {
-            if (req_impl=="true") { gaps[++ng]="[実装漏れ] " id " : @stdd 注釈を持つ実装が存在しない"; nblock++ }
-            else                  { warns[++nw]="[実装未注釈] " id " : @stdd 注釈なし（任意・テスト経由で担保）" }
+            if (req_impl=="true") { gaps[++ng]="[missing implementation] " id " : no implementation has the @stdd annotation"; nblock++ }
+            else                  { warns[++nw]="[unannotated implementation] " id " : no @stdd annotation (optional; covered through tests)" }
         }
     }
 
@@ -890,8 +890,8 @@ END {
         else                       im="–"
         c = has("contract",id) ? "✅" : "–"
         printf "| %s | FL | – | %s | %s | %s | %s |\n", id, p, t, im, c
-        if (!has("plan",id)) { gaps[++ng]="[テスト計画漏れ] " id " : テスト計画（TEST_PLAN §2 / API_TEST_DESIGN）に処理フローの記載なし"; nblock++ }
-        if (!has("test",id)) { gaps[++ng]="[テスト実装漏れ] " id " : この ID を持つテストが存在しない"; nblock++ }
+        if (!has("plan",id)) { gaps[++ng]="[missing test plan] " id " : the test plan (TEST_PLAN §2 / API_TEST_DESIGN) does not mention this process flow"; nblock++ }
+        if (!has("test",id)) { gaps[++ng]="[missing test implementation] " id " : no test has this ID"; nblock++ }
     }
 
     # 孤児参照: 宣言されていない ID の参照
@@ -903,7 +903,7 @@ END {
             if (has("plan",id))   src=src "test-plan(" locs["plan",id] ") "
             if (has("test",id))   src=src "test(" locs["test",id] ") "
             if (has("impl",id))   src=src "impl(" locs["impl",id] ") "
-            gaps[++ng]="[孤児参照] " id " : REQUIREMENTS に未宣言の UC を参照 → " src; nblock++
+            gaps[++ng]="[orphan reference] " id " : refers to a UC not declared in REQUIREMENTS → " src; nblock++
         }
         if (startsWith(id, flp) && !(id in decl_fl)) {
             src=""
@@ -911,23 +911,23 @@ END {
             if (has("plan",id)) src=src "test-plan(" locs["plan",id] ") "
             if (has("test",id)) src=src "test(" locs["test",id] ") "
             if (has("impl",id)) src=src "impl(" locs["impl",id] ") "
-            gaps[++ng]="[孤児参照] " id " : 設計書（TECH_DESIGN §4.2 / API_DESIGN 章 4）に未宣言の FL を参照 → " src; nblock++
+            gaps[++ng]="[orphan reference] " id " : refers to an FL not declared in a design document (TECH_DESIGN §4.2 / API_DESIGN chapter 4) → " src; nblock++
         }
     }
 
     # ID 重複宣言
-    for (id in dup_uc) { gaps[++ng]="[ID重複] " id " : REQUIREMENTS に同一 UC が複数宣言 (" locs["req",id] ")"; nblock++ }
-    for (id in dup_fl) { gaps[++ng]="[ID重複] " id " : 設計書に同一 FL が複数宣言 (" locs["design",id] ")"; nblock++ }
+    for (id in dup_uc) { gaps[++ng]="[duplicate ID] " id " : the same UC is declared more than once in REQUIREMENTS (" locs["req",id] ")"; nblock++ }
+    for (id in dup_fl) { gaps[++ng]="[duplicate ID] " id " : the same FL is declared more than once in the design documents (" locs["design",id] ")"; nblock++ }
 
     isort(gaps, ng)
     isort(warns, nw)
 
     print ""
     if (ng==0 && nw==0) {
-        print "## 抜け漏れ: なし ✅"
+        print "## Gaps: none ✅"
     } else {
-        if (ng>0) { print "## 抜け漏れ（" ng " 件）"; for (i=1;i<=ng;i++) print "  ✗ " gaps[i] }
-        if (nw>0) { print ""; print "## 警告（" nw " 件・非ブロッキング）"; for (i=1;i<=nw;i++) print "  ⚠ " warns[i] }
+        if (ng>0) { print "## Gaps (" ng ")"; for (i=1;i<=ng;i++) print "  ✗ " gaps[i] }
+        if (nw>0) { print ""; print "## Warnings (" nw ", non-blocking)"; for (i=1;i<=nw;i++) print "  ⚠ " warns[i] }
     }
     print ""
     print "__BLOCKING__ " nblock
@@ -941,18 +941,18 @@ BLOCKING=${BLOCKING:-0}
 TABLE_REPORT=""
 if [ "$TABLES_STATUS" != "single" ]; then
     if [ -n "$TABLES_STATUS" ]; then
-        TABLE_REPORT="## 設計書の表の突合: 未実施（$TABLES_STATUS）"
+        TABLE_REPORT="## Design document table cross-check: not performed ($TABLES_STATUS)"
     else
         COUNTS=$(awk -F'\t' '$1 == "doc" { n[$2]++ } $1 == "code" { c++ } $1 == "def" { d++ }
-            END { printf "要件 %d・API 設計 %d・画面設計 %d・テスト設計 %d 件 / コード %d・行 ID %d 件",
+            END { printf "requirements %d, API design %d, screen design %d, test design %d / codes %d, row IDs %d",
                   n["requirements"], n["api_design"], n["screen_design"], n["api_test_design"] + n["screen_test_design"] + n["test_design"], c, d }' "$TABLE_FACTS")
         NT=$(printf '%s' "$TABLE_GAPS" | grep -c .)
         if [ "$N_LAYERED" -eq 0 ]; then
-            TABLE_REPORT="## 設計書の表の突合: 対象の文書が 0 件（docs.lineup=layered だが API_DESIGN / SCREEN_DESIGN / テスト設計が見つからない）"
+            TABLE_REPORT="## Design document table cross-check: 0 target documents (docs.lineup=layered, but API_DESIGN / SCREEN_DESIGN / test design documents were not found)"
         elif [ "$NT" -eq 0 ]; then
-            TABLE_REPORT="## 設計書の表の突合（$COUNTS）: 抜け漏れなし ✅"
+            TABLE_REPORT="## Design document table cross-check ($COUNTS): no gaps ✅"
         else
-            TABLE_REPORT="## 設計書の表の突合（$COUNTS）: 抜け漏れ $NT 件
+            TABLE_REPORT="## Design document table cross-check ($COUNTS): gaps: $NT
 $(printf '%s\n' "$TABLE_GAPS" | sed 's/^/  ✗ /')"
             BLOCKING=$((BLOCKING + NT))
         fi
@@ -966,30 +966,30 @@ SSOT_GAPS=$(printf '%s\n' "$ALL_FILES" | grep '\.md$' | while IFS= read -r f; do
         printf '%s\n' "${m#*:}" | grep -oE '`[^`]+`' | tr -d '`' | while IFS= read -r p; do
             p=${p#./}
             printf '%s' "$p" | grep -q '[[<]' && continue
-            [ -e "$ROOT/$p" ] || echo "[SSoT 所在切れ] $p : SSoT として示したファイルが無い ($f:$line)"
+            [ -e "$ROOT/$p" ] || echo "[broken SSoT reference] $p : the file named as the SSoT does not exist ($f:$line)"
         done
     done
 done | LC_ALL=C sort -u)
 SSOT_REPORT=""
 if [ -n "$SSOT_GAPS" ]; then
     NS=$(printf '%s\n' "$SSOT_GAPS" | grep -c .)
-    SSOT_REPORT="## SSoT の所在: 抜け漏れ $NS 件
+    SSOT_REPORT="## SSoT locations: gaps: $NS
 $(printf '%s\n' "$SSOT_GAPS" | sed 's/^/  ✗ /')"
     BLOCKING=$((BLOCKING + NS))
 fi
 
 echo "=========================================="
-echo "トレーサビリティ監査（enforce=${ENFORCE}）"
+echo "Traceability audit (enforce=${ENFORCE})"
 echo "=========================================="
 printf '%s\n' "$REPORT" | grep -v '^__BLOCKING__'
 [ -n "$TABLE_REPORT" ] && { printf '%s\n' "$TABLE_REPORT"; echo ""; }
 [ -n "$SSOT_REPORT" ] && { printf '%s\n' "$SSOT_REPORT"; echo ""; }
 
 if [ "$ENFORCE" = "block" ] && [ "$BLOCKING" -gt 0 ]; then
-    echo "✗ 抜け漏れ $BLOCKING 件（enforce=block）。処理を中止します。"
+    echo "✗ Gaps: $BLOCKING (enforce=block). Stopping."
     exit 2
 fi
 if [ "$BLOCKING" -gt 0 ]; then
-    echo "⚠ 抜け漏れ $BLOCKING 件（enforce=$ENFORCE のためブロックしません）。"
+    echo "⚠ Gaps: $BLOCKING (not blocking because enforce=$ENFORCE)."
 fi
 exit 0

@@ -1,28 +1,28 @@
 #!/bin/bash
-# spec-propagation.sh — 改修で直す文書を、文書間の依存関係と設定から決める。古い記述の残りを探す。
+# spec-propagation.sh — Decide which documents to revise from the dependencies between documents and the settings. Find old text that remains.
 #
-# 使い方:
-#   spec-propagation.sh [--root <dir>] targets <文書のキー> [--feature <feature_path>] [--app <apps[].id>]
-#       変更が属する文書から、依存の向きにたどれる文書をすべて、直す順に出す。
-#       1 行 1 文書で「キー<TAB>パス<TAB>状態」。--feature を渡すとパスを解決し、状態に「あり / 無い」を出す。
-#       最後にテストと実装の行を出す（文書の後に直す）。
+# Usage:
+#   spec-propagation.sh [--root <dir>] targets <document key> [--feature <feature_path>] [--app <apps[].id>]
+#       Starting from the document the change belongs to, prints every document reachable along the dependencies, in revision order.
+#       One document per line: "key<TAB>path<TAB>status". With --feature, paths are resolved and the status is "exists" or "missing".
+#       The last lines are the tests and the implementation (revise them after the documents).
 #   spec-propagation.sh [--root <dir>] order
-#       設定にある文書のキーを、直す順にすべて出す。
-#   spec-propagation.sh [--root <dir>] search [--feature <feature_path>] [--also <path>]... [--expect-none] <語>...
-#       設定にあるすべての Spec の文書（--also で足したファイル・ディレクトリを含む）から、語を固定文字列で探す。
-#       ID と、変更前の説明文の語の両方を渡す。--feature を渡すと、feature 階層はその機能だけを探す（common は常に探す）。
-#       --expect-none を付けると、1 件でも見つかったら exit 1（直し終えた後の残りの確認に使う）。
+#       Prints every document key in the settings, in revision order.
+#   spec-propagation.sh [--root <dir>] search [--feature <feature_path>] [--also <path>]... [--expect-none] <term>...
+#       Searches every Spec document in the settings (and files or directories added with --also) for the terms as fixed strings.
+#       Pass both IDs and words from the text before the change. With --feature, only that feature is searched in the feature layer (common is always searched).
+#       With --expect-none, exits 1 if anything is found (use it to check for leftovers after revising).
 #
-# 文書のキーは .stdd.config.yml の docs.layout のキー（requirements / api_design / common_table_definition など）。
-# docs.lineup が single なら tech_design / test_plan を、layered なら api_design / screen_design /
-# api_test_design / screen_test_design / test_design を feature の技術 spec として扱い、もう一方の構成のキーは無視する。
-# layout に無いキーは依存関係から外す（その文書を使わない構成として扱う）。
+# Document keys are the keys of docs.layout in .stdd.config.yml (requirements / api_design / common_table_definition and so on).
+# If docs.lineup is single, tech_design / test_plan are the technical specs of a feature; if layered, api_design / screen_design /
+# api_test_design / screen_test_design / test_design are. The keys of the other lineup are ignored.
+# Keys that are not in layout are left out of the dependencies (treated as a setup that does not use those documents).
 #
-# 依存関係の正本はこのスクリプトの EDGES。意味は packages/core/docs/spec-revision.md §3 と
-# ../references/change-kinds.md にある。依存の向きは「上の文書の決定が変わると、下の文書が動きうる」。
-# 出すのは動きうる文書の全体で、直すかどうかは skill の手順（変更の種類と検索の結果）で 1 件ずつ決める。
+# The source of truth for the dependencies is EDGES in this script. Their meaning is in packages/core/docs/spec-revision.md §3 and
+# ../references/change-kinds.md. A dependency means "if a decision in the upper document changes, the lower document may change".
+# The output is every document that may change. The skill procedure decides one by one whether to revise it (from the kind of change and the search results).
 #
-# 依存: bash 3.2 以上、awk、find、grep。
+# Requires: bash 3.2 or later, awk, find, grep.
 
 set -u
 
@@ -41,10 +41,10 @@ done
 
 die() { echo "spec-propagation NG: $*" >&2; exit 2; }
 
-[ -n "$CMD" ] || die "コマンドを指定してください（targets / order / search。--help で一覧）"
+[ -n "$CMD" ] || die "specify a command (targets / order / search; see --help)"
 [ -n "$ROOT" ] || ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 CONFIG="$ROOT/.stdd.config.yml"
-[ -f "$CONFIG" ] || die ".stdd.config.yml が見つかりません（$CONFIG）"
+[ -f "$CONFIG" ] || die ".stdd.config.yml not found ($CONFIG)"
 
 # ---------------------------------------------------------------------------
 # .stdd.config.yml（外部依存なしのパーサ）
@@ -83,7 +83,7 @@ app_value() {  # $1=apps[].id $2=キー（id / path）
 
 LINEUP=$(docs_value lineup)
 [ -n "$LINEUP" ] || LINEUP=single
-case "$LINEUP" in single|layered) ;; *) die "docs.lineup の値が不正です（$LINEUP）" ;; esac
+case "$LINEUP" in single|layered) ;; *) die "invalid value for docs.lineup ($LINEUP)" ;; esac
 
 # 直す順（依存の上から下へ）。plan は改修の対象の文書ではないので含めない。
 ALL_KEYS="common_requirements requirements common_architecture common_table_definition common_api_spec common_design wireframes tech_design api_design screen_design test_plan api_test_design screen_test_design test_design"
@@ -176,16 +176,16 @@ cmd_targets() {
         case "${ARGS[0]}" in
             --feature) FEATURE="${ARGS[1]:-}"; ARGS=("${ARGS[@]:2}") ;;
             --app) APP_ID="${ARGS[1]:-}"; ARGS=("${ARGS[@]:2}") ;;
-            *) [ -z "$start" ] || die "文書のキーは 1 つだけ渡してください"; start="${ARGS[0]}"; ARGS=("${ARGS[@]:1}") ;;
+            *) [ -z "$start" ] || die "pass only one document key"; start="${ARGS[0]}"; ARGS=("${ARGS[@]:1}") ;;
         esac
     done
-    [ -n "$start" ] || die "変更が属する文書のキーを渡してください（order で一覧）"
-    case " $ALL_KEYS " in *" $start "*) ;; *) die "知らない文書のキーです（$start）" ;; esac
-    key_in_lineup "$start" || die "$start は docs.lineup=$LINEUP の構成に無い文書です"
-    is_active "$start" || die "$start は docs.layout にありません"
+    [ -n "$start" ] || die "pass the key of the document the change belongs to (run order to list the keys)"
+    case " $ALL_KEYS " in *" $start "*) ;; *) die "unknown document key ($start)" ;; esac
+    key_in_lineup "$start" || die "$start is not part of the docs.lineup=$LINEUP lineup"
+    is_active "$start" || die "$start is not in docs.layout"
 
     reach=$(closure "$start")
-    echo "# docs.lineup=$LINEUP / 起点=$start（上から順に直す。直さない文書は、変わらないと判断した根拠を残す）"
+    echo "# docs.lineup=$LINEUP / start=$start (revise from top to bottom; for each document you leave as is, record why it does not change)"
     for k in $ACTIVE; do
         case "$reach" in *" $k "*) ;; *) continue ;; esac
         tpl=$(layout_value "$k")
@@ -194,14 +194,14 @@ cmd_targets() {
             p=$(resolve_path "$tpl")
             if printf '%s' "$p" | grep -q '{{'; then
                 state="-"
-            elif [ -e "$ROOT/$p" ]; then state="あり"; else state="無い"; fi
+            elif [ -e "$ROOT/$p" ]; then state="exists"; else state="missing"; fi
         else
             p="$tpl"
         fi
         printf '%s\t%s\t%s\n' "$k" "$p" "$state"
     done
-    printf 'tests\t%s\t-\n' "テスト設計に対応するテスト（Red を確かめてから実装へ）"
-    printf 'impl\t%s\t-\n' "実装"
+    printf 'tests\t%s\t-\n' "tests for the test design (confirm Red before the implementation)"
+    printf 'impl\t%s\t-\n' "implementation"
 }
 
 # 設定にある Spec の文書のファイルを列挙する（--feature があれば feature 階層はその機能だけ）
@@ -244,25 +244,25 @@ cmd_search() {
             *) terms+=("${ARGS[0]}"); ARGS=("${ARGS[@]:1}") ;;
         esac
     done
-    [ ${#terms[@]} -gt 0 ] || die "探す語（ID・変更前の説明文の語）を 1 つ以上渡してください"
+    [ ${#terms[@]} -gt 0 ] || die "pass at least one term to search for (an ID or words from the text before the change)"
 
     files=$( { spec_files; extra_files "${also[@]+"${also[@]}"}"; } | sed '/^$/d' | sort -u)
-    [ -n "$files" ] || { echo "spec-propagation: 探す文書がありません（docs.layout のパスに一致するファイルが無い）"; exit 0; }
+    [ -n "$files" ] || { echo "spec-propagation: no documents to search (no file matches the paths in docs.layout)"; exit 0; }
 
     for t in "${terms[@]}"; do
         hits=$(printf '%s\n' "$files" | while IFS= read -r f; do grep -nF -- "$t" "$f" 2>/dev/null | sed "s|^|${f#"$ROOT"/}:|"; done)
         if [ -n "$hits" ]; then
             n=$(printf '%s\n' "$hits" | wc -l | tr -d ' ')
             total=$((total + n))
-            echo "## $t（$n 件）"
+            echo "## $t (hits: $n)"
             printf '%s\n' "$hits"
         else
-            echo "## $t（0 件）"
+            echo "## $t (hits: 0)"
         fi
     done
-    echo "spec-propagation: 探した文書 $(printf '%s\n' "$files" | wc -l | tr -d ' ') 件 / 見つかった行 $total 件"
+    echo "spec-propagation: documents searched: $(printf '%s\n' "$files" | wc -l | tr -d ' ') / matching lines: $total"
     if [ "$expect_none" -eq 1 ] && [ "$total" -gt 0 ]; then
-        echo "spec-propagation NG: 古い記述が残っています（--expect-none）" >&2
+        echo "spec-propagation NG: old text remains (--expect-none)" >&2
         exit 1
     fi
     exit 0
@@ -272,5 +272,5 @@ case "$CMD" in
     order) cmd_order ;;
     targets) cmd_targets ;;
     search) cmd_search ;;
-    *) die "知らないコマンドです（$CMD）" ;;
+    *) die "unknown command ($CMD)" ;;
 esac

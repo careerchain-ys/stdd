@@ -68,7 +68,7 @@ TSV
 run post
 assert_rc "投稿と確認が成功する" 0
 assert_contains "読み直して確かめる" "pr-telemetry verify OK"
-assert_not_contains "棚卸しの記録があれば警告しない" "警告"
+assert_not_contains "棚卸しの記録があれば警告しない" "warning"
 P=$(posted)
 OUT="$P"
 [ "$(printf '%s' "$P" | jq -r .schema)" = "stdd-telemetry/2" ] && ok "schema の版を名乗る" || ng "schema の版を名乗る"
@@ -87,7 +87,7 @@ run post --exempt hurry
 assert_rc "列挙に無い区分は拒否する" 1
 run post --exempt user_waived
 assert_rc "免除の申告で投稿できる" 0
-assert_contains "棚卸しの記録が無ければ警告する" "フィードバックの棚卸しの記録がありません"
+assert_contains "棚卸しの記録が無ければ警告する" "no feedback triage record"
 OUT=$(posted)
 [ "$(printf '%s' "$OUT" | jq -c .review)" = '{"rounds":0,"exempt":"user_waived","findings":null,"independent":null,"unconfirmed":null}' ] && ok "免除の区分を持つ" || ng "免除の区分"
 [ "$(printf '%s' "$OUT" | jq -c .feedback)" = 'null' ] && ok "棚卸しをしていなければ feedback は null" || ng "feedback は null"
@@ -105,7 +105,7 @@ declare_emergency() {
 }
 run post --exempt emergency
 assert_rc "宣言していないブランチでは --exempt emergency を使えない" 1
-assert_contains "宣言が無いと伝える" "緊急モードを宣言したブランチでだけ"
+assert_contains "宣言が無いと伝える" "only on a branch declared to be in emergency mode"
 declare_emergency
 run post --exempt user_waived
 assert_rc "緊急モードのブランチでは --exempt emergency が必須" 1
@@ -113,14 +113,33 @@ run post --review-rounds 1
 assert_rc "レビューをしても --exempt emergency が必須" 1
 run post --exempt emergency
 assert_rc "PR 本文に「緊急モード」の節が無ければ投稿しない" 1
-assert_contains "節が無いと伝える" "「## 緊急モード」の節がありません"
+assert_contains "節が無いと伝える" "no \"## Emergency mode\" section"
 jq '.body = "## 緊急モード\n\n- 理由: 障害対応\n\n## 概要\n"' "$FAKE_GH/pr-view.json" > "$FAKE_GH/pr-view.json.tmp" && mv "$FAKE_GH/pr-view.json.tmp" "$FAKE_GH/pr-view.json"
 run post --exempt emergency --review-rounds 1
 assert_rc "節があれば、レビューをした回数とともに投稿できる" 0
 OUT=$(posted)
 [ "$(printf '%s' "$OUT" | jq -c '.review | {rounds, exempt}')" = '{"rounds":1,"exempt":"emergency"}' ] && ok "回数と緊急モードの区分を両方持つ" || ng "回数と緊急モードの区分"
 run verify
-assert_not_contains "緊急モードでは棚卸しの記録が無くても警告しない" "フィードバックの棚卸しの記録がありません"
+assert_not_contains "緊急モードでは棚卸しの記録が無くても警告しない" "no feedback triage record"
+
+for h in "## Emergency mode" "### emergency mode"; do
+    jq --arg h "$h" '.body = $h + "\n\n- Reason: outage\n"' "$FAKE_GH/pr-view.json" > "$FAKE_GH/pr-view.json.tmp" && mv "$FAKE_GH/pr-view.json.tmp" "$FAKE_GH/pr-view.json"
+    run post --exempt emergency --review-rounds 1
+    assert_rc "英語の見出しの節でも投稿できる: $h" 0
+done
+jq '.body = "This PR is not in emergency mode"' "$FAKE_GH/pr-view.json" > "$FAKE_GH/pr-view.json.tmp" && mv "$FAKE_GH/pr-view.json.tmp" "$FAKE_GH/pr-view.json"
+run post --exempt emergency --review-rounds 1
+assert_rc "見出しでない言及は節とみなさない" 1
+
+echo "== 投稿するコメントの言語"
+new_case lang
+pr_fixture
+run post --review-rounds 1 --dry-run
+assert_contains "既定は日本語の見出し" "**工程テレメトリ**"
+printf 'project:\n  language: "en"\n' > "$REPO_DIR/.stdd.config.yml"
+run post --review-rounds 1 --dry-run
+assert_contains "en では英語の見出し" "**Process telemetry**"
+assert_not_contains "en では日本語を混ぜない" "工程テレメトリ"
 
 echo "== post: --review-rounds"
 new_case rounds
@@ -151,7 +170,7 @@ new_case unpushed
 pr_fixture '[]' 0000000000000000000000000000000000000000
 run post --review-rounds 1
 assert_rc "手元の HEAD が PR の head と違えば止まる" 1
-assert_contains "push を促す" "push してから"
+assert_contains "push を促す" "Push first"
 
 echo "== verify"
 new_case verify

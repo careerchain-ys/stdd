@@ -72,7 +72,7 @@ bash <reviewing-changes>/scripts/review-ledger.sh gate
 ### Description テンプレート
 
 緊急モードのブランチ（`choosing-work-mode` で宣言したもの。`work-mode.sh status` で確かめられる）では、本文の**冒頭**に
-「## 緊急モード」の節を置く。§5 の `pr-telemetry.sh` がこの見出しを確かめる。通常モードでは節ごと削除する。
+「## 緊急モード」（英語では「## Emergency mode」）の節を置く。§5 の `pr-telemetry.sh` がこの見出しを確かめる。通常モードでは節ごと削除する。
 
 ```markdown
 ## 緊急モード
@@ -147,7 +147,7 @@ bash <skill_dir>/scripts/pr-telemetry.sh post --exempt emergency
 ```
 
 - 緊急モードのブランチで `--exempt emergency` を付けないと `post` は止まる。宣言していないブランチでは使えない。
-  `--exempt emergency` のときは、PR 本文に「## 緊急モード」の節が無いと止まる。
+  `--exempt emergency` のときは、PR 本文にこの節が無いと止まる。
 
 - `post` は投稿のあとに PR を読み直し、head の SHA と一致する記録が載っているかを確かめる（`verify`）。
   **ここで失敗したら PR 作成は完了していない**。原因（未 push、投稿の失敗）を直してから再実行する。
