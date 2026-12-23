@@ -87,7 +87,7 @@ docs/common/ARCHITECTURE.md / TABLE_DEFINITION.md / API_SPEC.md / DESIGN.md
 常に**現在の構成事実のみ**を記述する。設計判断の理由は「**この構成を採る**理由」として書き、「変更そのものの理由」は書かない。
 末尾の `テンプレート版: X.Y` は履歴ではなく、文書が従う書式の宣言である。
 
-> **SSOT原則・要確認マーカーの完全な定義（禁止語リスト・Self-check・違反例・マーカー構文）は [documenting-requirements SKILL「絶対ルール: SSOT原則」「要確認マーカー」](../documenting-requirements/SKILL.md) がSSoT**。技術設計でも同じルール・同じ Self-check（禁止語 grep）を適用すること。詳細な違反例は [STDD違反例と対策](../documenting-requirements/guides/stdd-violations.md) を参照。
+> **SSOT原則・要確認マーカーの完全な定義（Self-check・違反例・マーカー構文）は [documenting-requirements SKILL「絶対ルール: SSOT原則」「要確認マーカー」](../documenting-requirements/SKILL.md) がSSoT**。技術設計でも同じルール・同じ Self-check を適用すること。詳細な違反例は [STDD違反例と対策](../documenting-requirements/guides/stdd-violations.md) を参照。
 
 ## 書かない内容（共通）
 
@@ -124,7 +124,7 @@ docs/common/ARCHITECTURE.md / TABLE_DEFINITION.md / API_SPEC.md / DESIGN.md
 □ 章名・表の列名がテンプレートのとおり（テンプレートにない番号付きの章を足していない）
 □ テーブル・API の形を再定義していない（common の TABLE_DEFINITION / API_SPEC を参照）
 □ 文書の末尾に「テンプレート版: X.Y」がある
-□ SSOT原則の禁止語が含まれていない（Self-check 通過）
+□ 変更の経緯を書いていない（Self-check 通過）
 ```
 
 ### common 階層（テーブル定義 / API 仕様）更新時
