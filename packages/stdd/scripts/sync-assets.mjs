@@ -21,6 +21,10 @@ const COPIES = [
     dst: path.join(assetsDir, "stdd.config.yml.tpl"),
   },
   {
+    src: path.join(repoRoot, "templates", "minimal", ".stdd.config.en.yml.tpl"),
+    dst: path.join(assetsDir, "stdd.config.en.yml.tpl"),
+  },
+  {
     src: path.join(repoRoot, "templates", "minimal", ".mcp.json"),
     dst: path.join(assetsDir, "mcp.json"),
   },

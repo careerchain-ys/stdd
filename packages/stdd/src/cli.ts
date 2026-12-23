@@ -23,6 +23,7 @@ interface InitFlags {
   agents: AgentTarget[];
   exclude: string[];
   include: string[];
+  language: string | undefined;
 }
 
 function readVersion(): string {
@@ -44,6 +45,7 @@ function printHelp(): void {
   options:
     --agent <claude|codex|both>  導入するエージェントビュー（既定: both）
     --name <name>   .stdd.config.yml の project.name（既定: ディレクトリ名）
+    --lang <ja|en>  テンプレートと成果物の言語（既定: 既存の設定の project.language、無ければ ja）
     --force         tailoring 済み（編集された）STDD ファイルも最新へ上書きする
     --exclude <kind>:<name>  skill / agent / hook を導入しない（記録して、再実行でも復活させない）
     --include <kind>:<name>  除外の記録から外して導入し直す（kind は skill / agent / hook）
@@ -81,6 +83,7 @@ function parseInitFlags(args: string[]): InitFlags {
     agents: ["claude", "codex"],
     exclude: [],
     include: [],
+    language: undefined,
   };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -90,6 +93,8 @@ function parseInitFlags(args: string[]): InitFlags {
     else if (arg.startsWith("--name=")) flags.name = arg.slice("--name=".length);
     else if (arg === "--agent") flags.agents = parseAgents(args[++i]);
     else if (arg.startsWith("--agent=")) flags.agents = parseAgents(arg.slice("--agent=".length));
+    else if (arg === "--lang") flags.language = args[++i] ?? "";
+    else if (arg.startsWith("--lang=")) flags.language = arg.slice("--lang=".length);
     else if (arg === "--exclude") flags.exclude.push(args[++i] ?? "");
     else if (arg.startsWith("--exclude=")) flags.exclude.push(arg.slice("--exclude=".length));
     else if (arg === "--include") flags.include.push(args[++i] ?? "");
@@ -168,6 +173,7 @@ async function runInit(args: string[]): Promise<void> {
       agents: flags.agents,
       exclude: flags.exclude,
       include: flags.include,
+      language: flags.language,
     });
   } catch (err) {
     if (err instanceof InstallError) {
@@ -191,6 +197,14 @@ async function runInit(args: string[]): Promise<void> {
   }
   console.log(`    .stdd.config.yml        : ${actionLabel(result.config)}`);
   console.log(`    docs/                   : ${actionLabel(result.docs)}`);
+
+  console.log(`    成果物の言語            : ${result.language}  # project.language（変更: stdd init --lang <ja|en>）`);
+
+  if (result.untranslated.length > 0) {
+    console.log("");
+    console.log(`  ℹ ${result.language} 版がまだ無いため、日本語版を置いたファイル:`);
+    result.untranslated.forEach((p) => console.log(`      - ${p}`));
+  }
 
   if (result.claude) printSkips(result.claude, ".claude/");
   if (result.codex) printSkips(result.codex, "");

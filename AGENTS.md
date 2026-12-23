@@ -65,6 +65,7 @@ stdd 本体はランタイムコードを含まないため、伝統的なビル
 | モデルの使い分けの検査 | `node --test test/model-selection.test.mjs`（agent の既定が章 §2 の表どおり・Codex の生成物にモデルが無い・別名の一覧が生成器と導入コマンドと schema で一致することを確かめる。設定の上書きの振る舞いは `packages/stdd` の `npm test`） |
 | skill / agent の強調の言葉の検査 | `node --test test/harness-wording.test.mjs`（「必ず」「絶対に」や IMPORTANT などを書いていないか。規約は `docs/config-driven-authoring.md` §11） |
 | skill / agent の文字数の検査 | `npm run check:harness-size`（1 本あたりの上限と総量の基準値。規約は `docs/config-driven-authoring.md` §7。スクリプトのテストは `node --test test/harness-size.test.mjs`） |
+| 出力言語のルールの検査 | `node --test test/output-language.test.mjs`（会話と成果物の言語の決め方が rule と agent にあり、skill に日本語の決め打ちが無いことを確かめる。方針は `docs/i18n-plan.md`） |
 | 設計書の構造定義の検査 | `node --test test/doc-structure.test.mjs`（テンプレートの章名・列名・版の宣言が `documenting-tech-specs/references/doc-structure.json` と一致するか） |
 | 改修の伝播と転記の検査の検証 | `bash test/spec-propagation.test.sh` / `bash test/state-claims.test.sh`（依存関係から直す文書を出すこと・古い記述の残りの検出・転記の検出と、STDD 自身の skill・agent・規約に転記が無いことを確かめる） |
 | 生成物のドリフト検査          | `npm run check:adapters`（`.claude/` `.agents/` `.codex/` が `packages/core/` と一致するか検査。agent は共通の部品を差し込んだ結果で判定する）                          |

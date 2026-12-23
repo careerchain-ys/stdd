@@ -32,7 +32,7 @@
           "type": "string",
           "enum": ["ja", "en"],
           "default": "ja",
-          "description": "Preferred natural-language for skill / agent output. Currently only 'ja' and 'en' are supported by core skills; additional locales require new translations to be contributed."
+          "description": "Language of the documents and other deliverables that AI writes (specs, plans, PRs, issues, reports) and of the templates that stdd init installs. It does not affect conversation, which follows the language the user speaks. Change it with 'stdd init --lang <ja|en>' so that the templates are switched too."
         }
       }
     },
