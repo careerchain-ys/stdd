@@ -1,5 +1,5 @@
 #!/bin/bash
-# UserPromptSubmit Hook: ユーザーが「緊急モード」と明示したことを記録する。
+# UserPromptSubmit Hook: ユーザーが「緊急モード」（英語では emergency mode）と明示したことを記録する。
 #
 # 緊急モードはユーザーが選んだときだけ入る作業モード（skill choosing-work-mode）。宣言する
 # work-mode.sh declare は、このフックが残した「ユーザーの申し出」の記録が無いと宣言しない。
@@ -10,7 +10,7 @@
 # 形式は 1 行 1 項目の key=value（requested_at=<epoch> / request=<発言の抜粋>）。
 # 読む側は packages/core/skills/choosing-work-mode/scripts/work-mode.sh。
 #
-# 発言に「緊急モード」が無ければ何もしない。記録を残したときは、skill に従うよう短い文脈を出力する
+# 発言に「緊急モード」も emergency mode（大文字小文字は区別しない）も無ければ何もしない。記録を残したときは、skill に従うよう短い文脈を出力する
 # （UserPromptSubmit の標準出力は、Claude Code と Codex のどちらでもエージェントへの文脈として渡る）。
 #
 # .stdd.config.yml の emergency_mode.enabled が false なら何もしない。設定が無くても既定（有効）で動く。
@@ -19,6 +19,8 @@
 
 KEYWORD="緊急モード"
 # JSON で \uXXXX にエスケープされた場合の表記（緊急モード）
+# 英語の言い方。設定のキー（emergency_mode）や別の語の一部は申し出として扱わない
+KEYWORD_EN='(^|[^[:alnum:]_])emergency[ -]mode([^[:alnum:]_]|$)'
 KEYWORD_ESCAPED='\\u7dca\\u6025\\u30e2\\u30fc\\u30c9'
 
 input=$(cat)
@@ -30,7 +32,8 @@ else
 fi
 
 if ! printf '%s' "$prompt" | grep -qF -- "$KEYWORD" \
-    && ! printf '%s' "$prompt" | grep -qiE -- "$KEYWORD_ESCAPED"; then
+    && ! printf '%s' "$prompt" | grep -qiE -- "$KEYWORD_ESCAPED" \
+    && ! printf '%s' "$prompt" | grep -qiE -- "$KEYWORD_EN"; then
     exit 0
 fi
 
@@ -59,5 +62,5 @@ fi
     printf 'request=%s\n' "$excerpt"
 } > "$dir/request" 2>/dev/null || exit 0
 
-echo "STDD: ユーザーの発言に「${KEYWORD}」が含まれています。作業モードを選ぶときは choosing-work-mode skill の手順に従ってください（宣言の前に、緊急モードを選ぶ意図かをユーザーの言葉で確かめる）。"
+echo "STDD: the user's message mentions emergency mode. To choose a work mode, follow the choosing-work-mode skill (before declaring, confirm in the user's own words that they intend to choose emergency mode)."
 exit 0

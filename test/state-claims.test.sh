@@ -57,7 +57,7 @@ assert_rc "件数の句と状態の語が同じ文にあれば exit 1" 1
 assert_contains "数字 + 名詞の形を見つける" "docs/order/TEST_DESIGN.md:5: この機能の画面は 3 画面あり、うち 2 画面は未作成である。"
 assert_contains "インラインのコードの中も見る" "docs/order/TEST_DESIGN.md:6:"
 assert_contains "名詞 + 数字 + 助数詞の形を見つける" "docs/order/TEST_DESIGN.md:7:"
-assert_contains "件数を知らせる" "3 件あります"
+assert_contains "件数を知らせる" "found 3 statement(s)"
 
 echo "== 通す例 =="
 make_repo okcase ""
@@ -81,7 +81,7 @@ cat > "$DIR/docs/order/TEST_DESIGN.md" <<'MD'
 MD
 sc
 assert_rc "片方だけの文・見出し・コード・更新履歴は通す" 0
-assert_contains "見た文書の数を出す" "state-claims OK: 1 件の文書"
+assert_contains "見た文書の数を出す" "state-claims OK: checked 1 document(s)"
 
 echo "== 対象の指定 =="
 make_repo paths ""

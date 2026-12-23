@@ -26,7 +26,7 @@ allowed-tools: Read, Grep, Glob, Bash, Write, Edit
 
 | 入力 | 読み方 |
 | --- | --- |
-| 開発フィードバックの issue | `gh issue list --label <feedback.labels.base> --state all`。再発コメント（`再発 —` で始まる行）の多いものから読む |
+| 開発フィードバックの issue | `gh issue list --label <feedback.labels.base> --state all`。再発コメント（`再発 —` / `Recurrence —` で始まる行）の多いものから読む |
 | 工程テレメトリ | `measuring-dev-process` の直近の報告。無ければ同 skill の `scripts/collect.sh --issues` で集める（レビューの回数が多い PR、繰り返す課題） |
 | 履歴 | 最近のコミット、取り消し（revert）、レビューコメント（`gh pr view --comments`） |
 | 指示のファイル | `AGENTS.md`・`rules/`・skill・agent の定義。同じ注意が何度も書き足されている箇所 |

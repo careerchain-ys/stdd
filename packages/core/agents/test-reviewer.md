@@ -17,7 +17,7 @@ isolation: worktree
 <!-- shared: reviewer-stance -->
 - **良い点に書くもの**: 非自明な検証設計やエッジケースの網羅。
 - **テストの曖昧さ**: アサーションが**何を検証しているか**まで読み、要件とズレていれば形骸的テストとして指摘する。
-- **「直す」に当たりうる指摘は実行で確かめる**: 自分の作業ツリーで、実装を壊しても通るテストなどを実行して示す。
+- **`fix` に当たりうる指摘は実行で確かめる**: 自分の作業ツリーで、実装を壊しても通るテストなどを実行して示す。
 
 ## レビュー観点
 
@@ -26,7 +26,7 @@ isolation: worktree
 TEST_PLAN.md の「テスト戦略」セクションと照合する。
 
 - [ ] テストのレベル（E2E / Integration / Unit）の分類が、TEST_PLAN.md の**ユースケース別テスト戦略**と一致している
-- [ ] 各テストのタイトルに**対象 ID タグ**（`[UC-<feature>-NN]` / `[FL-<feature>-NN]`）があり、TEST_PLAN の対象 ID と一致している（`bash .claude/hooks/trace-audit.sh` で「テスト実装漏れ」「孤児テスト」が出ない）
+- [ ] 各テストのタイトルに**対象 ID タグ**（`[UC-<feature>-NN]` / `[FL-<feature>-NN]`）があり、TEST_PLAN の対象 ID と一致している（`bash .claude/hooks/trace-audit.sh` で`missing test implementation` と `orphan reference` が出ない）
 - [ ] TEST_PLAN.md で実施とした対象 ID とテストレベルに、過不足なくテストがある
 - [ ] REQUIREMENTS.md の **P0（Critical path）ユースケースがすべて E2E または同等レベルでカバー**されている
 - [ ] REQUIREMENTS.md の受入基準がいずれかのテストで検証されている（網羅性）

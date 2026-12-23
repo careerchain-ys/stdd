@@ -64,6 +64,8 @@ export interface InstallOptions {
   version?: string;
   /** 導入するエージェントビュー（省略時は ["claude"]）。 */
   agents?: AgentTarget[];
+  /** 成果物の言語（ja / en）。省略時は既存の .stdd.config.yml の project.language、それも無ければ ja。 */
+  language?: string;
   /** 除外の記録に足すもの（`skill:<name>` / `agent:<name>` / `hook:<name>`）。 */
   exclude?: string[];
   /** 除外の記録から外して導入し直すもの（書式は exclude と同じ）。 */
@@ -83,6 +85,10 @@ export interface InstallResult {
   codexConfig?: FileAction;
   config: FileAction;
   docs: FileAction;
+  /** 導入に使った成果物の言語。 */
+  language: Language;
+  /** 選んだ言語の版が無く、日本語版を置いたファイル（ビューの中の相対パス）。 */
+  untranslated: string[];
   /** 除外の記録。 */
   exclusions: ExclusionReport;
   /** `.stdd.config.yml` の `models.agents` / `models.effort` の反映結果（Claude のみ。設定が無ければ省略）。 */
@@ -107,7 +113,7 @@ const EXCLUSIONS_REL = path.join(".stdd", "exclusions.json");
 const EXCLUSION_KINDS: ExclusionKind[] = ["skill", "agent", "hook"];
 const EXCLUSION_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const CONFIG_FILE = ".stdd.config.yml";
-const CONFIG_TEMPLATE = "stdd.config.yml.tpl";
+const CONFIG_TEMPLATES = { ja: "stdd.config.yml.tpl", en: "stdd.config.en.yml.tpl" } as const;
 const MCP_FILE = ".mcp.json";
 const MCP_TEMPLATE = "mcp.json";
 const DOCS_DIR = "docs";
@@ -120,6 +126,11 @@ const AGENTS_MARK_END = "<!-- STDD:END spec-first -->";
 export const MODEL_ALIASES = ["inherit", "opus", "sonnet", "haiku", "fable"] as const;
 /** agent の effort に書ける段階（Claude Code の subagent の frontmatter の effort。packages/core/docs/model-selection.md §3）。 */
 export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+
+/** 成果物に使える言語（.stdd.config.yml の project.language）。 */
+export const LANGUAGES = ["ja", "en"] as const;
+export type Language = (typeof LANGUAGES)[number];
+const DEFAULT_LANGUAGE: Language = "ja";
 
 /** manifest.json に記録する 1 ファイル分のエントリ。 */
 interface ManifestEntry {
@@ -191,11 +202,19 @@ export async function install(opts: InstallOptions): Promise<InstallResult> {
     agents = ["claude"],
     exclude = [],
     include = [],
+    language: requestedLanguage,
   } = opts;
 
   const toExclude = exclude.map(parseExclusionKey);
   const toInclude = include.map(parseExclusionKey);
-  await assertAssets(assetsRoot, agents);
+  const existingConfig = await readConfigText(targetDir);
+  const language = resolveLanguage(requestedLanguage, existingConfig);
+  // 書き換えられない設定は、ほかのファイルを書く前に止める。
+  const nextConfig =
+    existingConfig !== undefined && requestedLanguage !== undefined
+      ? setProjectLanguage(existingConfig, language)
+      : existingConfig;
+  await assertAssets(assetsRoot, agents, language);
   await fs.mkdir(targetDir, { recursive: true });
 
   const exclusionsAbs = path.join(targetDir, EXCLUSIONS_REL);
@@ -230,13 +249,16 @@ export async function install(opts: InstallOptions): Promise<InstallResult> {
   const result: InstallResult = {
     config: "skipped",
     docs: "skipped",
+    language,
+    untranslated: [],
     exclusions: { recorded: [], detected: [], file: toPosix(EXCLUSIONS_REL) },
   };
 
+  const untranslated = new Set<string>();
   const overrides = agents.includes("claude") ? await readModelOverrides(targetDir) : { model: {}, effort: {} };
 
   if (agents.includes("claude")) {
-    const merged = await mergeClaude(assetsRoot, targetDir, overwriteClaude, version, state, overrides);
+    const merged = await mergeClaude(assetsRoot, targetDir, overwriteClaude, version, state, language, untranslated, overrides);
     result.settings = await mergeSettingsFile(assetsRoot, targetDir, state, merged.manifest);
     await writeManifest(merged.manifestAbs, merged.manifest.files, version, merged.manifest.settingsHooks);
     result.claude = merged.summary;
@@ -245,14 +267,15 @@ export async function install(opts: InstallOptions): Promise<InstallResult> {
   }
 
   if (agents.includes("codex")) {
-    const merged = await mergeCodex(assetsRoot, targetDir, overwriteClaude, version, state);
+    const merged = await mergeCodex(assetsRoot, targetDir, overwriteClaude, version, state, language, untranslated);
     await writeManifest(merged.manifestAbs, merged.manifest.files, version);
     result.codex = merged.summary;
     result.agentsMd = await injectAgentsMd(assetsRoot, targetDir);
     result.codexConfig = await installCodexConfig(assetsRoot, targetDir);
   }
 
-  result.config = await installConfig(assetsRoot, targetDir, projectName);
+  result.untranslated = [...untranslated].sort();
+  result.config = await installConfig(assetsRoot, targetDir, projectName, language, existingConfig, nextConfig);
   result.docs = await ensureDocs(targetDir);
 
   const next = keysToExclusions(state.set);
@@ -439,9 +462,125 @@ function codexHooksTransform(state: ExclusionState): (content: Buffer) => Buffer
   };
 }
 
-async function assertAssets(assetsRoot: string, agents: AgentTarget[]): Promise<void> {
+// ---- 言語の選択 --------------------------------------------------------------
+
+async function readConfigText(targetDir: string): Promise<string | undefined> {
+  try {
+    return await fs.readFile(path.join(targetDir, CONFIG_FILE), "utf8");
+  } catch (err) {
+    if (isErrnoCode(err, "ENOENT")) return undefined;
+    throw err;
+  }
+}
+
+function isLanguage(value: string): value is Language {
+  return (LANGUAGES as readonly string[]).includes(value);
+}
+
+/** 指定 → 既存の設定 → 既定の順に言語を決める。対応していない値は、黙って既定にせずエラーにする。 */
+function resolveLanguage(requested: string | undefined, configText: string | undefined): Language {
+  const choices = LANGUAGES.join(" / ");
+  if (requested !== undefined) {
+    if (!isLanguage(requested)) throw new InstallError(`言語は ${choices} で指定してください: "${requested}"`);
+    return requested;
+  }
+  const configured = configText === undefined ? undefined : parseProjectLanguage(configText);
+  if (configured === undefined) return DEFAULT_LANGUAGE;
+  if (!isLanguage(configured)) {
+    throw new InstallError(
+      `${CONFIG_FILE} の project.language は ${choices} で書いてください: "${configured}"（--lang で書き換えられます）`,
+    );
+  }
+  return configured;
+}
+
+const PROJECT_HEADER = /^project:\s*(#.*)?$/;
+
+/** project 直下の language の行の位置（-1 は無し）と、project のブロックの位置・字下げを返す。 */
+function locateProjectLanguage(lines: string[]): { header: number; indent: string; line: number } {
+  const header = lines.findIndex((l) => PROJECT_HEADER.test(l));
+  let indent: string | undefined;
+  if (header !== -1) {
+    for (let i = header + 1; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
+      const current = line.slice(0, line.length - line.trimStart().length);
+      if (current === "") break; // project の外に出た
+      indent ??= current;
+      if (current === indent && /^language:(\s|$)/.test(line.trimStart())) return { header, indent, line: i };
+    }
+  }
+  return { header, indent: indent ?? "  ", line: -1 };
+}
+
+/** `.stdd.config.yml` の本文から project.language の値を取り出す（無ければ undefined）。 */
+export function parseProjectLanguage(yaml: string): string | undefined {
+  const lines = yaml.split("\n");
+  const { line } = locateProjectLanguage(lines);
+  if (line === -1) return undefined;
+  const value = lines[line]
+    .replace(/^\s*language:/, "")
+    .replace(/\s#.*$/, "")
+    .trim()
+    .replace(/^(["'])(.*)\1$/, "$2");
+  return value === "" ? undefined : value;
+}
+
+/** `.stdd.config.yml` の本文の project.language だけを書き換える。行が無ければ project の先頭に足す。 */
+export function setProjectLanguage(yaml: string, language: Language): string {
+  if (parseProjectLanguage(yaml) === language) return yaml;
+  const lines = yaml.split("\n");
+  const { header, indent, line } = locateProjectLanguage(lines);
+  if (header === -1) {
+    throw new InstallError(
+      `${CONFIG_FILE} に project: のブロックが見つからないため、言語を書き換えられません。project.language を "${language}" にしてから実行し直してください`,
+    );
+  }
+  const eol = lines[header].endsWith("\r") ? "\r" : "";
+  if (line === -1) {
+    lines.splice(header + 1, 0, `${indent}language: "${language}"${eol}`);
+  } else {
+    const comment = /\s+#.*$/.exec(lines[line].replace(/\r$/, ""))?.[0] ?? "";
+    lines[line] = `${indent}language: "${language}"${comment}${eol}`;
+  }
+  return lines.join("\n");
+}
+
+/** 言語の版を持つファイル: skill の templates/ と examples/ の下だけ。英語版は `<名前>.en.<拡張子>`。 */
+const LOCALIZED_DIR = /(^|\/)(templates|examples)\//;
+const EN_VARIANT = /\.en(\.[^./]+)$/;
+
+/**
+ * 配布物の一覧から、選んだ言語の版だけを選ぶ。rel は導入先での名前（接尾辞なし）、src は配布物の名前。
+ * 英語版が無いものは日本語版を選び、untranslated に足す。
+ */
+function selectLanguage(
+  shipped: string[],
+  language: Language,
+  untranslated: Set<string>,
+): { rel: string; src: string }[] {
+  const all = new Set(shipped);
+  const out: { rel: string; src: string }[] = [];
+  for (const rel of shipped) {
+    if (!LOCALIZED_DIR.test(rel)) {
+      out.push({ rel, src: rel });
+      continue;
+    }
+    if (EN_VARIANT.test(rel)) continue; // 対になる日本語版の側で選ぶ
+    const en = rel.replace(/(\.[^./]+)$/, ".en$1");
+    if (language === "en" && all.has(en)) {
+      out.push({ rel, src: en });
+      continue;
+    }
+    if (language === "en") untranslated.add(rel);
+    out.push({ rel, src: rel });
+  }
+  return out;
+}
+
+async function assertAssets(assetsRoot: string, agents: AgentTarget[], language: Language): Promise<void> {
   const claudeSrc = path.join(assetsRoot, CLAUDE_DIR);
-  const tplSrc = path.join(assetsRoot, CONFIG_TEMPLATE);
+  const tplSrc = path.join(assetsRoot, CONFIG_TEMPLATES[language]);
   if (!(await isDir(claudeSrc))) {
     throw new InstallError(
       `配布アセットが見つかりません: ${claudeSrc}\n（パッケージのビルド時に 'npm run sync-assets' が実行されていない可能性があります）`,
@@ -476,6 +615,8 @@ async function mergeClaude(
   overwrite: boolean,
   version: string,
   state: ExclusionState,
+  language: Language,
+  untranslated: Set<string>,
   overrides: AgentOverrides = { model: {}, effort: {} },
 ): Promise<TreeMergeResult & { models: ModelOverrideReport }> {
   const src = path.join(assetsRoot, CLAUDE_DIR);
@@ -483,7 +624,7 @@ async function mergeClaude(
   const shipped = (await listFilesRel(src)).filter((rel) => rel !== SETTINGS_FILE);
   const models: ModelOverrideReport = { applied: [], unknown: [] };
   const shippedAgents = new Set<string>();
-  const specs: FileSpec[] = shipped.map((rel) => {
+  const specs: FileSpec[] = selectLanguage(shipped, language, untranslated).map(({ rel, src: srcRel }) => {
     const agent = /^agents\/([^/]+)\.md$/.exec(rel)?.[1];
     if (agent) shippedAgents.add(agent);
     const model = agent ? overrides.model[agent] : undefined;
@@ -497,7 +638,7 @@ async function mergeClaude(
     };
     return {
       rel,
-      srcAbs: path.join(src, toNative(rel)),
+      srcAbs: path.join(src, toNative(srcRel)),
       dstAbs: path.join(dst, toNative(rel)),
       // モデルと effort の上書きは Claude の agent の定義だけに書く（Codex の生成物には出さない）。
       transform: model || effort ? (content: Buffer) => Buffer.from(rewrite(content.toString("utf8"))) : undefined,
@@ -637,14 +778,16 @@ async function mergeCodex(
   overwrite: boolean,
   version: string,
   state: ExclusionState,
+  language: Language,
+  untranslated: Set<string>,
 ): Promise<TreeMergeResult> {
   const specs: FileSpec[] = [];
 
   const agentsSrc = path.join(assetsRoot, AGENTS_DIR);
-  for (const rel of await listFilesRel(agentsSrc)) {
+  for (const { rel, src } of selectLanguage(await listFilesRel(agentsSrc), language, untranslated)) {
     specs.push({
       rel: `${AGENTS_DIR}/${rel}`,
-      srcAbs: path.join(agentsSrc, toNative(rel)),
+      srcAbs: path.join(agentsSrc, toNative(src)),
       dstAbs: path.join(targetDir, AGENTS_DIR, toNative(rel)),
     });
   }
@@ -979,11 +1122,18 @@ async function installConfig(
   assetsRoot: string,
   targetDir: string,
   projectName: string,
+  language: Language,
+  existing: string | undefined,
+  next: string | undefined,
 ): Promise<FileAction> {
   const dst = path.join(targetDir, CONFIG_FILE);
-  if (await pathExists(dst)) return "kept";
+  if (existing !== undefined && next !== undefined) {
+    if (next === existing) return "kept";
+    await fs.writeFile(dst, next);
+    return "overwritten";
+  }
 
-  const raw = await fs.readFile(path.join(assetsRoot, CONFIG_TEMPLATE), "utf8");
+  const raw = await fs.readFile(path.join(assetsRoot, CONFIG_TEMPLATES[language]), "utf8");
   const rendered = renderTemplate(raw, { "project.name": projectName });
   await fs.writeFile(dst, rendered);
   return "created";

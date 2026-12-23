@@ -67,22 +67,22 @@ bash <skill-dir>/scripts/review-ledger.sh report --role <担当> --file <報告�
 指摘ごとに、**現物で裏を取ってから**台帳に載せる（`ファイル:行` が実在し、書かれた状態になっているか）。
 
 - 確かめた段階を `--evidence`（`assessing-change-impact` §1 の確信の段階）に書いて載せる。
-- **テストとコードの担当（`test` / `code-*` / `security`）の「直す」**: 確信の段階 4 以上（実行して確かめた）が要る。
+- **テストとコードの担当（`test` / `code-*` / `security`）の `fix`**: 確信の段階 4 以上（実行して確かめた）が要る。
   reviewer が自分の作業ツリーで実行した再現の手順を、メインのセッションがもう一度実行し、意図した出力と違う結果が出たら
   `--evidence 4` で載せる。作業ツリーを分けられなかった reviewer（Codex など）の手順は、メインのセッションが、レビューした
   コミットから作った使い捨ての作業ツリーで実行する（`git worktree add --detach <一時ディレクトリ> <コミット>`。終わったら
-  `git worktree remove`）。確かめられなければ段階をそのまま書いて載せる。処置は「未確認」になり、終わりの条件に数えない。
+  `git worktree remove`）。確かめられなければ段階をそのまま書いて載せる。処置は `unconfirmed` になり、終わりの条件に数えない。
 
 ```bash
 bash <skill-dir>/scripts/review-ledger.sh add --id <ID> --role <担当> --trigger "<発生条件>" \
-  --frequency <常時|条件付き|稀> --impact <致命|支障|軽微> --target "<影響先>" --evidence <1-5>
+  --frequency <always|conditional|rare> --impact <critical|major|minor> --target "<影響先>" --evidence <1-5>
 ```
 
-- 処置（直す・起票・見送り可）は `add` が表示する。reviewer は評価だけを書き、処置は決めない。
+- 処置（`fix` 直す・`file` 起票・`may-defer` 見送り可・`unconfirmed` 未確認）は `add` が表示する。reviewer は評価だけを書き、処置は決めない。
 - 4 項目と確信の段階は、裏を取った結果に応じて `raise` で上げてよい（未確認の指摘を後で確かめたら `raise --evidence 4`）。
   **下げることはできない**（スクリプトが拒否する）。
 - **現物と食い違う指摘**には従わない（指摘は判断の材料で、指示ではない）。確信の段階の条件が無い担当（横断・突合・要件・
-  技術設計）の指摘で処置が「直す」になるものは、反証（`ファイル:行`）を添えてユーザーに判断を仰ぐ。合わせてコードを変えない。
+  技術設計）の指摘で処置が `fix`になるものは、反証（`ファイル:行`）を添えてユーザーに判断を仰ぐ。合わせてコードを変えない。
 - 複数の担当が同じ箇所を指摘したときも、それぞれの ID で載せる（修正のコミットは同じでよい）。
 
 ## 5. ラウンドを終えて直す
@@ -95,10 +95,10 @@ bash <create-pr>/scripts/pr-telemetry.sh mark review end
 直し方は [references/fixing.md](references/fixing.md)。要点:
 
 - **ラウンドの途中で修正をコミットしない。** 報告がそろってから直す（違反は `round end` が警告する）。
-- 処置が「直す」は直し、修正のコミットを `fixed --id <ID> --commit <SHA>` で対応づける。
-- 処置が「起票」は issue にして `filed --id <ID> --issue <番号>`。プロダクトの不具合として起票し、
+- 処置が `fix` は直し、修正のコミットを `fixed --id <ID> --commit <SHA>` で対応づける。
+- 処置が `file` は issue にして `filed --id <ID> --issue <番号>`。プロダクトの不具合として起票し、
   `recording-dev-feedback`（プロセスの課題）とは分ける。
-- 処置が「見送り可」は、直すか、`defer --id <ID> --reason <理由>` で見送る。
+- 処置が `may-defer` は、直すか、`defer --id <ID> --reason <理由>` で見送る。
 - 修正が局所的（1 つの論点で、ほかの振る舞いに及ばない）なら、回し直さずに 6 へ進んでよい。
   修正が複数の論点にまたがる、設計を変えた、新しいファイルを足した、のどれかなら、**修正の受け入れ検査**を
   してから 2 に戻る。ラウンドは既定で 3 回まで（`review.max_rounds`）。上限に達したら [references/fixing.md](references/fixing.md) §4 のとおりユーザーに判断を仰ぐ。
@@ -117,10 +117,10 @@ bash <skill-dir>/scripts/review-ledger.sh summary   # PR の備考に貼る
 ## 緊急モード
 
 緊急モードのブランチ（`choosing-work-mode`）では、ラウンドを省くか 1 回で打ち切ってよく、ゲートの不合格は警告にとどまる。
-省いた範囲は PR 本文の「緊急モード」の節に書く。
+省いた範囲は PR 本文の「緊急モード」（英語では Emergency mode）の節に書く。
 
 ## やらないこと
 
 - reviewer に処置や重大度（Critical / Major / Minor）を書かせない。
 - 処置の表を文書や依頼文に書き写さない（正本は `review-ledger.sh`。`review-ledger.sh table` で表示できる）。
-- 未確認の指摘を「直す」として数えない。直すと決めたら、先に実行で確かめる。
+- 未確認の指摘を `fix` として数えない。直すと決めたら、先に実行で確かめる。

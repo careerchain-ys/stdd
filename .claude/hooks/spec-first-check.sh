@@ -234,9 +234,9 @@ MODE=${MODE:-warn}
 if [ -z "$REL" ]; then
     [ -z "$CONTRACT_REL" ] && exit 0
     [ "$MODE" = "off" ] && exit 0
-    CONTRACT_NOTE="STDD リマインダ: contract のコード ($CONTRACT_REL) を編集しようとしています。\
-contract のコードは Spec として扱います。What（業務ルール・組み合わせ）が変わるなら、先に要件（REQUIREMENTS の受入基準・判定表）を更新し、\
-要件と contract のコードが一致しているかを Spec としてレビューしてください（方法論 §3.5）。"
+    CONTRACT_NOTE="STDD reminder: you are about to edit contract code ($CONTRACT_REL). \
+Contract code is treated as Spec. If the What (business rules, combinations) changes, update the requirements first (acceptance criteria and decision tables in REQUIREMENTS), \
+then review, as Spec, whether the requirements and the contract code match (methodology §3.5)."
     jq -n --arg r "$CONTRACT_NOTE" \
         '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$r}}'
     exit 0
@@ -246,11 +246,11 @@ fi
 
 [ "$MODE" = "off" ] && exit 0
 
-REMINDER="STDD リマインダ: 実装ファイル ($REL) を編集しようとしています。\
-この変更が仕様の振る舞いを変えるなら、いきなり実装を直さず、先に Spec\
-（.stdd.config.yml の docs.layout）とテストを更新してください（Spec → テスト → 実装）。\
-振る舞いを変えないリファクタ・整形・設定変更ならこのまま進めて構いません。\
-本格的な機能実装は auto-implement、仕様更新は documenting-requirements（要件）／ documenting-tech-specs（技術設計）スキルに委譲できます。"
+REMINDER="STDD reminder: you are about to edit an implementation file ($REL). \
+If this change alters specified behavior, do not start with the implementation. Update the Spec \
+(docs.layout in .stdd.config.yml) and the tests first (Spec → test → implementation). \
+If it is a refactoring, formatting, or configuration change that keeps behavior the same, you can go ahead. \
+You can delegate full feature work to the auto-implement skill, and Spec updates to the documenting-requirements (requirements) or documenting-tech-specs (technical design) skill."
 
 if [ "$MODE" = "block" ]; then
     PRIMARY_BRANCH=$(strip_quotes "$(yaml_scalar project primary_branch)")
@@ -278,7 +278,7 @@ EOF
         exit 0
     fi
 
-    DENY="STDD enforce_spec_first=block: このブランチにはまだ Spec / テストの変更がありません。\
+    DENY="STDD enforce_spec_first=block: this branch has no Spec or test changes yet. \
 $REMINDER"
     jq -n --arg r "$DENY" \
         '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'

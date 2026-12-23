@@ -134,15 +134,15 @@ assert_silent_exit0 "apply_patch test-only is silent" "$OUT"
 # 14-17. contract のコード（既定: ファイル内の注釈 @stdd-contract）は Spec として扱う
 DCT=$(make_repo "")
 ( cd "$DCT" && mkdir -p src && printf '// @stdd-contract\nexport type A = {}\n' > src/schema.ts )
-run_hook "$DCT" "src/schema.ts"; assert_contains_exit0 "contract (annotation) gets contract note" "$OUT" "contract のコード"
-if printf '%s' "$OUT" | grep -q "実装ファイル"; then ng "contract is not treated as impl"; else ok "contract is not treated as impl"; fi
+run_hook "$DCT" "src/schema.ts"; assert_contains_exit0 "contract (annotation) gets contract note" "$OUT" "contract code"
+if printf '%s' "$OUT" | grep -q "implementation file"; then ng "contract is not treated as impl"; else ok "contract is not treated as impl"; fi
 
 OUT=$( cd "$DCT" && printf '%s' '{"tool_name":"Write","tool_input":{"file_path":"src/new-schema.ts","content":"// @stdd-contract\nexport type B = {}\n"}}' | bash "$HOOK" ); RC=$?
-assert_contains_exit0 "new file with marker is contract" "$OUT" "contract のコード"
+assert_contains_exit0 "new file with marker is contract" "$OUT" "contract code"
 
 DCG=$(make_repo "block")
 ( cd "$DCG" && printf 'traceability:\n  contract:\n    declaration: "glob"\n    globs:\n      - "src/schema/**"\n' >> .stdd.config.yml && git add -A && git commit -qm cfg )
-run_hook "$DCG" "src/schema/order.ts"; assert_contains_exit0 "contract (glob) is allowed under block" "$OUT" "contract のコード"
+run_hook "$DCG" "src/schema/order.ts"; assert_contains_exit0 "contract (glob) is allowed under block" "$OUT" "contract code"
 ( cd "$DCG" && mkdir -p src/schema && echo "x" > src/schema/order.ts && git add src/schema/order.ts )
 run_hook "$DCG" "src/foo.ts"; assert_silent_exit0 "block allows impl when contract changed on branch" "$OUT"
 

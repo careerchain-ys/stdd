@@ -28,6 +28,7 @@ npx @careerchain/stdd init [options]
 | --- | --- |
 | `--agent <claude\|codex\|both>` | 導入するエージェントビュー（既定: both） |
 | `--name <name>` | `.stdd.config.yml` の `project.name`（既定: ディレクトリ名） |
+| `--lang <ja\|en>` | テンプレートと、AI が書く成果物（Spec・PLAN・PR など）の言語。省略時は既存の `.stdd.config.yml` の `project.language`、無ければ `ja` |
 | `--force` | tailoring 済み（編集された）STDD ファイルも最新へ上書きする（除外の記録は上書きしない） |
 | `--exclude <kind>:<name>` | skill / agent / フックを導入しない。除外の記録に足し、再実行でも復活させない（`kind` は `skill` / `agent` / `hook`。複数回指定できる） |
 | `--include <kind>:<name>` | 除外の記録から外し、導入し直す |
@@ -61,8 +62,13 @@ Codex ビュー（`--agent codex|both`）:
 
 共通:
 
-- **`.stdd.config.yml`**: 無ければ生成、既存は保持。
+- **`.stdd.config.yml`**: 無ければ生成、既存は保持（`--lang` を付けたときだけ `project.language` の行を書き換える）。
 - **`docs/`**: 無ければ作成。
+
+### 言語を後から切り替える
+
+`stdd init --lang en`（または `ja`）を実行し直すと、編集していないテンプレートが選んだ言語の版に替わります。
+編集済みのテンプレートは保持して報告します。作成済みの Spec は訳しません。会話の言語はこの設定に依らず、話しかけた言語になります。
 
 ### 削除した配布物を復活させない（除外の記録）
 

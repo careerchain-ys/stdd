@@ -61,10 +61,10 @@ echo "== targets: layered =="
 layered_repo layered
 sp targets requirements --feature order
 assert_rc "要件を起点に出せる" 0
-assert_contains "API 設計が候補に入る" "api_design	docs/order/API_DESIGN.md	あり"
-assert_contains "画面設計が候補に入る" "screen_design	docs/order/SCREEN_DESIGN.md	あり"
-assert_contains "common の API 仕様が候補に入る" "common_api_spec	docs/common/API_SPEC.md	あり"
-assert_contains "まだ無いテスト設計は「無い」と出す" "test_design	docs/order/TEST_DESIGN.md	無い"
+assert_contains "API 設計が候補に入る" "api_design	docs/order/API_DESIGN.md	exists"
+assert_contains "画面設計が候補に入る" "screen_design	docs/order/SCREEN_DESIGN.md	exists"
+assert_contains "common の API 仕様が候補に入る" "common_api_spec	docs/common/API_SPEC.md	exists"
+assert_contains "まだ無いテスト設計は「無い」と出す" "test_design	docs/order/TEST_DESIGN.md	missing"
 assert_before "API 設計を画面設計より先に直す" "api_design	" "screen_design	"
 assert_before "画面設計を層別のテスト設計より先に直す" "screen_design	" "screen_test_design	"
 assert_before "層別のテスト設計を TEST_DESIGN より先に直す" "screen_test_design	" "test_design	"
@@ -86,7 +86,7 @@ assert_contains "API 設計の変更は画面設計に及ぶ（画面がコー�
 
 sp targets tech_design
 assert_rc "layered に無い文書のキーは拒否する" 2
-assert_contains "構成に無いことを知らせる" "docs.lineup=layered の構成に無い"
+assert_contains "構成に無いことを知らせる" "not part of the docs.lineup=layered lineup"
 
 sp targets unknown_doc
 assert_rc "知らないキーは拒否する" 2
@@ -114,7 +114,7 @@ YML
 sp targets requirements --feature login
 assert_rc "lineup を書いていなければ single として扱う" 0
 assert_contains "docs.lineup=single と出す" "docs.lineup=single"
-assert_contains "TECH_DESIGN が候補に入る" "tech_design	docs/login/TECH_DESIGN.md	無い"
+assert_contains "TECH_DESIGN が候補に入る" "tech_design	docs/login/TECH_DESIGN.md	missing"
 assert_before "TECH_DESIGN を TEST_PLAN より先に直す" "tech_design	" "test_plan	"
 assert_contains "要件の変更は common のテーブル定義に及びうる" "common_table_definition	"
 sp targets common_table_definition --feature login
@@ -133,15 +133,15 @@ layered_repo search
 sp search ORD-1001 "在庫が足りない"
 assert_rc "見つかっても --expect-none が無ければ exit 0" 0
 assert_contains "ほかの機能の文書も探す" "docs/cart/SCREEN_DESIGN.md:1:"
-assert_contains "ID の件数を出す" "## ORD-1001（3 件）"
-assert_contains "変更前の語でも探す" "## 在庫が足りない（1 件）"
+assert_contains "ID の件数を出す" "## ORD-1001 (hits: 3)"
+assert_contains "変更前の語でも探す" "## 在庫が足りない (hits: 1)"
 
 sp search --feature order ORD-1001
 assert_not_contains "--feature を付けるとほかの機能の文書を探さない" "docs/cart/"
 
 sp search --expect-none ORD-1001
 assert_rc "古い記述が残っていれば --expect-none で exit 1" 1
-assert_contains "残っていることを知らせる" "古い記述が残っています"
+assert_contains "残っていることを知らせる" "old text remains"
 
 # ID は直したが、変更前の説明文が要件に残っている（ID だけの検索では見つからない）
 printf 'UC-ORD-01 注文を確定する。在庫を引き当てられなければ注文を保留する。\n在庫が足りなければ注文を受け付けない。\n' > "$DIR/docs/order/REQUIREMENTS.md"
@@ -152,7 +152,7 @@ assert_contains "残っている行を出す" "docs/order/REQUIREMENTS.md:2:"
 
 sp search --expect-none ORD-9999 "存在しない語"
 assert_rc "残りが無ければ exit 0" 0
-assert_contains "0 件と出す" "## ORD-9999（0 件）"
+assert_contains "0 件と出す" "## ORD-9999 (hits: 0)"
 
 mkdir -p "$DIR/src"
 echo "// ORD-1001 のとき在庫不足" > "$DIR/src/order.ts"
