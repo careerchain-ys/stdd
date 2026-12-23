@@ -75,7 +75,7 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Agent, Skill, AskUserQuestio
 
 - 判断の基準は行数ではなく、意味が変わるかどうか。1 行でも意味が変わるなら、自動検査だけで通さない。
 - どの段階にしたかは差分を見て決め、判断と根拠を §7 の報告に書く。書けないなら軽い段階を選ばない。
-- reviewer の割り当て・起動の仕方・指摘の処置（4 項目から「直す・起票・見送り可」を導く）は `auto-implement` の `references/phases.md`（「reviewer の使い方」と Phase 1a・1b）と同じ。
+- reviewer の割り当て・起動の仕方・指摘の処置（4 項目から`fix`・`file`・`may-defer`を導く）は `auto-implement` の `references/phases.md`（「reviewer の使い方」と Phase 1a・1b）と同じ。
 
 ## 5. 依存の順に直す
 

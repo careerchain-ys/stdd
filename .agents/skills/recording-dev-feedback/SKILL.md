@@ -81,7 +81,7 @@ bash <skill_dir>/scripts/dev-feedback.sh recur <番号> --note "<一言>"
 残ったものに**上限**（規約 §5。`feedback.max_issues_per_pr`、既定 5 件）を当て、優先度の高い順に起票する。
 レビューで見逃され後の段階で見つかった欠陥は、優先度によらず先に採る。
 
-本文は [`templates/issue-body.md`](templates/issue-body.md) の 3 つの見出し（現象・なぜ問題か・提案）で一時ファイルに書き、
+本文は [`templates/issue-body.md`](templates/issue-body.md) の 3 つの見出し（現象・なぜ問題か・提案。英語では What happened・Why it matters・Proposal）で一時ファイルに書き、
 スクリプトに渡す。記録日・発生源（ブランチ・PR）・反映先候補の表はスクリプトが先頭に付ける。
 
 ```bash

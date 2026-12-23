@@ -77,15 +77,15 @@ OUT=$(bash "$LEDGER" --root "$ROOT_DIR" gate 2>&1) && exit 0
 WORK_MODE=$(find_skill_script choosing-work-mode work-mode.sh)
 if [ -n "$WORK_MODE" ] && bash "$WORK_MODE" --root "$ROOT_DIR" active >/dev/null 2>&1; then
     MODE=warn
-    SUFFIX="（緊急モードのブランチなので止めていません。PR 本文の「緊急モード」の節に、未レビューの範囲として書いてください）"
+    SUFFIX=" (Not blocked because this branch is in emergency mode. Record it in the \"## Emergency mode\" section of the PR body, \"## 緊急モード\" in Japanese, as unreviewed scope.)"
 else
-    SUFFIX="（enforce_review_gate=warn のため止めていません）"
+    SUFFIX=" (Not blocked because enforce_review_gate=warn.)"
 fi
 
-REASON="STDD review-gate: PR を作る前の条件を満たしていません。
+REASON="STDD review-gate: the conditions for creating a PR are not met.
 $OUT
-reviewing-changes skill の手順で、台帳を直すかラウンドを回してから PR を作ってください。
-レビューの要らない PR（誤字の修正だけなど）は、理由を前置して実行してください（例: STDD_REVIEW_GATE_SKIP_REASON=\"誤字の修正だけ\" gh pr create ...）。"
+Follow the reviewing-changes skill to correct the ledger or run a round, then create the PR.
+For a PR that needs no review (such as a typo fix), prefix the command with a reason (example: STDD_REVIEW_GATE_SKIP_REASON=\"typo fix only\" gh pr create ...)."
 
 if [ "$MODE" = "block" ]; then
     jq -n --arg r "$REASON" \

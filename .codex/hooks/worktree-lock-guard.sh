@@ -156,14 +156,14 @@ to_abs() {
 }
 
 violation() {
-    local reason="STDD worktree-lock: ${AGENT_TYPE:-subagent} が宣言した作業ツリー（$DECLARED_FIRST）の外を$1。\
-宣言した作業ツリーの中で作業してください（Bash は「cd $DECLARED_FIRST && <コマンド>」の形で実行する）。\
-宣言が誤っているなら、呼び出し元が worktree-lock.sh lock で宣言し直します。"
+    local reason="STDD worktree-lock: ${AGENT_TYPE:-subagent} is trying to $1, which is outside the declared worktree ($DECLARED_FIRST). \
+Work inside the declared worktree (run Bash as \"cd $DECLARED_FIRST && <command>\"). \
+If the declaration is wrong, the caller declares it again with worktree-lock.sh lock."
     if [ "$MODE" = "block" ]; then
         jq -n --arg r "$reason" \
             '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
     else
-        jq -n --arg r "$reason（enforce_worktree_lock=warn のため操作は止めていません）" \
+        jq -n --arg r "$reason (The operation was not stopped because enforce_worktree_lock=warn.)" \
             '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$r}}'
     fi
     exit 0
@@ -172,7 +172,7 @@ violation() {
 check_target() {
     local abs
     abs=$(to_abs "$1" "$INPUT_CWD")
-    inside_declared "$abs" || violation "編集しようとしています（$abs）"
+    inside_declared "$abs" || violation "edit $abs"
 }
 
 case "$TOOL" in
@@ -202,7 +202,7 @@ RUN_DIR="$INPUT_CWD"
 CD_TARGET=$(printf '%s' "$CMD" | sed -n -E '1s/^[[:space:]]*cd[[:space:]]+("([^"]+)"|'"'"'([^'"'"']+)'"'"'|([^[:space:];&|]+))[[:space:]]*&&.*$/\2\3\4/p')
 [ -n "$CD_TARGET" ] && RUN_DIR=$(to_abs "$CD_TARGET" "$INPUT_CWD")
 RUN_DIR=$(normalize_abs "$RUN_DIR")
-inside_declared "$RUN_DIR" || violation "実行先にしてコマンドを実行しようとしています（実行先 $RUN_DIR）"
+inside_declared "$RUN_DIR" || violation "run a command in $RUN_DIR"
 
 # コマンドの中の絶対パスのうち、宣言していない作業ツリーを指すもの（glob は展開しない）
 set -f
@@ -213,6 +213,6 @@ for tok in $(printf '%s' "$CMD" | tr '"'"'"'=:;&|<>()`' '            '); do
     esac
     p=$(normalize_abs "$tok")
     inside_declared "$p" && continue
-    under_any "$p" "$OTHER_TREES" && violation "指すパスを含むコマンドを実行しようとしています（$p）"
+    under_any "$p" "$OTHER_TREES" && violation "run a command that refers to $p"
 done
 exit 0

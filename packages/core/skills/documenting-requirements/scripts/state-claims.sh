@@ -1,26 +1,26 @@
 #!/bin/bash
-# state-claims.sh — ほかの文書の作成状況や件数を断定する記述（転記）を探す。
+# state-claims.sh — Find statements that assert the status or count of other documents (copied facts).
 #
-# 使い方:
-#   state-claims.sh [--root <dir>] [<ファイルかディレクトリ>...]
-#       パスを渡さなければ、.stdd.config.yml の docs.layout にあるすべての Spec の文書を見る。
-#       見つかったら 1 件ずつ「パス:行: 文」を出して exit 1、無ければ exit 0。
+# Usage:
+#   state-claims.sh [--root <dir>] [<file or directory>...]
+#       Without paths, checks every Spec document listed in docs.layout of .stdd.config.yml.
+#       Prints each match as "path:line: sentence" and exits 1. Exits 0 if there are none.
 #
-# 見るのは、1 つの文の中に次の 2 つが両方ある形だけである。
-#   (a) 件数の句 … 数字 + 成果物の名詞（「3 画面」「4 機能」）、または名詞 + 数字 + 助数詞（「画面 3 件」）
-#   (b) 状態の語 … 「未作成」「実装済み」など、いまの作成状況を断定する語
-# 片方だけの文は出さない。「行が 0 件のとき」のようなデータの状態の記述や、見出しの番号に当たって、
-# 誤検出が多くなるためである。したがって、合格は「転記が無い」ことの証明にならない。残りはレビューで読む。
+# It reports only sentences that contain both of the following.
+#   (a) a count phrase … number + artifact noun ("3 screens"), or noun + number + Japanese counter ("画面 3 件")
+#   (b) a status word  … a word that asserts the current status, such as "not yet created" or "already implemented"
+# Sentences with only one of them are not reported. They would cause many false positives, such as statements about
+# data ("when there are 0 rows") and heading numbers. So a pass does not prove that there are no copied facts. Review the rest by reading.
 #
-# 見ない部分: コードブロック（``` で囲んだ範囲）、見出しの行、更新履歴の章（見出しに「更新履歴」
-# または "Change history" を含む章）より後ろ。インラインのコード（`...`）の中は見る。
+# Not checked: code blocks (fenced with ```), heading lines, and everything after a change history heading
+# (a heading that contains "更新履歴" or "Change history"). Inline code (`...`) is checked.
 #
-# 語彙は .stdd.config.yml の docs.state_claims で上書きできる（書いたほうの一覧で既定を置き換える）。
-#   nouns: 成果物の名詞の一覧
-#   words: 状態の語の一覧
-# 既定は project.language（ja / en。省略時は ja）で選ぶ。規律の正本は packages/core/docs/spec-revision.md §6。
+# docs.state_claims in .stdd.config.yml overrides the vocabulary (each list you write replaces the default list).
+#   nouns: list of artifact nouns
+#   words: list of status words
+# The default is chosen by project.language (ja / en; ja if omitted). The rule is defined in packages/core/docs/spec-revision.md §6.
 #
-# 依存: bash 3.2 以上、awk、find、grep。
+# Requires: bash 3.2 or later, awk, find, grep.
 
 set -u
 
@@ -127,7 +127,7 @@ collect() {
 }
 FILES=$(collect | sed '/^$/d' | sort -u)
 if [ -z "$FILES" ]; then
-    echo "state-claims: 見る文書がありません"
+    echo "state-claims: no documents to check"
     exit 0
 fi
 
@@ -171,8 +171,8 @@ $FILES
 EOF
 
 if [ "$FOUND" -eq 1 ]; then
-    echo "state-claims NG: ほかの文書の作成状況や件数を断定する記述が $COUNT 件あります。正本を参照する形に書き直してください" >&2
+    echo "state-claims NG: found $COUNT statement(s) that assert the status or count of other documents (copied facts). Rewrite them to refer to the source of truth" >&2
     exit 1
 fi
-echo "state-claims OK: $(printf '%s\n' "$FILES" | wc -l | tr -d ' ') 件の文書"
+echo "state-claims OK: checked $(printf '%s\n' "$FILES" | wc -l | tr -d ' ') document(s)"
 exit 0

@@ -96,7 +96,7 @@ CI の権限の都合などで拾い直しだけが動かないと、閉じた�
 | `review.rounds` | レビューの回数 | 工程の記録と台帳のラウンド数の大きいほう、または申告 |
 | `review.findings` | PR 前レビューの台帳の指摘の件数と処置の内訳（`total` / `fix` / `file` / `may_defer` / `unconfirmed`）。台帳が無ければ `null` | `review-ledger.sh summary`（[`review-process.md`](review-process.md)） |
 | `review.independent` | 別のモデルでレビューしたか（`true` / `false` / ラウンドで混在なら `"mixed"`） | 同上 |
-| `review.unconfirmed` | 実行で確かめられず「未確認」になったテスト・コードの「直す」の指摘の、担当ごとの件数 | 同上 |
+| `review.unconfirmed` | 実行で確かめられず `unconfirmed`になったテスト・コードの `fix`の指摘の、担当ごとの件数 | 同上 |
 | `review.exempt` | レビューをしなかった理由の区分（`typo_format_only` / `link_fix_only` / `regenerate_only` / `user_waived`）。緊急モードの PR は、レビューの有無に関わらず `emergency`（[`work-modes-and-limits.md`](work-modes-and-limits.md)） | 申告 |
 | `feedback` | 棚卸しの結果（起票数・再発コメント数・上限で起票しなかった数） | `dev-feedback.sh` の記録 |
 

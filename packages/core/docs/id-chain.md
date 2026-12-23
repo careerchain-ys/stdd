@@ -58,7 +58,7 @@ STDD 方法論（[`stdd-methodology.md`](stdd-methodology.md)）の一章。要�
 - 検査は、章と表を `documenting-tech-specs/references/doc-structure.json` のキーで見分ける。表示名は `project.language` の言語のものを使い、
   `.stdd.config.yml` の `docs.structure` に書いた名前を優先する。スクリプトは章名と列名を持たない。
 - 章見出しの番号は見分けに使わない（`## 1. 操作` も `## 操作` も同じ章として読む）。
-- `doc-structure.json` を読むのに `jq` を使う。`jq` が無い環境では、表の突合を「未実施」と表示し、合格とは表示しない。
+- `doc-structure.json` を読むのに `jq` を使う。`jq` が無い環境では、表の突合を `not performed`（未実施）と表示し、合格とは表示しない。
 - 1 つの機能の文書は同じディレクトリに置く前提で、ディレクトリを機能の単位として突き合わせる。
 
 ## 5. テストの名前の付け方

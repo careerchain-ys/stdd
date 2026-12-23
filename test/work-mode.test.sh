@@ -33,6 +33,16 @@ assert_file_contains "発言の抜粋を 1 行で記録する" "$(STATE)/request
 assert_contains "skill に従うよう文脈を出す" "choosing-work-mode"
 ( cd "$REPO_DIR" && git status --porcelain ) | grep -q stdd-work-mode && ng "記録はコミットの対象にならない" || ok "記録はコミットの対象にならない"
 rm -f "$(STATE)/request"
+for p in "Use emergency mode for this fix" "Emergency Mode please" "emergency-mode で進めて"; do
+    prompt "$p"
+    [ -f "$(STATE)/request" ] && ok "英語の言及も記録する: $p" || ng "英語の言及も記録する: $p"
+    rm -f "$(STATE)/request"
+done
+for p in "This is an emergency, fix it quickly" "emergency_mode.enabled を false にして" "nonemergency mode" "emergency models"; do
+    prompt "$p"
+    [ -f "$(STATE)/request" ] && ng "申し出でない語は記録しない: $p" || ok "申し出でない語は記録しない: $p"
+    rm -f "$(STATE)/request"
+done
 # JSON の \uXXXX エスケープ（jq があれば jq が戻し、無ければエスケープ表記のまま照合する）
 OUT=$(cd "$REPO_DIR" && printf '%s' '{"prompt":"\u7dca\u6025\u30e2\u30fc\u30c9\u3067"}' | bash "$HOOK" 2>&1); RC=$?
 [ -f "$(STATE)/request" ] && ok "\\uXXXX にエスケープされた言及も拾う" || ng "\\uXXXX にエスケープされた言及も拾う"
@@ -46,18 +56,18 @@ echo "== 宣言: ユーザーの申し出が無ければ宣言しない"
 new_case declare
 wm declare --reason "障害対応"
 assert_rc "申し出の記録が無ければ拒否する" 1
-assert_contains "エージェントの判断では宣言しないと伝える" "エージェントの判断では宣言しません"
+assert_contains "エージェントの判断では宣言しないと伝える" "does not declare it on its own judgment"
 wm active
 assert_rc "宣言していなければ無効" 1
 wm status
-assert_contains "宣言していなければ通常モード" "通常モード"
+assert_contains "宣言していなければ通常モード" "normal mode"
 
 prompt "緊急モードで進めて"
 wm declare
 assert_rc "理由が無ければ拒否する" 1
 STDD_NOW=$((STDD_NOW + 121 * 60)) wm declare --reason "障害対応"
 assert_rc "有効期限を過ぎた申し出では宣言しない" 1
-assert_contains "古すぎると伝える" "古すぎます"
+assert_contains "古すぎると伝える" "is too old"
 STDD_NOW=$((STDD_NOW + 60 * 60)) wm declare --reason "本番の障害対応
 （今日中）"
 assert_rc "有効期限内の申し出で宣言できる" 0
@@ -68,7 +78,7 @@ wm active
 assert_rc "宣言したブランチで有効" 0
 [ -z "$OUT" ] && ok "active は何も出力しない" || ng "active は何も出力しない"
 wm status
-assert_contains "status は緊急モードと理由を出す" "緊急モード（ブランチ claude/test"
+assert_contains "status は緊急モードと理由を出す" "emergency mode (branch claude/test"
 
 git -C "$REPO_DIR" worktree add -q "$TMP_ROOT/declare/wt" -b claude/other 2>/dev/null
 OUT=$(cd "$TMP_ROOT/declare/wt" && bash "$WM" active 2>&1); RC=$?
@@ -96,7 +106,7 @@ assert_rc "解除できる" 0
 wm active
 assert_rc "解除したら無効" 1
 wm clear
-assert_contains "宣言が無くても解除は失敗しない" "宣言はありません"
+assert_contains "宣言が無くても解除は失敗しない" "there is no declaration"
 
 echo "== 宣言: 主ブランチ・設定"
 new_case primary
@@ -104,7 +114,7 @@ git -C "$REPO_DIR" checkout -q main
 prompt "緊急モードで"
 wm declare --reason "x"
 assert_rc "主ブランチでは宣言しない" 1
-assert_contains "主ブランチと伝える" "主ブランチ"
+assert_contains "主ブランチと伝える" "primary branch"
 git -C "$REPO_DIR" checkout -q claude/test
 write_config "emergency_mode:
   request_ttl_minutes: 5"
@@ -141,8 +151,8 @@ prompt "緊急モードで"
 wm declare --reason "障害対応"
 push
 assert_rc "緊急モードではテストが失敗しても push を止めない" 0
-assert_contains "緊急モードであることを出す" "緊急モードのブランチです"
-assert_contains "テストは実行して失敗を伝える" "テスト失敗"
-assert_contains "PR 本文に残すよう促す" "赤のまま残した検査"
+assert_contains "緊急モードであることを出す" "this branch is in emergency mode"
+assert_contains "テストは実行して失敗を伝える" "tests failed"
+assert_contains "PR 本文に残すよう促す" "left failing"
 
 finish

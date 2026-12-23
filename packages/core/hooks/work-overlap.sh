@@ -1,21 +1,21 @@
 #!/bin/bash
-# work-overlap.sh — 並行作業の重なりの検出（依存なし。PR の確認にだけ gh を使う）
+# work-overlap.sh — Detect overlap with parallel work (no dependencies; gh is used only to check PRs)
 #
-# 手を付ける（付けた）ファイルが、ほかの作業と重なっていないかを着手前に確かめる。
-#   1. ほかの作業ツリー: 主ブランチからの差分（コミット済み）と、未コミットの変更（未追跡を含む）
-#   2. 作成中の PR: open な PR の変更ファイル（いまのブランチの PR は除く）
-# 規律の本文は STDD の方法論「並行作業の規律」（parallel-work.md）。
+# Before starting work, check whether the files you will touch (or have touched) overlap with other work.
+#   1. Other worktrees: the diff from the primary branch (committed) and uncommitted changes (including untracked files)
+#   2. Open PRs: the files changed in open PRs (except the PR of the current branch)
+# The rules are in the STDD methodology document on parallel work (parallel-work.md).
 #
-# 使い方:
-#   work-overlap.sh                          いまの作業ツリーの変更（差分 + 未コミット）を対象にする
-#   work-overlap.sh --path <p> [--path <p>]  触る予定のファイル・ディレクトリを対象にする（着手前）
-#   オプション: --base <ref>（比較の基点。既定 origin/<project.primary_branch>）/ --no-pr（PR を確かめない）
+# Usage:
+#   work-overlap.sh                          Check the changes in the current worktree (diff + uncommitted)
+#   work-overlap.sh --path <p> [--path <p>]  Check files and directories you plan to touch (before starting work)
+#   Options: --base <ref> (base of the comparison; default origin/<project.primary_branch>) / --no-pr (do not check PRs)
 #
-# 終了コード: 0 = 重なりなし / 2 = 重なりあり / 1 = 引数の誤り・読み取りの失敗
-#   どこか 1 か所でも読めなければ「重なりなし」とは言わない（重なりを見つけていても 1）。
+# Exit codes: 0 = no overlap / 2 = overlap found / 1 = invalid arguments or a read failure
+#   If any source cannot be read, it does not report "no overlap" (it exits 1 even if an overlap was found).
 #
-# 参照する設定（.stdd.config.yml）: project.primary_branch（無ければ main）。設定が無くても動く。
-# ほかの作業ツリーで動かす git には --no-optional-locks を付け、index を書き換えない。
+# Setting used (.stdd.config.yml): project.primary_branch (default main). It also works without the file.
+# git commands run in other worktrees use --no-optional-locks so that they do not rewrite the index.
 
 set -u
 set -o pipefail
@@ -30,15 +30,15 @@ fail() { echo "work-overlap NG: $1" >&2; exit 1; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --path) [ $# -ge 2 ] && [ -n "$2" ] || fail "--path に値が無い"; PATHS+=("$2"); shift 2 ;;
-        --base) [ $# -ge 2 ] && [ -n "$2" ] || fail "--base に値が無い"; BASE="$2"; shift 2 ;;
+        --path) [ $# -ge 2 ] && [ -n "$2" ] || fail "--path has no value"; PATHS+=("$2"); shift 2 ;;
+        --base) [ $# -ge 2 ] && [ -n "$2" ] || fail "--base has no value"; BASE="$2"; shift 2 ;;
         --no-pr) CHECK_PR=0; shift ;;
         --help|-h) usage; exit 0 ;;
-        *) fail "未知の引数: $1（--help を参照）" ;;
+        *) fail "unknown argument: $1 (see --help)" ;;
     esac
 done
 
-TOP=$(git rev-parse --show-toplevel 2>/dev/null) || fail "git の作業ツリーの中で実行してください"
+TOP=$(git rev-parse --show-toplevel 2>/dev/null) || fail "run this inside a git worktree"
 PREFIX=$(git rev-parse --show-prefix 2>/dev/null)
 TOP_REAL=$(cd "$TOP" && pwd -P)
 
@@ -50,11 +50,11 @@ if [ -z "$BASE" ]; then
             insec && $1 == "primary_branch:" { sub(/^[[:space:]]*primary_branch:[[:space:]]*/, ""); print; exit }
         ' "$TOP/.stdd.config.yml" | sed -e 's/[[:space:]]*#.*$//' -e 's/^["'\'']//' -e 's/["'\'']$//')
     else
-        echo "work-overlap: .stdd.config.yml が無いので主ブランチを main とみなします" >&2
+        echo "work-overlap: .stdd.config.yml not found; assuming the primary branch is main" >&2
     fi
     BASE="origin/${BRANCH:-main}"
 fi
-git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null || fail "比較の基点 $BASE が見つからない（git fetch するか --base で指定する）"
+git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null || fail "base $BASE not found (run git fetch or specify it with --base)"
 
 # --- 対象のパス（リポジトリ相対） ------------------------------------------------
 TARGETS_FILE=$(mktemp "${TMPDIR:-/tmp}/work-overlap.XXXXXX")
@@ -99,17 +99,17 @@ changed_paths() {
 
 if [ ${#PATHS[@]} -gt 0 ]; then
     for raw in "${PATHS[@]}"; do
-        n=$(normalize "$raw") || fail "--path がリポジトリの外を指している: $raw"
-        [ -n "$n" ] || fail "--path がリポジトリ全体を指している（何とでも重なる）: $raw"
+        n=$(normalize "$raw") || fail "--path points outside the repository: $raw"
+        [ -n "$n" ] || fail "--path points to the whole repository (it overlaps with everything): $raw"
         printf '%s\n' "$n" >> "$TARGETS_FILE"
     done
 else
-    changed_paths "$TOP" > "$TARGETS_FILE" || fail "いまの作業ツリーの変更を読めない"
+    changed_paths "$TOP" > "$TARGETS_FILE" || fail "cannot read the changes in the current worktree"
 fi
 sort -u "$TARGETS_FILE" -o "$TARGETS_FILE"
 TARGET_COUNT=$(grep -c . "$TARGETS_FILE")
 if [ "$TARGET_COUNT" -eq 0 ]; then
-    fail "対象のファイルが無い（着手前なら --path で触る予定のファイルを指定する）"
+    fail "no target files (before starting work, specify the files you plan to touch with --path)"
 fi
 
 # 同じパス、またはどちらかがもう一方のディレクトリの配下なら重なる
@@ -144,15 +144,15 @@ flush_worktree() {
         local files
         if files=$(changed_paths "$wt_path"); then
             WT_COUNT=$((WT_COUNT + 1))
-            printf '%s\n' "$files" | match_against "作業ツリー $wt_path（ブランチ ${wt_branch:-detached}）"
+            printf '%s\n' "$files" | match_against "worktree $wt_path (branch ${wt_branch:-detached})"
         else
-            echo "work-overlap: 作業ツリーを読めない: $wt_path" >&2
+            echo "work-overlap: cannot read worktree: $wt_path" >&2
             FAILED=1
         fi
     fi
     wt_path=""; wt_branch=""; wt_skip=0
 }
-WT_LIST=$(git worktree list --porcelain 2>/dev/null) || fail "git worktree list を読めない"
+WT_LIST=$(git worktree list --porcelain 2>/dev/null) || fail "cannot read git worktree list"
 while IFS= read -r line; do
     case "$line" in
         "worktree "*) flush_worktree; wt_path="${line#worktree }"
@@ -171,7 +171,7 @@ flush_worktree
 PR_COUNT=0
 if [ "$CHECK_PR" -eq 1 ]; then
     if ! command -v gh >/dev/null 2>&1; then
-        echo "work-overlap: gh が無いので作成中の PR を確かめられない（確かめないなら --no-pr）" >&2
+        echo "work-overlap: gh not found, so open PRs cannot be checked (use --no-pr to skip the check)" >&2
         FAILED=1
     else
         CURRENT=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
@@ -179,16 +179,16 @@ if [ "$CHECK_PR" -eq 1 ]; then
             --jq '.[] | "PR\t\(.number)\t\(.headRefName)", (.number as $n | .headRefName as $h | .files[]? | "F\t\($n)\t\($h)\t\(.path)")' 2>/dev/null); then
             PR_COUNT=$(printf '%s\n' "$PR_LINES" | grep -c '^PR	')
             if [ "$PR_COUNT" -ge "$PR_LIMIT" ]; then
-                echo "work-overlap: open な PR が $PR_LIMIT 本に達した（打ち切られている可能性がある）" >&2
+                echo "work-overlap: the number of open PRs reached $PR_LIMIT (the list may be truncated)" >&2
                 FAILED=1
             fi
             printf '%s\n' "$PR_LINES" | while IFS="$(printf '\t')" read -r kind num head file; do
                 [ "$kind" = "F" ] || continue
                 [ "$head" = "$CURRENT" ] && continue
-                printf '%s\n' "$file" | match_against "PR #$num（ブランチ $head）"
+                printf '%s\n' "$file" | match_against "PR #$num (branch $head)"
             done
         else
-            echo "work-overlap: gh pr list を読めない（gh auth status を確かめる。確かめないなら --no-pr）" >&2
+            echo "work-overlap: cannot read gh pr list (check gh auth status, or use --no-pr to skip the check)" >&2
             FAILED=1
         fi
     fi
@@ -197,18 +197,18 @@ fi
 # --- 結果 ------------------------------------------------------------------------
 FOUND=$(grep -c . "$FOUND_FILE")
 if [ "$FOUND" -gt 0 ]; then
-    echo "重なりがあります。着手する前に、相手の作業の担当者と分担を決めてください:"
+    echo "Overlaps found. Before you start, agree on how to split the work with the people doing the other work:"
     sort -u "$FOUND_FILE" | while IFS="$(printf '\t')" read -r mine theirs who; do
         if [ "$mine" = "$theirs" ]; then
             echo "  - $mine  ← $who"
         else
-            echo "  - $mine（相手は $theirs）  ← $who"
+            echo "  - $mine (theirs: $theirs)  ← $who"
         fi
     done
 fi
-PR_NOTE="作成中の PR ${PR_COUNT} 本"
-[ "$CHECK_PR" -eq 1 ] || PR_NOTE="作成中の PR は未確認"
-echo "work-overlap: 対象 ${TARGET_COUNT} 件、ほかの作業ツリー ${WT_COUNT} 本、${PR_NOTE}。重なり ${FOUND} 件（基点 $BASE）"
+PR_NOTE="open PRs: ${PR_COUNT}"
+[ "$CHECK_PR" -eq 1 ] || PR_NOTE="open PRs: not checked"
+echo "work-overlap: targets: ${TARGET_COUNT}, other worktrees: ${WT_COUNT}, ${PR_NOTE}, overlaps: ${FOUND} (base $BASE)"
 
 [ "$FAILED" -eq 1 ] && exit 1
 [ "$FOUND" -gt 0 ] && exit 2
