@@ -123,10 +123,10 @@ emergency_mode:
 
 # subagent と skill のモデルの使い分け（packages/core/docs/model-selection.md）。Claude Code 向けのみ。
 # 値はモデルの別名（inherit / opus / sonnet / haiku / fable）。モデルの ID は書かない。effort は段階を書く。
-# agent の既定は opus。変えたら stdd init を実行し直す。
+# agent の既定は opus。変えたら stdd init を実行し直す。メインの会話の既定は .claude/settings.json の model。
 # models:
 #   agents:
-#     code-reviewer: fable    # 影響の大きい変更のレビューで上げる例
+#     qa-engineer: sonnet     # 速度を優先して下げる例
 #   effort:
 #     code-reviewer: high     # 出力が浅いとき、指示を足す前に effort を上げる例（low〜max）
 #   mechanical: haiku         # 機械的な作業を subagent に任せるときのモデル（既定 haiku）

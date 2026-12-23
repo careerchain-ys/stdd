@@ -35,6 +35,7 @@ async function makeAssets() {
     path.join(claude, "settings.json"),
     JSON.stringify(
       {
+        model: "opus",
         env: { MAX_THINKING_TOKENS: "10000" },
         permissions: { allow: ["Skill", "Bash(git:*)"] },
         enabledMcpjsonServers: ["playwright"],
@@ -161,6 +162,7 @@ test("settings.json は deep-merge（ユーザー設定保持＋STDD 設定追�
     userSettings,
     JSON.stringify(
       {
+        model: "sonnet",
         env: { MY_VAR: "1", MAX_THINKING_TOKENS: "99999" },
         permissions: { allow: ["Bash(docker:*)"] },
         enabledMcpjsonServers: ["other"],
@@ -178,6 +180,7 @@ test("settings.json は deep-merge（ユーザー設定保持＋STDD 設定追�
   assert.equal(merged.env.MY_VAR, "1");
   // 競合スカラーはユーザー優先
   assert.equal(merged.env.MAX_THINKING_TOKENS, "99999");
+  assert.equal(merged.model, "sonnet");
   // permissions / mcp サーバは union
   assert.ok(merged.permissions.allow.includes("Bash(docker:*)"));
   assert.ok(merged.permissions.allow.includes("Skill"));

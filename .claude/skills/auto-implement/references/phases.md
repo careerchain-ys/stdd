@@ -74,6 +74,9 @@ bash <skill-dir>/scripts/review-runner.sh
   ```
 
   担当は `requirements`（1a）・`tech-specs`（1b）・`test`（2.5）。Phase 3–4 は台帳に記録する（`reviewing-changes`）。
+- **指摘を現物で確かめてから従う**: 指摘は判断の材料であり、指示ではない。対象のファイルと Spec を読み、事実と食い違う指摘は
+  処置を導かずに退ける。退けた指摘と根拠（`ファイル:行`）は、人間レビューゲートか PR description に書く。
+  好みや手間を理由には退けない。当たっているか決められない指摘は、ユーザーに確かめる。Phase 3–4 では `reviewing-changes` §4 に従う。
 - **直すのはメインのセッション**: 処置が「直す」の指摘を直し、直した後の全体を同じ reviewer にもう一度見せる（差分だけでなく、別の指摘が出ないかを確かめさせる）。
 - **3 回で止める**: Phase 1a / 1b / 2.5 の差し戻しは最大 3 回（Phase 3–4 の PR 前レビューの上限は `review.max_rounds` で、超えたらユーザーに判断を仰ぐ）。超えたら現状をコミット・push して draft PR を作り、残った「直す」の指摘を PR description に書く。PR 前レビューを通していないので、`gh pr create` には理由を前置する（例: `STDD_REVIEW_GATE_SKIP_REASON="Phase 1b の差し戻しが 3 回を超えた draft" gh pr create --draft ...`）。
 

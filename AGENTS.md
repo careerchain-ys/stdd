@@ -62,7 +62,7 @@ stdd 本体はランタイムコードを含まないため、伝統的なビル
 | 規律のフックの検証 | `bash test/agent-scope-guard.test.sh` / `bash test/worktree-lock.test.sh` / `bash test/test-scope-guard.test.sh`（reviewer の書き込みの制限・作業ツリーの突合・全件テストの抑止を確かめる） |
 | レビューの起動の形の判定の検証 | `bash test/review-runner.test.sh`（agent teams が使えるかの判定。settings の env・環境変数・Codex を確かめる） |
 | agent の役割の検査 | `node --test test/agent-roles.test.mjs`（配る agent が書き込みの道具を持たないか。基準は `packages/core/docs/skill-and-agent.md`） |
-| モデルの使い分けの検査 | `node --test test/model-selection.test.mjs`（agent の既定が章 §2 の表どおり・Codex の生成物にモデルが無い・別名の一覧が生成器と導入コマンドと schema で一致することを確かめる。設定の上書きの振る舞いは `packages/stdd` の `npm test`） |
+| モデルの使い分けの検査 | `node --test test/model-selection.test.mjs`（agent とメインの会話の既定が章 §2 どおり・固定の思考予算を配らない・Codex の生成物にモデルが無い・別名の一覧が生成器と導入コマンドと schema で一致することを確かめる。設定の上書きの振る舞いは `packages/stdd` の `npm test`） |
 | skill / agent の強調の言葉の検査 | `node --test test/harness-wording.test.mjs`（「必ず」「絶対に」や IMPORTANT などを書いていないか。規約は `docs/config-driven-authoring.md` §11） |
 | skill / agent の文字数の検査 | `npm run check:harness-size`（1 本あたりの上限と総量の基準値。規約は `docs/config-driven-authoring.md` §7。スクリプトのテストは `node --test test/harness-size.test.mjs`） |
 | 設計書の構造定義の検査 | `node --test test/doc-structure.test.mjs`（テンプレートの章名・列名・版の宣言が `documenting-tech-specs/references/doc-structure.json` と一致するか） |
