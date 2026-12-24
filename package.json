@@ -12,6 +12,7 @@
     "check:adapters": "node scripts/build-adapters.mjs --check",
     "check:doc-translations": "node scripts/check-doc-translations.mjs",
     "check:harness-size": "node scripts/check-harness-size.mjs",
+    "verify": "bash scripts/verify.sh",
     "build": "npm run build:adapters && npm run build --workspaces --if-present"
   }
 }
