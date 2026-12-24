@@ -1,101 +1,101 @@
-# レビューの報告の書式
+# Review report format
 
-STDD のすべてのレビュー（PR 前レビュー、auto-implement の Phase 1a・1b・2.5）で、reviewer が使う報告の書式。
-呼び出し元は依頼文でこのファイルのパスを渡す。
+The report format reviewers use in every STDD review (the pre-PR review, and Phases 1a, 1b and 2.5 of auto-implement).
+The caller passes the path of this file in the request.
 
-## 1. 指摘ごとに書くもの
+## 1. What to write for each finding
 
-指摘には重大度も総合判定（PASS など）も付けない（影響の値の `critical` などは、起きたときの重さだけを表す）。次の 4 項目と確信の段階を書き、
-処置（直すかどうか）は書かない。処置と、次へ進むかどうかは、呼び出し元が 4 項目からスクリプトで決める。
+Give findings neither a severity nor an overall verdict (PASS and so on) (impact values such as `critical` express only how serious it is when it occurs). Write the four items below and the confidence level, and
+do not write a disposition (whether to fix). The caller decides the disposition, and whether to move on, from the four items with a script.
 
-| 項目 | 書くこと |
+| Item | What to write |
 | --- | --- |
-| 発生条件 | どの入力・状態・権限で起きるか（Spec の指摘では、どの記述をどう読むと誤るか）。根拠と同じく現物から引く |
-| 頻度 | `always`（常に）・`conditional`（条件付き）・`rare`（稀）。§2・§3 の目安で選ぶ |
-| 影響 | `critical`（致命）・`major`（支障）・`minor`（軽微）。§2・§3 の目安で選ぶ |
-| 影響先 | ユースケースの ID、画面、API の操作、権限の範囲、ファイルのパス、章、skill・agent の名前。**実在する ID とパスだけ**を、複数あれば読点で区切って並べる |
-| 確信の段階 | どこまで確かめたか（`assessing-change-impact` §1 の 1〜5）。根拠の `ファイル:行` を添える |
+| Trigger | Under which input, state or permission it occurs (for Spec findings, which statement leads to an error when read in which way). Take it from the actual files, like the grounds |
+| Frequency | `always`, `conditional` (under certain conditions) or `rare`. Choose by the guides in §2 and §3 |
+| Impact | `critical` (fatal), `major` (hinders work or use) or `minor` (slight). Choose by the guides in §2 and §3 |
+| Affected parties | Use case IDs, screens, API operations, permission scopes, file paths, chapters, names of skills and agents. List **only IDs and paths that exist**, separated by commas if there are several |
+| Confidence level | How far you confirmed it (1 to 5 in `assessing-change-impact` §1). Attach the `file:line` of the grounds |
 
-- 影響は、頻度とは独立に、起きたときの重さで付ける。判定の問いは「起きたとき、誰かが気づけるか・戻せるか・誰かの判断を誤らせるか」。
-- 4 項目は起きたらどれくらい困るか、確信の段階はどこまで確かめたかで、別の物差しである。両方を書く。
-- 頻度と影響の値は、報告の言語に関わらず英語のまま書く（台帳のスクリプトに渡す値のため）。
-- 迷ったら重いほうを選ぶ。呼び出し元は 4 項目を上げることはできるが、下げることはできない。
-- **セキュリティの観点**では頻度を書かない。攻撃する側は稀な条件を自分で作れるためである。影響は、攻撃が成功したときの結果で判定する。
+- Set the impact independently of the frequency, by how serious it is when it occurs. The question to ask is "when it occurs, can someone notice it, can it be undone, does it mislead someone's judgment".
+- The four items say how much trouble it causes if it occurs, and the confidence level says how far you confirmed it; they are different measures. Write both.
+- Keep the frequency and impact values as the English words above, whatever the language of the report (they are passed to the ledger script).
+- When in doubt, choose the heavier value. The caller can raise the four items but cannot lower them.
+- **For the security aspect**, do not write a frequency, because an attacker can create rare conditions themselves. Judge the impact by the result of a successful attack.
 
-## 2. 実装・テスト・ハーネスの指摘の目安
+## 2. Guide for findings on implementation, tests and harness
 
-| 影響 | 判定の問い | 実装の指摘 | ハーネス・規約の指摘 |
+| Impact | Question to ask | Implementation findings | Harness and convention findings |
 | --- | --- | --- | --- |
-| `critical` | 気づけない、または戻せない。誤ったものが作られ続ける | データの破損・消失、認可の回避、利用者の範囲を越えたアクセス、金額の誤り、監査の記録の欠落 | 検査が失敗を見逃す経路、検査を黙らせられる経路 |
-| `major` | 気づけて戻せるが、作業が止まるか誤った結果が出る | 誤った表示・状態・応答、回復できるエラー | 誤検知や誤った案内で手戻りが 1 回増える |
-| `minor` | 作業や利用に影響しない | 見た目・文言・ログの質 | 文書の整形・リンク・読みにくさ |
+| `critical` | It cannot be noticed, or cannot be undone. Wrong things keep being produced | Data corruption or loss, authorization bypass, access beyond the user's scope, wrong amounts of money, missing audit records | A path where a check misses failures, a path that can silence a check |
+| `major` | It can be noticed and undone, but work stops or a wrong result appears | Wrong display, state or response; recoverable errors | A false positive or wrong guidance adds one round of rework |
+| `minor` | It does not affect work or use | Appearance, wording, log quality | Document formatting, links, poor readability |
 
-**テストの指摘の影響は、そのテストが見逃す欠陥の影響を引き継ぐ。** テストそのものの出来では付けない。
+**The impact of a test finding inherits the impact of the defects that test would miss.** Do not set it by the quality of the test itself.
 
-| 頻度 | 判定の問い | 実装の指摘 | ハーネスの指摘 |
+| Frequency | Question to ask | Implementation findings | Harness findings |
 | --- | --- | --- | --- |
-| `always` | 普通に使えば当たる | 通常の操作で毎回起きる | どの PR でも通る経路 |
-| `conditional` | 決まった条件で当たる | 特定の入力・状態・権限で起きる | 特定の担当・契機でだけ通る |
-| `rare` | 条件が重ならないと当たらない | 複数の条件の重なり、競合、外部の障害の組み合わせでだけ起きる | 打ち切り・やり直しなどの例外の経路でだけ通る |
+| `always` | You hit it in ordinary use | Occurs every time in normal operation | A path every PR goes through |
+| `conditional` | You hit it under certain conditions | Occurs with a specific input, state or permission | Goes through only for a specific role or trigger |
+| `rare` | You hit it only when conditions coincide | Occurs only with a coincidence of several conditions, a race, or a combination with external failures | Goes through only on exceptional paths such as aborts and retries |
 
-## 3. Spec の指摘の目安
+## 3. Guide for Spec findings
 
-要件・技術設計・テスト設計の指摘は、実行で確かめられないので、同じ 4 項目を Spec 用の目安で付ける。
-影響は「この記述のまま作ったら何が起きるか」、頻度は「この記述を読んで実装する人が毎回引っかかるか」で決める。
+Findings on requirements, technical design and test design cannot be confirmed by running, so set the same four items by the guide for the Spec.
+Decide the impact by "what happens if it is built from this statement as is", and the frequency by "does everyone who implements from this statement trip on it every time".
 
-| 影響 | 判定の問い | 例 |
+| Impact | Question to ask | Examples |
 | --- | --- | --- |
-| `critical` | この記述のまま作ると、誤ったものが作られ、作った後も誤りに気づけない | 誤った受入基準・業務ルール、権限やデータの範囲の誤り、要件と設計の矛盾で片方が誤っている、P0 のユースケースのテスト設計の欠落 |
-| `major` | 読み手が迷うか手戻りが出るが、正本をたどれば正しく作れる | 曖昧な語（「適切に」など）、ユースケースとテスト設計の対応づけの漏れ、経緯や履歴の混入（SSOT 原則の違反）、例外・境界の書き漏れ |
-| `minor` | 作るものに影響しない | 機械的に導ける情報のずれ、表現の重複・言い回し、書式 |
+| `critical` | If built from this statement as is, the wrong thing is built, and the error cannot be noticed even afterwards | Wrong acceptance criteria or business rules, wrong permission or data scope, a contradiction between requirements and design where one is wrong, missing test design for a P0 use case |
+| `major` | Readers hesitate or rework occurs, but it can be built correctly by tracing the source of truth | Ambiguous words ("appropriately", "適切に" and so on), missing mapping between use cases and test design, background or history mixed in (SSoT principle violation), missing exceptions or boundaries |
+| `minor` | It does not affect what is built | Discrepancies in information that can be derived mechanically, duplicated or awkward wording, formatting |
 
-| 頻度 | 判定の問い | 例 |
+| Frequency | Question to ask | Examples |
 | --- | --- | --- |
-| `always` | この記述を読んで実装する人が毎回引っかかる | 主要なユースケースの振る舞い、誰もが読む章（概要・データの形・API の contract） |
-| `conditional` | 特定の機能・改修・入力を扱うときだけ引っかかる | 特定の画面や API の項目、特定のエラーケース |
-| `rare` | 読まれる工程がほとんど想定されない | 補足、例外の経路の説明、参考情報 |
+| `always` | Everyone who implements from this statement trips on it every time | Behavior of a main use case, chapters everyone reads (overview, data shape, API contract) |
+| `conditional` | People trip on it only when handling a specific feature, modification or input | Items of a specific screen or API, a specific error case |
+| `rare` | Hardly any phase is expected to read it | Supplementary notes, explanations of exceptional paths, reference information |
 
-## 4. テストとコードの担当（`test-reviewer`・`code-reviewer`）の追加の決まり
+## 4. Additional rules for the test and code roles (`test-reviewer`, `code-reviewer`)
 
-- **処置が `fix` に当たりうる指摘は、実行して確かめる（確信の段階 4 以上）。** 次の 3 つを付ける。
-  - **再現の手順**: そのまま実行できるコマンド（一時的に置いたテストやスクリプトがあれば、その全文も）
-  - **意図した出力**: 正しく実装されていれば出るはずの結果
-  - **実際の出力**: 実行して得た結果（実行できなかったときは、予想される結果とその理由）
-- **実行する場所**: 自分の作業ツリー（`isolation: worktree`）で、依頼のコミットに `git checkout --detach <SHA>` で切り替えてから実行する。
-  呼び出し元は、その手順をもう一度実行して確かめる。作業ツリーを分けられないとき（Codex、作業ツリーを分けずに動く
-  agent teams のメンバー）は、シェルを読み取りにだけ使い、手順を書いて実行は呼び出し元に任せる。呼び出し元は、
-  レビューするコミットから作った使い捨ての作業ツリーで実行する。
-- **実行で確かめられなかった `fix` の指摘は `unconfirmed` になる。** 終わりの条件に数えられず、別に並べられる。
-  確かめられないと分かっていても、指摘として出してよい。
-- 次のものは指摘に含めない。必要なら「気づき」に 1 行で書く。
-  - 書き方・命名・構造の好み
-  - 将来の変更で初めて問題になるリスク（いまのコードとテストでは失敗を示せないもの）
-- 要件や設計との食い違いを見つけたときは、§3 の目安で書き、再現の手順の代わりに食い違う Spec の箇所を `ファイル:行` で示す。
+- **Confirm findings whose disposition could be `fix` by running (confidence level 4 or higher).** Attach these three.
+  - **Reproduction steps**: commands that can be run as is (including the full text of any test or script you placed temporarily)
+  - **Intended output**: the result that should appear if it were implemented correctly
+  - **Actual output**: the result you got by running (if you could not run it, the expected result and the reason)
+- **Where to run**: in your own worktree (`isolation: worktree`), after switching to the commit in the request with `git checkout --detach <SHA>`.
+  The caller runs the steps once more to confirm. When worktrees cannot be separated (Codex, or members of agent teams
+  that work without separate worktrees), use the shell only for reading, write the steps, and leave running them to the caller. The caller runs them in a
+  disposable worktree made from the commit under review.
+- **A `fix` finding that could not be confirmed by running becomes `unconfirmed`.** It does not count toward the exit conditions and is listed separately.
+  You may still submit it as a finding even if you know it cannot be confirmed.
+- Do not include the following in findings. If needed, write one line in "Observations".
+  - Preferences on style, naming or structure
+  - Risks that become a problem only with a future change (those for which you cannot show a failure with the current code and tests)
+- When you find a discrepancy with the requirements or design, write it by the guide in §3, and show the conflicting place in the Spec as `file:line` instead of reproduction steps.
 
-## 5. 報告の形
+## 5. Shape of the report
 
 ```markdown
-## 指摘
+## Findings
 
-### <ID>: <一行の要約>
-- 発生条件: ...
-- 頻度: always | conditional | rare（セキュリティの観点では書かない）
-- 影響: critical | major | minor — <判定の理由>
-- 影響先: ...
-- 確信の段階: 1〜5（根拠: `ファイル:行`）
-- 再現の手順・意図した出力・実際の出力（テストとコードの担当の `fix` に当たりうる指摘）
-- 直し方の案: ...
+### <ID>: <one-line summary>
+- Trigger: ...
+- Frequency: always | conditional | rare (omit for the security aspect)
+- Impact: critical | major | minor — <reason for the judgment>
+- Affected parties: ...
+- Confidence level: 1-5 (grounds: `file:line`)
+- Reproduction steps, intended output, actual output (for test and code role findings that could be `fix`)
+- Proposed fix: ...
 
-## 確かめて問題が無かったもの
-- <対象>: <理由>
+## Checked and found no problem
+- <target>: <reason>
 
-## 気づき
-- <プロセス上の課題、指摘に含めなかったもの。無ければ「なし」>
+## Observations
+- <Process problems, and what you did not include in findings. "None" if there are none>
 
-指摘 ID: <ID>, <ID>
+Finding IDs: <ID>, <ID>
 ```
 
-- ID は `R<ラウンド>-<担当>-<連番>`（例: `R2-security-1`）。担当とラウンドは依頼文に書かれている。
-  ラウンドの無いレビュー（Phase 1a・1b・2.5）は `<Phase>-<担当>-<連番>`（例: `1a-requirements-1`）。
-- **最後の行は `指摘 ID:` の一覧にする。** 指摘が無ければ `指摘 ID: なし`。英語の報告では `Finding IDs:` と `Finding IDs: none`。呼び出し元はこの行を読んで、
-  指摘が記録から漏れていないかを確かめる。
+- IDs are `R<round>-<role>-<number>` (e.g. `R2-security-1`). The role and round are in the request.
+  Reviews without rounds (Phases 1a, 1b and 2.5) use `<Phase>-<role>-<number>` (e.g. `1a-requirements-1`).
+- **Make the last line the list `Finding IDs:`** (`指摘 ID:` in Japanese documents). If there are no findings, write `Finding IDs: none` (`指摘 ID: なし` in Japanese documents). The caller reads this line
+  to confirm that no finding is missing from the records.

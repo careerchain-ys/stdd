@@ -1,30 +1,32 @@
 ---
 name: e2e-testing
 description: |-
-  E2Eテストの作成・実行ガイドライン。Playwrightベストプラクティス、Locator選択、Web First Assertions、フレーキーテスト対策を提供。「E2Eテスト」「Playwright」「テスト作成」「E2Eテスト実行」「GitHub Actions」に関する作業で使用。
+  Guidelines for creating and running E2E tests. Provides Playwright best practices, Locator selection, Web First Assertions, and countermeasures for flaky tests.
+when_to_use: |-
+  When working on E2E tests: "E2E test", "Playwright", "write tests", "run E2E tests", "GitHub Actions", 「E2Eテスト」「テスト作成」「E2Eテスト実行」.
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob
 ---
 
-# E2Eテスト作成・実行スキル
+# E2E test creation and execution skill
 
-対象プロジェクトにおけるPlaywright E2Eテストの作成・実行ガイド。
+A guide to creating and running Playwright E2E tests in the target project.
 
 ## Quick Start
 
-### 1. テストファイルの配置
+### 1. Where to put test files
 
-`.stdd.config.yml` の各 `apps[]` ごとにサブディレクトリを分けて配置する（`apps[].id` をディレクトリ名に用いる）。
+Use a separate subdirectory for each `apps[]` in `.stdd.config.yml` (use `apps[].id` as the directory name).
 
 ```
 e2e/tests/
-├── <apps[].id>/       # 各 apps[] の E2Eテスト（apps[] の数だけ繰り返す）
+├── <apps[].id>/       # E2E tests of each apps[] (repeat for every apps[])
 │   └── *.spec.ts
 └── ...
 ```
 
-### 2. 基本的なテスト構造
+### 2. Basic test structure
 
-対象アプリのベースURLは `.stdd.config.yml` の `apps[].port` から組み立てる（`http://localhost:<apps[].port>`）。ハードコードしないこと。
+Build the target app's base URL from `apps[].port` in `.stdd.config.yml` (`http://localhost:<apps[].port>`). Do not hard-code it.
 
 ```typescript
 import {
@@ -33,147 +35,147 @@ import {
   loginWithCredentials,
 } from '../../fixtures/<apps[].id>/test-fixtures';
 
-test.describe('機能名', () => {
-  test('テストケース名', async ({ page, testUser }) => {
-    // 認証が必要な場合はUIからログイン
+test.describe('Feature name', () => {
+  test('test case name', async ({ page, testUser }) => {
+    // Log in from the UI when authentication is needed
     await loginWithCredentials(page, testUser.email, testUser.password);
 
-    // テスト実行（ベースURLは apps[].port から組み立てる）
+    // Run the test (build the base URL from apps[].port)
     await page.goto(`http://localhost:${process.env.PORT}/dashboard`);
     await expect(
-      page.getByRole('heading', { name: 'ダッシュボード' }),
+      page.getByRole('heading', { name: 'Dashboard' }),
     ).toBeVisible();
   });
 });
 ```
 
-### 3. テスト実行（ローカル）
+### 3. Run tests (local)
 
 ```bash
 cd e2e
 npx playwright test tests/<apps[].id>/login.spec.ts --headed
 ```
 
-## Locator選択の優先順位
+## Locator selection priority
 
-ユーザーが実際に見たり操作する「レンダリングされた出力」をテスト対象にする。
+Test the "rendered output" that users actually see and operate.
 
-| 優先度 | Locator               | 用途                                 | 例                                          |
-| ------ | --------------------- | ------------------------------------ | ------------------------------------------- |
-| 1      | `getByRole`           | ボタン、リンク、見出し、フォーム要素 | `getByRole('button', { name: 'ログイン' })` |
-| 2      | `getByLabel`          | フォーム入力欄（label紐づき）        | `getByLabel('メールアドレス')`              |
-| 3      | `getByPlaceholder`    | プレースホルダーがある入力欄         | `getByPlaceholder('example@email.com')`     |
-| 4      | `getByText`           | 静的テキストコンテンツ               | `getByText('登録完了しました')`             |
-| 5      | `getByTestId`         | 上記で特定できない場合の最終手段     | `getByTestId('submit-button')`              |
-| ❌     | `locator('selector')` | **避ける**: CSSセレクタやXPath       | `locator('input[type="email"]')`            |
+| Priority | Locator               | Use                                       | Example                                   |
+| -------- | --------------------- | ----------------------------------------- | ----------------------------------------- |
+| 1        | `getByRole`           | Buttons, links, headings, form elements   | `getByRole('button', { name: 'Log in' })` |
+| 2        | `getByLabel`          | Form inputs (associated with a label)     | `getByLabel('Email address')`             |
+| 3        | `getByPlaceholder`    | Inputs with a placeholder                 | `getByPlaceholder('example@email.com')`   |
+| 4        | `getByText`           | Static text content                       | `getByText('Registration complete')`      |
+| 5        | `getByTestId`         | Last resort when none of the above works  | `getByTestId('submit-button')`            |
+| ❌       | `locator('selector')` | **Avoid**: CSS selectors and XPath        | `locator('input[type="email"]')`          |
 
-### 良い例と悪い例
+### Good and bad examples
 
 ```typescript
-// ✅ 良い例: アクセシビリティlocatorを使用
-await page.getByRole('button', { name: 'ログイン' }).click();
-await page.getByLabel('メールアドレス').fill('test@example.com');
+// ✅ Good: use accessibility locators
+await page.getByRole('button', { name: 'Log in' }).click();
+await page.getByLabel('Email address').fill('test@example.com');
 await expect(
-  page.getByRole('heading', { name: 'ダッシュボード' }),
+  page.getByRole('heading', { name: 'Dashboard' }),
 ).toBeVisible();
 
-// ❌ 悪い例: CSSセレクタを使用
+// ❌ Bad: use CSS selectors
 await page.locator('button[type="submit"]').click();
 await page.locator('input[type="email"]').fill('test@example.com');
-await expect(page.locator('h1')).toContainText('ダッシュボード');
+await expect(page.locator('h1')).toContainText('Dashboard');
 ```
 
-## Web First Assertions（自動リトライ）
+## Web First Assertions (auto-retry)
 
-Playwrightの自動リトライ機能を持つアサーションを使う（描画の遅れで落ちるのを防ぐため）。
+Use Playwright assertions that retry automatically (to avoid failures caused by rendering delays).
 
 ```typescript
-// ✅ 良い例: Web First Assertions（自動リトライ）
-await expect(page.getByText('ログイン完了')).toBeVisible();
-await expect(page.getByRole('button', { name: '送信' })).toBeEnabled();
+// ✅ Good: Web First Assertions (auto-retry)
+await expect(page.getByText('Login complete')).toBeVisible();
+await expect(page.getByRole('button', { name: 'Submit' })).toBeEnabled();
 await expect(page).toHaveURL('/dashboard');
 
-// ❌ 悪い例: 非リトライアサーション
-expect(await page.getByText('ログイン完了').isVisible()).toBe(true);
+// ❌ Bad: non-retrying assertion
+expect(await page.getByText('Login complete').isVisible()).toBe(true);
 ```
 
-**主要アサーション**:
+**Main assertions**:
 
-- `toBeVisible()` / `toBeHidden()` - 表示/非表示
-- `toBeEnabled()` / `toBeDisabled()` - 有効/無効
-- `toHaveText()` / `toContainText()` - テキスト内容
-- `toHaveURL()` - ページURL
-- `toHaveValue()` - 入力値
+- `toBeVisible()` / `toBeHidden()` - visible/hidden
+- `toBeEnabled()` / `toBeDisabled()` - enabled/disabled
+- `toHaveText()` / `toContainText()` - text content
+- `toHaveURL()` - page URL
+- `toHaveValue()` - input value
 
-## 手動の待機を避ける
+## Avoid manual waits
 
 ```typescript
-// ✅ 良い例: 条件ベースの待機
-await page.getByRole('button', { name: '送信' }).click();
-await expect(page.getByText('送信完了')).toBeVisible();
+// ✅ Good: condition-based wait
+await page.getByRole('button', { name: 'Submit' }).click();
+await expect(page.getByText('Submission complete')).toBeVisible();
 await page.waitForURL('/success');
 
-// ❌ 悪い例: 固定時間の待機
-await page.waitForTimeout(2000); // 禁止！
+// ❌ Bad: fixed-time wait
+await page.waitForTimeout(2000); // Prohibited
 ```
 
-## テストの独立性
+## Test independence
 
-各テストは他のテストに依存せず、単独で実行できるようにする。
+Make each test runnable on its own, without depending on other tests.
 
-1. **テスト間でデータを共有しない**
-2. **テストごとに必要なセットアップを行う**
-3. **テスト後のクリーンアップ**
+1. **Do not share data between tests**
+2. **Do the necessary setup in each test**
+3. **Clean up after the test**
 
 ```typescript
-test('ユーザー情報を更新できる', async ({ page, testUser }) => {
-  // このテスト用にログイン
+test('can update user information', async ({ page, testUser }) => {
+  // Log in for this test
   await loginWithCredentials(page, testUser.email, testUser.password);
 
-  // テスト実行
+  // Run the test
   await page.goto('/profile');
   // ...
 });
 ```
 
-## 並列実行時のテスト間干渉対策（必須）
+## Preventing interference between tests in parallel runs (required)
 
-⚠️ **対象プロジェクトのE2Eは `playwright.config.ts` で `fullyParallel: true` + 複数workerで動作する**。具体的には:
+⚠️ **E2E in the target project runs with `fullyParallel: true` + multiple workers in `playwright.config.ts`**. Specifically:
 
-- 同じspecファイル内のテストはデフォルトで並列実行される
-- specファイル間も並列実行される
-- 各テストは別 worker（別 OS process）で実行される
+- Tests in the same spec file run in parallel by default
+- Spec files also run in parallel with each other
+- Each test runs in a separate worker (a separate OS process)
 
-つまり、別 spec が同時並行で **同じテーブル** を insert/update/delete する。これを考慮しないテストは「単独実行ではpass、CI実行で再現するflaky」になる。
+In other words, different specs insert/update/delete **the same tables** at the same time. Tests that ignore this become flaky tests that pass when run alone and fail when run in CI.
 
-### 干渉が起きやすい代表ケース
+### Typical cases where interference occurs
 
-| ケース                                                   | 何が起こるか                                                         | 対策                                                                |
-| -------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `agents.select('id').limit(1)` で seed agent を取得      | 並行 spec が agents を insert/delete → 取得結果が不安定              | 専用 agent を beforeAll で **新規作成** して isolation              |
-| `getByTestId('listing-card').first()` で先頭カードを操作 | 並行 spec が新規 record を insert → 「先頭」が他 spec のものに変わる | `.filter({ hasText: '専用prefix' })` で**特定のレコード**を選ぶ     |
-| 共有 seed user (`test@example.com`) を使う複数テスト     | 同 user の `saved_*` テーブル状態がテスト間で引きずる                | `mode: 'serial'` + `beforeEach` で関連テーブル clear                |
-| `from('agents').delete()`（user_id 等の限定なし）        | 他 spec のテストデータも消える                                       | `.eq('user_id', ...)` または `.in('id', createdIds)` で限定する |
-| spec内テストが共有テーブルを操作                         | 同 spec 内のテスト同士で順序依存                                     | spec全体を `mode: 'serial'` 化                                      |
+| Case                                                              | What happens                                                                           | Countermeasure                                                           |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Getting a seed agent with `agents.select('id').limit(1)`          | A parallel spec inserts/deletes agents → the result is unstable                        | **Create** a dedicated agent in beforeAll for isolation                  |
+| Operating the first card with `getByTestId('listing-card').first()` | A parallel spec inserts a new record → the "first" one becomes another spec's        | Select a **specific record** with `.filter({ hasText: 'dedicated prefix' })` |
+| Several tests using the shared seed user (`test@example.com`)     | The state of the same user's `saved_*` tables carries over between tests               | `mode: 'serial'` + clear the related tables in `beforeEach`              |
+| `from('agents').delete()` (not limited by user_id etc.)           | Other specs' test data is deleted too                                                  | Limit with `.eq('user_id', ...)` or `.in('id', createdIds)`              |
+| Tests in a spec operating on shared tables                        | Order dependence between tests in the same spec                                        | Make the whole spec `mode: 'serial'`                                     |
 
-### 必須ルール
+### Required rules
 
-#### 1. 共有テーブル（agents/opportunities/applies/saved\_\* 等）は専用 prefix で完全分離
+#### 1. Fully separate shared tables (agents/opportunities/applies/saved\_\* etc.) with a dedicated prefix
 
 ```typescript
-// ❌ 悪い例: seed agent をそのまま借りる
+// ❌ Bad: borrow the seed agent as is
 const { data: agents } = await supabase.from('agents').select('id').limit(1);
 const agentId = agents[0].id;
 
-// ✅ 良い例: spec 専用 prefix で新規作成し、cleanup で完全削除
+// ✅ Good: create one with a spec-specific prefix and delete it completely in cleanup
 const PREFIX = 'E2E_<spec_name>_';
 let testAgentId: string;
 test.beforeAll(async () => {
   const { data: agent } = await supabase
     .from('agents')
     .insert({
-      name: `${PREFIX}専用エージェント`,
-      organization: `${PREFIX}テスト会社`,
+      name: `${PREFIX}dedicated agent`,
+      organization: `${PREFIX}test company`,
       // ...
     })
     .select('id')
@@ -185,15 +187,15 @@ test.afterAll(async () => {
 });
 ```
 
-#### 2. spec内で複数テストが共有リソースを操作する場合は `mode: 'serial'`
+#### 2. Use `mode: 'serial'` when several tests in a spec operate on shared resources
 
 ```typescript
-test.describe('機能名', () => {
-  // beforeAllで作成した opportunity/agent を複数テストで共有 → serial 必須
+test.describe('Feature name', () => {
+  // Several tests share the opportunity/agent created in beforeAll → serial required
   test.describe.configure({ mode: 'serial' });
 
   test.beforeAll(async () => {
-    /* 共有データ投入 */
+    /* insert shared data */
   });
   test.afterAll(async () => {
     /* cleanup */
@@ -208,106 +210,106 @@ test.describe('機能名', () => {
 });
 ```
 
-`mode: 'serial'` を入れる判断基準:
+Criteria for adding `mode: 'serial'`:
 
-- spec内に `test.beforeAll` で共有データを投入している
-- 各テストが共通の seed user / 同一 opportunity / 同一 agent を操作する
-- spec内テスト間で **テスト1の状態がテスト2に影響する**ロジックがある
+- The spec inserts shared data in `test.beforeAll`
+- The tests operate on a common seed user / the same opportunity / the same agent
+- The spec has logic where **the state of test 1 affects test 2**
 
-#### 3. 「先頭/末尾」依存ロケータを避ける
+#### 3. Avoid locators that depend on "first/last"
 
 ```typescript
-// ❌ 悪い例: 並行 spec が新規record を insert すると先頭が変わる
+// ❌ Bad: the first one changes when a parallel spec inserts a new record
 const card = page.getByTestId('listing-card').first();
 
-// ✅ 良い例: 特定のテキスト/属性で限定
+// ✅ Good: narrow down by specific text/attributes
 const card = page
   .getByTestId('listing-card')
-  .filter({ hasText: 'E2E_専用エージェント' })
+  .filter({ hasText: 'E2E_dedicated agent' })
   .first();
 
-// ✅ 良い例: 「特定のbadge等を持つカード」で限定（共有seed userを使うケース）
+// ✅ Good: narrow down to "a card with a specific badge etc." (when using a shared seed user)
 const cardWithEvaluation = page
   .getByTestId('listing-card')
   .filter({ has: page.getByTestId('agent-evaluation-overall') })
   .first();
 ```
 
-#### 4. delete 操作は ID/user_id で限定
+#### 4. Limit delete operations by ID/user_id
 
 ```typescript
-// ❌ 危険: 他 spec のデータも消す可能性
+// ❌ Dangerous: may delete other specs' data too
 await supabase.from('agents').delete();
-await supabase.from('skills').delete().neq('user_id', SEED_USER_ID); // SEED以外を全削除
+await supabase.from('skills').delete().neq('user_id', SEED_USER_ID); // Deletes everything except SEED
 
-// ✅ 安全: 自分が作成したIDだけ削除
+// ✅ Safe: delete only the IDs you created
 await supabase.from('agents').delete().in('id', createdAgentIds);
 await supabase.from('skills').delete().eq('user_id', testUser.id);
 ```
 
-#### 5. flaky の根本対応 vs retry 対応
+#### 5. Fixing the root cause of flakiness vs retrying
 
-`playwright.config.ts` の `retries: 1` は**最後の防衛線**であり、それで吸収できる前提でテストを書かない:
+`retries: 1` in `playwright.config.ts` is the **last line of defense**. Do not write tests on the assumption that it will absorb failures:
 
-- **まず spec 構造（serial mode + isolation）で根本対応**
-- どうしても消し切れない並列 dev-server 遅延等のみ retry に任せる
-- flaky を直した後は、`--workers=2` の全テスト実行を 1 回通して再現しないことを確認する（単独 spec 実行や `--workers=1` では flaky 再現しないことが多い）
+- **First fix the root cause through the spec structure (serial mode + isolation)**
+- Leave to retry only what cannot be eliminated, such as dev-server delays under parallel load
+- After fixing a flaky test, run all tests once with `--workers=2` and confirm that it does not recur (running a single spec or `--workers=1` often does not reproduce flakiness)
 
-### 検証手順（テスト追加・修正後）
+### Verification steps (after adding or fixing tests)
 
 ```bash
-# 1. DBリセット（実際のコマンドは .stdd.config.yml の commands.db_reset に従う）
+# 1. DB reset (the actual command follows commands.db_reset in .stdd.config.yml)
 <commands.db_reset>
 
-# 2. 全テスト並列実行（flakyの再現条件）。--project は対象 apps[].id を指定
+# 2. Run all tests in parallel (the condition that reproduces flakiness). Set --project to the target apps[].id
 cd e2e && npx playwright test --project=<apps[].id>
 
-# 3. 失敗があれば --workers=1 で再実行し、flaky vs 真の bug を切り分け
+# 3. If anything fails, re-run with --workers=1 to tell flaky tests from real bugs
 cd e2e && npx playwright test --project=<apps[].id> --workers=1
 ```
 
-`workers=1` で pass するが `workers=2` で fail → 並列干渉のflaky → 上記ルールで対応。
-`workers=1` でも fail → 真のbug or テストロジックの問題。
+Passes with `workers=1` but fails with `workers=2` → flaky from parallel interference → apply the rules above.
+Fails with `workers=1` too → a real bug or a problem in the test logic.
 
-## 複数カードから特定要素を選択
+## Selecting a specific element among several cards
 
-**問題のあるパターン**:
+**Problematic pattern**:
 
 ```typescript
-// ❌ 悪い例: .first()/.last()で間接的に選択
-await page.getByRole('button', { name: '依頼主評価' }).first().click();
-// → 最初のボタンが別のカードのボタンかもしれない
+// ❌ Bad: select indirectly with .first()/.last()
+await page.getByRole('button', { name: 'Rate client' }).first().click();
+// → The first button may belong to another card
 ```
 
-**推奨される方法**:
+**Recommended approach**:
 
 ```typescript
-// ✅ 良い例: data-testidでカードを特定
+// ✅ Good: identify the card by data-testid
 const projectCard = page.locator('[data-testid="project-card"]').filter({
-  hasText: '完了プロジェクト',
+  hasText: 'Completed project',
 });
-await projectCard.getByRole('button', { name: '依頼主評価' }).click();
+await projectCard.getByRole('button', { name: 'Rate client' }).click();
 ```
 
-## フレーキーテストへの対処
+## Dealing with flaky tests
 
-| 原因               | 対策                               |
-| ------------------ | ---------------------------------- |
-| 不安定なlocator    | アクセシビリティlocatorに変更      |
-| ネットワークの遅延 | Web First Assertionsで自動リトライ |
-| 固定時間の待機     | 条件ベースの待機に変更             |
-| テスト間の依存     | テストを独立させる                 |
+| Cause                    | Countermeasure                       |
+| ------------------------ | ------------------------------------ |
+| Unstable locator         | Change to an accessibility locator   |
+| Network delay            | Auto-retry with Web First Assertions |
+| Fixed-time wait          | Change to a condition-based wait     |
+| Dependence between tests | Make the tests independent           |
 
-**デバッグ方法**:
+**How to debug**:
 
 ```bash
 npx playwright test --trace on
 npx playwright show-report
 ```
 
-## 認証が必要なテスト
+## Tests that need authentication
 
-新規登録/ログイン導線のテスト以外では、対象アプリのログインヘルパー（例: `loginWithCredentials`）を使う。
+Except in tests of the sign-up/login flow, use the target app's login helper (e.g. `loginWithCredentials`).
 
 ```typescript
 import {
@@ -315,83 +317,83 @@ import {
   loginWithCredentials,
 } from '../../fixtures/<apps[].id>/test-fixtures';
 
-test('認証が必要な機能のテスト', async ({ page, testUser }) => {
+test('test of a feature that needs authentication', async ({ page, testUser }) => {
   await loginWithCredentials(page, testUser.email, testUser.password);
   // ...
 });
 ```
 
-**例外**: 新規登録機能やログイン機能自体をテストする場合は直接テスト。
+**Exception**: when testing the sign-up or login feature itself, test it directly.
 
 ---
 
-## E2Eテスト実行（ローカルworktree環境）
+## Running E2E tests (local worktree environment)
 
-devcontainer内のworktree環境でE2Eテストを実行する手順。
+Steps for running E2E tests in a worktree environment inside a devcontainer.
 
-### 前提条件
+### Prerequisites
 
-- worktreeが作成済み（`./scripts/create-worktree.sh -b claude/<name> -i <id>`）
-- devcontainerが起動済み（`devcontainer up --workspace-folder ... --override-config ...`）
+- The worktree has been created (`./scripts/create-worktree.sh -b claude/<name> -i <id>`)
+- The devcontainer is running (`devcontainer up --workspace-folder ... --override-config ...`)
 
-### セットアップ手順
+### Setup
 
 ```bash
-# 変数定義（IDはworktreeのインスタンスID）
+# Define variables (the ID is the worktree's instance ID)
 WT_ID=2
 WF=/path/to/worktree-$WT_ID
 OC=$WF/.devcontainer/devcontainer.override.json
 
-# 1. DBリセット（テストデータ投入）。実際のコマンドは .stdd.config.yml の commands.db_reset に従う
+# 1. DB reset (load test data). The actual command follows commands.db_reset in .stdd.config.yml
 devcontainer exec --workspace-folder $WF --override-config $OC \
   bash -c "cd /workspace/supabase && <commands.db_reset>"
 
-# 2. Playwrightブラウザインストール（chromiumのみで十分）
-# ※ e2eの依存パッケージはルートのnpm install（workspaces）で一括インストール済み
+# 2. Install the Playwright browser (chromium alone is enough)
+# Note: e2e dependencies are already installed by npm install at the root (workspaces)
 devcontainer exec --workspace-folder $WF --override-config $OC \
   bash -c "cd /workspace/e2e && npx playwright install --with-deps chromium"
 ```
 
-### テスト実行
+### Run tests
 
 ```bash
-# 各アプリの E2Eテスト（--project には対象 apps[].id を指定。apps[] の数だけ繰り返す）
+# E2E tests of each app (set --project to the target apps[].id; repeat for every apps[])
 devcontainer exec --workspace-folder $WF --override-config $OC \
   bash -c "cd /workspace/e2e && npx playwright test --project=<apps[].id>"
 
-# 特定テストファイルのみ
+# A specific test file only
 devcontainer exec --workspace-folder $WF --override-config $OC \
   bash -c "cd /workspace/e2e && npx playwright test tests/<apps[].id>/login.spec.ts"
 ```
 
-### 注意事項
+### Notes
 
-- e2e/.env.localはworktree作成スクリプトがポート番号を自動調整済み
-- devcontainerの`postStartCommand`で各 `apps[]` は自動起動される（`SKIP_EMAIL_SEND=true` が設定された状態で起動される）
-- Supabaseもdevcontainer起動時に自動起動される
+- The worktree creation script has already adjusted the port numbers in e2e/.env.local
+- The devcontainer's `postStartCommand` starts each `apps[]` automatically (with `SKIP_EMAIL_SEND=true` set)
+- Supabase also starts automatically when the devcontainer starts
 
 ---
 
-## E2Eテスト実行（GitHub Actions経由）
+## Running E2E tests (through GitHub Actions)
 
-Claude Code上でE2Eテストの実行を指示された場合、以下の手順に従う。
+When told to run E2E tests on Claude Code, follow these steps.
 
-### 実行手順
+### Steps
 
-1. **テスト実行用ブランチを作成してpush**
+1. **Create a branch for the test run and push it**
 
-   各アプリについて、対象の `apps[].id`（`.stdd.config.yml`）をブランチ名・ワークフロー名に用いる（apps[] の数だけ繰り返す）。
+   For each app, use the target `apps[].id` (`.stdd.config.yml`) in the branch name and workflow name (repeat for every apps[]).
 
    ```bash
-   # 対象アプリ（<apps[].id>）のE2Eテスト
+   # E2E tests of the target app (<apps[].id>)
    git checkout -b claude/execute-<apps[].id>-e2e/[change_name]
    git push -u origin claude/execute-<apps[].id>-e2e/[change_name]
    ```
 
-2. **ワークフローが自動実行される**
+2. **The workflow runs automatically**
    - `claude/execute-<apps[].id>-e2e/**` → `e2e-<apps[].id>.yml`
 
-3. **結果を確認**
+3. **Check the results**
 
    ```bash
    git fetch origin
@@ -400,11 +402,11 @@ Claude Code上でE2Eテストの実行を指示された場合、以下の手順
    cat test-output.log
    ```
 
-4. **結果に応じた対応**
-   - **成功**: 作業完了、元のブランチに戻る
-   - **失敗**: `test-output.log`で確認し、修正後に再実行
+4. **Act on the results**
+   - **Success**: the work is done; return to the original branch
+   - **Failure**: check `test-output.log`, fix, and run again
 
-### result.json の構造
+### Structure of result.json
 
 ```json
 {
@@ -415,14 +417,14 @@ Claude Code上でE2Eテストの実行を指示された場合、以下の手順
 }
 ```
 
-### 注意事項
+### Notes
 
-- テスト実行には5〜15分程度かかる
-- 結果ブランチが作成されるまでポーリングが必要
+- A test run takes about 5-15 minutes
+- Polling is needed until the results branch is created
 
 ---
 
-## 参考リンク
+## Reference links
 
 - [Playwright Best Practices](https://playwright.dev/docs/best-practices)
 - [Playwright Locators](https://playwright.dev/docs/locators)

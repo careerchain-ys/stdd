@@ -1,53 +1,53 @@
-# ユースケース → 画面の起こし方
+# How to derive screens from use cases
 
-REQUIREMENTS.md のユースケース（振る舞い＋受入基準）から WF にすべき画面を導くための手順。
+Steps for deriving the screens to make into WF from the use cases (behavior + acceptance criteria) in REQUIREMENTS.md.
 
-## 1. ユースケースの振る舞い（手順）を「画面」に割り当てる
+## 1. Assign the use case behavior (steps) to "screens"
 
-各ユースケースの振る舞い（手順）を読み、**ユーザーが何かを見る / 操作する単位**で画面を切る。
+Read the behavior (steps) of each use case and divide screens by **the unit in which the user sees / operates something**.
 
-例（一覧 → 詳細 → 申込のユースケース）:
+Example (a use case of list → detail → application):
 
-| 振る舞いの手順 | 画面 |
+| Behavior step | Screen |
 | -------------- | ---- |
-| 一覧を検索・絞り込みする | 一覧画面（検索条件 + 結果テーブル/カード） |
-| 1 件を選んで詳細を見る | 詳細画面 |
-| 申込フォームを入力して送信する | 申込フォーム（モーダル or 専用画面） |
-| 送信完了を確認する | 完了画面 / トースト |
+| Search and filter the list | List screen (search conditions + result table/cards) |
+| Select 1 item and view its details | Detail screen |
+| Fill in and submit the application form | Application form (modal or dedicated screen) |
+| Confirm that submission is complete | Completion screen / toast |
 
-- 1 ユースケースが複数画面にまたがる、複数ユースケースが 1 画面を共有する、どちらもある。
-- 重複を避けるため、**先に全ユースケースを通して画面の集合を作ってから** WF 化する。
+- One use case can span multiple screens, and multiple use cases can share 1 screen.
+- To avoid duplication, **go through all use cases and build the set of screens first**, and then make the WF.
 
-## 2. 各画面の「状態」を決める
+## 2. Decide the "states" of each screen
 
-P0 / P1 のユースケースで、受入基準（EARS）の「エラー時（IF）」や「空・境界（WHERE）」に出てくる状態を WF にする。
+For P0 / P1 use cases, make WF for the states that appear in the "on error (IF)" and "empty / boundary (WHERE)" parts of the acceptance criteria (EARS).
 
-| 状態 | 作るべきか | クラス例 |
+| State | Whether to make it | Example classes |
 | ---- | ---------- | -------- |
-| 通常（データあり） | 必須 | `wf-table` / `wf-grid` / `wf-card` |
-| 空（0 件 / 未登録） | 一覧・ダッシュボードでは必須 | `wf-empty` |
-| エラー（入力不正・取得失敗） | フォーム・主要操作では必須 | `wf-error` / `wf-empty`（取得失敗メッセージ） |
-| ローディング | 任意（必要なら注記で代替） | `wf-note` で「読込中スケルトン」と明記 |
+| Normal (with data) | Required | `wf-table` / `wf-grid` / `wf-card` |
+| Empty (0 items / nothing registered) | Required for lists and dashboards | `wf-empty` |
+| Error (invalid input, fetch failure) | Required for forms and main operations | `wf-error` / `wf-empty` (fetch failure message) |
+| Loading | Optional (a note can substitute if needed) | State "loading skeleton" with `wf-note` |
 
-状態違いは別ファイルにする（例: `list.html`, `list-empty.html`）か、1 画面内に注記（`wf-note`）で併記する。
+Make state variations separate files (e.g. `list.html`, `list-empty.html`), or show them together in 1 screen with notes (`wf-note`).
 
-## 3. レイアウトの型を選ぶ
+## 3. Choose a layout pattern
 
-| 画面タイプ | 骨格 |
+| Screen type | Skeleton |
 | ---------- | ---- |
-| toC 一覧（検索 + カード） | `wf-header` → `wf-main`（`wf-search` + `wf-grid` + `wf-pagination`） |
-| toB 管理一覧（検索 + テーブル） | `wf-header` → `wf-body`（`wf-sidebar` + `wf-main`: `wf-search` + `wf-toolbar` + `wf-table` + `wf-pagination`） |
-| フォーム / 詳細編集 | `wf-form(--2col)` + `wf-field` + フッターに `wf-button--primary` |
-| ステータス管理（カンバン） | `wf-kanban--3` + `wf-kanban__col` + `wf-card` |
-| 確認 / 申込ダイアログ | `wf-modal`（`wf-modal__head/body/foot`） |
+| toC list (search + cards) | `wf-header` → `wf-main` (`wf-search` + `wf-grid` + `wf-pagination`) |
+| toB admin list (search + table) | `wf-header` → `wf-body` (`wf-sidebar` + `wf-main`: `wf-search` + `wf-toolbar` + `wf-table` + `wf-pagination`) |
+| Form / detail editing | `wf-form(--2col)` + `wf-field` + `wf-button--primary` in the footer |
+| Status management (kanban) | `wf-kanban--3` + `wf-kanban__col` + `wf-card` |
+| Confirmation / application dialog | `wf-modal` (`wf-modal__head/body/foot`) |
 
-## 4. 文言は TECH_DESIGN.md の画面項目定義 / REQUIREMENTS.md から取る
+## 4. Take text from the screen items in TECH_DESIGN.md / REQUIREMENTS.md
 
-- フォーム項目名・必須/任意・選択肢は `TECH_DESIGN.md` の画面項目定義セクション（`docs.lineup: layered` では `SCREEN_DESIGN.md` の画面項目定義と文言・状態カタログ。画面 feature にあれば）が出所（なければ REQUIREMENTS.md の表示要素から）。
-- ボタン文言・タブ名・空状態メッセージは REQUIREMENTS.md のユースケース（振る舞い / 受入基準）から拾う。
-- **想像で増やさない**。Spec にない項目・ボタンを WF に足すと、WF が Spec を上書きしてしまい SSOT が壊れる。足したくなったら先に REQUIREMENTS.md を更新する。
+- The source for form item names, required/optional and options is the screen items section of `TECH_DESIGN.md` (with `docs.lineup: layered`, the screen items and the text and state catalog of `SCREEN_DESIGN.md`; if the screen feature has one). Otherwise, take them from the display elements in REQUIREMENTS.md.
+- Take button text, tab names and empty-state messages from the use cases (behavior / acceptance criteria) in REQUIREMENTS.md.
+- **Do not add things from imagination.** If you add items or buttons to the WF that are not in the Spec, the WF overrides the Spec and breaks the SSoT. When you want to add something, update REQUIREMENTS.md first.
 
-## 5. index と REQUIREMENTS のリンクを最後に整える
+## 5. Finish by arranging the index and the REQUIREMENTS link
 
-- `index.html` に全画面・全状態を列挙。
-- REQUIREMENTS.md「2.4 UI/UX・画面」から `./wireframes/index.html` を指し、各画面の要点（タイトル・主要ボタン・表示要素）をテキストでも残す（HTML を開けない読者・差分レビュー用）。
+- List all screens and all states in `index.html`.
+- Point to `./wireframes/index.html` from "2.4 UI/UX and screens" in REQUIREMENTS.md, and also keep the key points of each screen (title, main buttons, display elements) as text (for readers who cannot open HTML and for diff reviews).

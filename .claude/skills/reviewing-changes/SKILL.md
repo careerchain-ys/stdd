@@ -1,126 +1,126 @@
 ---
 name: reviewing-changes
 description: |-
-  PR を作る前に、差分に応じて reviewer を起動してレビューを回し、指摘を台帳に記録して直す。処置は指摘の 4 項目（発生条件・頻度・影響・影響先）からスクリプトが決め、PR 作成の直前に 3 条件のゲートを通す。PR 番号を渡せば作成済みの PR にも使える。
+  Before creating a PR, launches reviewers according to the diff, runs review rounds, records findings in a ledger and fixes them. A script decides the disposition from the four items of each finding (trigger, frequency, impact, affected parties), and a gate with three conditions is passed right before the PR is created. Given a PR number, it also works on an existing PR.
 when_to_use: |-
-  実装を終えて PR を作る前（auto-implement の Phase 3・4）。「レビューして」「PR の前にレビューを回して」「PR #123 をレビューして」「マージ前チェック」と依頼されたとき。
+  After finishing the implementation and before creating a PR (Phases 3 and 4 of auto-implement). When asked "review this", "run a review before the PR", "review PR #123", "pre-merge check", 「レビューして」「PR の前にレビューを回して」「PR #123 をレビューして」「マージ前チェック」.
 allowed-tools: Bash, Read, Grep, Glob, Agent
 ---
 
-# PR 前レビュー
+# Pre-PR review
 
-PR を作る**前に**、差分をレビューし、指摘を直してから PR を作る。考え方と、取り込まなかったものは
-STDD 方法論の `packages/core/docs/review-process.md` を参照。
+**Before** creating a PR, review the diff and fix the findings, then create the PR. For the reasoning, and for what was not adopted, see
+`packages/core/docs/review-process.md` in the STDD methodology.
 
-- `<skill-dir>` はこの skill のディレクトリ（Claude は `.claude/skills/reviewing-changes`、Codex は `.agents/skills/reviewing-changes`）。
-- 台帳と担当の決定、処置の導出、ゲートは `<skill-dir>/scripts/review-ledger.sh` が受け持つ（`--help` で一覧）。
-  台帳は作業ツリーの外に置かれ、コミットには入らない。
-- **作成済みの PR をレビューするとき**は、PR のブランチの作業ツリーで同じ手順を使う（`gh pr checkout <番号>`）。
-  直したら push し、`create-pr` §5 の工程テレメトリを投稿し直す。
+- `<skill-dir>` is this skill's directory (`.claude/skills/reviewing-changes` for Claude, `.agents/skills/reviewing-changes` for Codex).
+- `<skill-dir>/scripts/review-ledger.sh` handles the ledger, role selection, disposition derivation and the gate (`--help` lists the commands).
+  The ledger is kept outside the worktree and is not part of any commit.
+- **To review an existing PR**, use the same procedure in a worktree of the PR's branch (`gh pr checkout <number>`).
+  After fixing, push and post the process telemetry of `create-pr` §5 again.
 
-## 1. 情報を 1 回だけ集める
+## 1. Collect the information once
 
-担当ごとに集め直させず、メインのセッションが 1 回だけ集めて全担当に配る。
+Do not make each role collect it again; the main session collects it once and hands it to all roles.
 
 ```bash
-git fetch origin <primary_branch>    # .stdd.config.yml の project.primary_branch
+git fetch origin <primary_branch>    # project.primary_branch in .stdd.config.yml
 git log --oneline origin/<primary_branch>...HEAD
 git diff --stat origin/<primary_branch>...HEAD
 bash .claude/hooks/trace-audit.sh --changed $(git diff --name-only origin/<primary_branch>...HEAD)
 ```
 
-集めるもの: 変更したファイル、紐づく要件・設計の ID と Spec のパス、作業ツリーのパス。
-書いたときの判断の理由は渡さない（書いた側と同じ見方でしか確かめられなくなる）。
+What to collect: the changed files, the linked requirement and design IDs and Spec paths, and the worktree path.
+Do not pass on the reasons for the decisions made while writing (the reviewer would then check only from the same viewpoint as the writer).
 
-## 2. ラウンドを始める
+## 2. Start a round
 
-変更をすべてコミットしてから始める。レビューは、始めた時点のコミットに対して行う。
-
-```bash
-bash <skill-dir>/scripts/review-ledger.sh round start --independent <yes|no> [--skip <担当>=<理由>] [--add <担当>]
-bash <create-pr>/scripts/pr-telemetry.sh mark review start   # create-pr skill のディレクトリ。工程の所要の記録
-```
-
-- 起動する担当は差分から決まる（条件は `.stdd.config.yml` の `review.triggers`）。起動しない担当と理由も台帳に残る。
-  直前の工程で同じ文書を承認済みなら `--skip requirements=Phase 1a で承認済み` のように理由を付けて外す。
-- 担当と agent の対応は `round start` の出力に出る。`code-reviewer` は 3 つの観点（規約と品質・性能とエラー処理・
-  セキュリティ）に分けて起動する。セキュリティは `code-reviewer` のセキュリティの観点が受け持つ。
-- **並列が既定**: 互いの結果を必要としないので、起動する担当はすべて同時に起動する。agent teams を使うか subagent にするかは
-  `auto-implement` の `scripts/review-runner.sh` で決める（`skill-and-agent.md` §2）。名前は agent の名前で始める
-  （例: `code-reviewer-security`）。
-- **独立レビュー（推奨）**: 別のモデル（別のエージェントの CLI など）でレビューできる環境なら、少なくとも 1 担当を
-  別のモデルで回し、`--independent yes` にする。できなければ同じモデルで回し、`--independent no` を記録する。
-
-## 3. 依頼する
-
-各担当に、1 の情報と、担当の観点 1 つと、報告の書式 [references/reporting.md](references/reporting.md) のパスを渡す。
-ほかの観点は見ないよう伝える。
-
-## 4. 報告を台帳に記録する
-
-報告を受け取るたびに、報告をファイルに保存して末尾の ID の一覧を記録する。
+Commit all changes before starting. The review targets the commit at the time the round starts.
 
 ```bash
-bash <skill-dir>/scripts/review-ledger.sh report --role <担当> --file <報告のファイル>
+bash <skill-dir>/scripts/review-ledger.sh round start --independent <yes|no> [--skip <role>=<reason>] [--add <role>]
+bash <create-pr>/scripts/pr-telemetry.sh mark review start   # directory of the create-pr skill. Records the time spent in the phase
 ```
 
-指摘ごとに、**現物で裏を取ってから**台帳に載せる（`ファイル:行` が実在し、書かれた状態になっているか）。
+- The diff decides which roles to launch (the conditions are `review.triggers` in `.stdd.config.yml`). Roles not launched and the reasons also stay in the ledger.
+  If the same document was already approved in the preceding phase, exclude the role with a reason, such as `--skip requirements="approved in Phase 1a"`.
+- The output of `round start` shows which agent each role maps to. Launch `code-reviewer` split into three aspects (conventions and quality, performance and error handling,
+  security). The security aspect of `code-reviewer` covers security.
+- **Parallel by default**: the roles do not need each other's results, so launch all of them at the same time. Decide between agent teams and subagents with
+  `scripts/review-runner.sh` of `auto-implement` (`skill-and-agent.md` §2). Start names with the agent name
+  (e.g. `code-reviewer-security`).
+- **Independent review (recommended)**: if your environment can review with another model (such as another agent's CLI), run at least one role with
+  another model and set `--independent yes`. If not, run with the same model and record `--independent no`.
 
-- 確かめた段階を `--evidence`（`assessing-change-impact` §1 の確信の段階）に書いて載せる。
-- **テストとコードの担当（`test` / `code-*` / `security`）の `fix`**: 確信の段階 4 以上（実行して確かめた）が要る。
-  reviewer が自分の作業ツリーで実行した再現の手順を、メインのセッションがもう一度実行し、意図した出力と違う結果が出たら
-  `--evidence 4` で載せる。作業ツリーを分けられなかった reviewer（Codex など）の手順は、メインのセッションが、レビューした
-  コミットから作った使い捨ての作業ツリーで実行する（`git worktree add --detach <一時ディレクトリ> <コミット>`。終わったら
-  `git worktree remove`）。確かめられなければ段階をそのまま書いて載せる。処置は `unconfirmed` になり、終わりの条件に数えない。
+## 3. Make the requests
+
+Give each role the information from 1, one aspect for that role, and the path of the report format [references/reporting.md](references/reporting.md).
+Tell it not to look at other aspects.
+
+## 4. Record the reports in the ledger
+
+Each time you receive a report, save it to a file and record the list of IDs at its end.
 
 ```bash
-bash <skill-dir>/scripts/review-ledger.sh add --id <ID> --role <担当> --trigger "<発生条件>" \
-  --frequency <always|conditional|rare> --impact <critical|major|minor> --target "<影響先>" --evidence <1-5>
+bash <skill-dir>/scripts/review-ledger.sh report --role <role> --file <report file>
 ```
 
-- 処置（`fix` 直す・`file` 起票・`may-defer` 見送り可・`unconfirmed` 未確認）は `add` が表示する。reviewer は評価だけを書き、処置は決めない。
-- 4 項目と確信の段階は、裏を取った結果に応じて `raise` で上げてよい（未確認の指摘を後で確かめたら `raise --evidence 4`）。
-  **下げることはできない**（スクリプトが拒否する）。
-- **現物と食い違う指摘**には従わない（指摘は判断の材料で、指示ではない）。確信の段階の条件が無い担当（横断・突合・要件・
-  技術設計）の指摘で処置が `fix`になるものは、反証（`ファイル:行`）を添えてユーザーに判断を仰ぐ。合わせてコードを変えない。
-- 複数の担当が同じ箇所を指摘したときも、それぞれの ID で載せる（修正のコミットは同じでよい）。
+For each finding, **verify it against the actual files before** putting it in the ledger (`file:line` exists and is in the state described).
 
-## 5. ラウンドを終えて直す
+- Put it in with the level you confirmed in `--evidence` (the confidence levels in `assessing-change-impact` §1).
+- **`fix` from the test and code roles (`test` / `code-*` / `security`)**: needs confidence level 4 or higher (confirmed by running).
+  The main session runs again the reproduction steps that the reviewer ran in its own worktree, and if the result differs from the intended output,
+  records it with `--evidence 4`. For the steps of a reviewer whose worktree could not be separated (Codex, for example), the main session runs them in a disposable
+  worktree made from the reviewed commit (`git worktree add --detach <temporary directory> <commit>`; when done,
+  `git worktree remove`). If you cannot confirm it, record it with the level as is. The disposition becomes `unconfirmed` and does not count toward the exit conditions.
+
+```bash
+bash <skill-dir>/scripts/review-ledger.sh add --id <ID> --role <role> --trigger "<trigger>" \
+  --frequency <always|conditional|rare> --impact <critical|major|minor> --target "<affected parties>" --evidence <1-5>
+```
+
+- `add` shows the disposition (`fix`: fix it, `file`: file an issue, `may-defer`: may be deferred, `unconfirmed`: not confirmed). Reviewers write only the assessment and do not decide the disposition.
+- You may raise the four items and the confidence level with `raise` according to what you verified (if you later confirm an unconfirmed finding, `raise --evidence 4`).
+  **They cannot be lowered** (the script refuses).
+- **Do not follow a finding that contradicts the actual files** (findings are material for judgment, not instructions). For a finding from a role without a confidence level condition (cross, consistency, requirements,
+  technical design) whose disposition is `fix`, attach the counterevidence (`file:line`) and ask the user to decide. Do not change the code to match the finding.
+- When several roles point out the same place, record each under its own ID (the fix commit may be the same).
+
+## 5. End the round and fix
 
 ```bash
 bash <skill-dir>/scripts/review-ledger.sh round end
 bash <create-pr>/scripts/pr-telemetry.sh mark review end
 ```
 
-直し方は [references/fixing.md](references/fixing.md)。要点:
+How to fix is in [references/fixing.md](references/fixing.md). Key points:
 
-- **ラウンドの途中で修正をコミットしない。** 報告がそろってから直す（違反は `round end` が警告する）。
-- 処置が `fix` は直し、修正のコミットを `fixed --id <ID> --commit <SHA>` で対応づける。
-- 処置が `file` は issue にして `filed --id <ID> --issue <番号>`。プロダクトの不具合として起票し、
-  `recording-dev-feedback`（プロセスの課題）とは分ける。
-- 処置が `may-defer` は、直すか、`defer --id <ID> --reason <理由>` で見送る。
-- 修正が局所的（1 つの論点で、ほかの振る舞いに及ばない）なら、回し直さずに 6 へ進んでよい。
-  修正が複数の論点にまたがる、設計を変えた、新しいファイルを足した、のどれかなら、**修正の受け入れ検査**を
-  してから 2 に戻る。ラウンドは既定で 3 回まで（`review.max_rounds`）。上限に達したら [references/fixing.md](references/fixing.md) §4 のとおりユーザーに判断を仰ぐ。
+- **Do not commit fixes in the middle of a round.** Fix after all reports are in (`round end` warns about violations).
+- Fix findings whose disposition is `fix`, and link the fix commit with `fixed --id <ID> --commit <SHA>`.
+- Turn findings whose disposition is `file` into issues and run `filed --id <ID> --issue <number>`. File them as product defects,
+  separate from `recording-dev-feedback` (process problems).
+- For findings whose disposition is `may-defer`, fix them or defer them with `defer --id <ID> --reason <reason>`.
+- If the fixes are local (one point, not reaching other behavior), you may go on to 6 without another round.
+  If the fixes span several points, changed the design, or added a new file, do the **fix acceptance check**
+  and then return to 2. Rounds are limited to 3 by default (`review.max_rounds`). At the limit, ask the user to decide as described in [references/fixing.md](references/fixing.md) §4.
 
-## 6. ゲートを通して PR を作る
+## 6. Pass the gate and create the PR
 
 ```bash
-bash <skill-dir>/scripts/review-ledger.sh gate      # 3 条件。満たさなければ不合格の理由と対処を表示する
-bash <skill-dir>/scripts/review-ledger.sh summary   # PR の備考に貼る
+bash <skill-dir>/scripts/review-ledger.sh gate      # three conditions. If not met, shows why it failed and what to do
+bash <skill-dir>/scripts/review-ledger.sh summary   # paste into the PR's Notes
 ```
 
-不合格なら、表示された対処に従ってから再実行する。合格したら `create-pr` で PR を作る。
-フック `review-gate.sh` が `gh pr create` の直前に同じゲートを呼ぶ（強さは `workflow.enforce_review_gate`）。
-テストと機械検査の結果はゲートの条件にしない（CI に任せる）。
+If it fails, follow the action shown and run it again. When it passes, create the PR with `create-pr`.
+The hook `review-gate.sh` calls the same gate right before `gh pr create` (its strength is `workflow.enforce_review_gate`).
+Results of tests and mechanical checks are not gate conditions (leave them to CI).
 
-## 緊急モード
+## Emergency mode
 
-緊急モードのブランチ（`choosing-work-mode`）では、ラウンドを省くか 1 回で打ち切ってよく、ゲートの不合格は警告にとどまる。
-省いた範囲は PR 本文の「緊急モード」（英語では Emergency mode）の節に書く。
+On a branch in emergency mode (`choosing-work-mode`), you may skip rounds or stop after one, and a gate failure is only a warning.
+Write the scope you skipped in the "Emergency mode" section of the PR body ("緊急モード" in Japanese documents).
 
-## やらないこと
+## What not to do
 
-- reviewer に処置や重大度（Critical / Major / Minor）を書かせない。
-- 処置の表を文書や依頼文に書き写さない（正本は `review-ledger.sh`。`review-ledger.sh table` で表示できる）。
-- 未確認の指摘を `fix` として数えない。直すと決めたら、先に実行で確かめる。
+- Do not have reviewers write a disposition or a severity (Critical / Major / Minor).
+- Do not copy the disposition table into documents or requests (the source of truth is `review-ledger.sh`; `review-ledger.sh table` shows it).
+- Do not count an unconfirmed finding as `fix`. If you decide to fix it, first confirm it by running.

@@ -47,7 +47,7 @@ warn() { echo "dev-feedback: $*" >&2; }
 
 [ -n "$CMD" ] || die "specify a command (--help lists them)"
 case "$REPO" in --*) die "pass owner/name to --repo: $REPO" ;; esac
-# gh は GH_REPO を全サブコマンド（gh api の {owner}/{repo} を含む）で解決に使う
+# gh uses GH_REPO to resolve the repository in every subcommand (including {owner}/{repo} in gh api)
 [ -n "$REPO" ] && export GH_REPO="$REPO"
 
 if [ -z "$ROOT" ]; then
@@ -56,7 +56,7 @@ fi
 CONFIG="$ROOT/.stdd.config.yml"
 
 # ---------------------------------------------------------------------------
-# .stdd.config.yml の feedback ブロック（外部依存なしのパーサ）
+# feedback block of .stdd.config.yml (parser without external dependencies)
 # ---------------------------------------------------------------------------
 config_block() {
     [ -f "$CONFIG" ] || return 0
@@ -67,7 +67,7 @@ config_block() {
 }
 FB_BLOCK="$(config_block feedback)"
 
-# ブロック内の leaf キーの値。引用符を外し、引用符で囲まれていない値の行末コメントを除く。
+# Value of a leaf key in the block. Removes quotes, and removes the trailing comment of an unquoted value.
 cfg() {
     local v
     v=$(printf '%s\n' "$FB_BLOCK" | awk -v k="$1:" '
@@ -92,7 +92,7 @@ RECUR_HIGH=$(cfg recurrence_to_high 2)
 
 CATEGORY_KEYS="spec-format skill agent automation flow coding-rules other"
 TRUSTED='"OWNER","MEMBER","COLLABORATOR"'
-# GitHub に残す文の言語（project.language）。読むときは、言語を切り替えた後も数え落とさないよう日英の両方を受け付ける
+# Language of the text left on GitHub (project.language). When reading, both Japanese and English are accepted so that nothing is missed after the language is switched
 DOC_LANG=$(FB_BLOCK=$(config_block project) cfg language ja)
 RECUR_JA="再発 —"; RECUR_EN="Recurrence —"
 STALE_JA="見送り —"; STALE_EN="Deferred —"
@@ -103,10 +103,10 @@ if [ "$DOC_LANG" = en ]; then
 else
     RECUR_PREFIX="$RECUR_JA"; STALE_PREFIX="$STALE_JA"
 fi
-# 日本語の文と英語の文から、project.language のほうを選ぶ
+# Choose the Japanese or the English text according to project.language
 t() { if [ "$DOC_LANG" = en ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 SEP=$(printf '\037')
-# 行内の区切り。タブは空白として扱われ、空の欄が詰められてしまうので使わない
+# Separator within a line. Tab is not used, because it is treated as whitespace and empty fields would collapse
 FS1=$(printf '\036')
 
 if [ ! -f "$CONFIG" ]; then
@@ -126,7 +126,7 @@ require_gh() {
 }
 
 # ---------------------------------------------------------------------------
-# 工程テレメトリの記録（pr-telemetry.sh と同じ置き場・同じ形式）
+# Process telemetry records (same location and format as pr-telemetry.sh)
 #   <epoch>\t<kind>\t<arg>
 # ---------------------------------------------------------------------------
 events_file() {
@@ -144,7 +144,7 @@ record_event() {
 }
 
 # ---------------------------------------------------------------------------
-# ラベル
+# Labels
 # ---------------------------------------------------------------------------
 category_desc() {
     case "$1" in
@@ -158,7 +158,7 @@ category_desc() {
     esac
 }
 
-# name<TAB>color<TAB>description（GitHub の説明は 100 文字まで）
+# name<TAB>color<TAB>description (GitHub limits descriptions to 100 characters)
 label_defs() {
     printf '%s\t%s\t%s\n' "$L_BASE" "5319e7" "$(t "開発フィードバック（プロセス上の課題）。open は未反映を表す" "Development feedback (process problem). Open means not yet addressed")"
     printf '%s\t%s\t%s\n' "$L_HIGH" "b60205" "$(t "次の作業単位に入る前に。後から直すコストが跳ね上がるもの" "Before the next unit of work. Fixing it later costs far more")"
@@ -180,7 +180,7 @@ cmd_setup() {
     if [ "$(printf '%s\n' "$existing" | grep -c .)" -ge 1000 ]; then
         die "there are 1000 or more labels, so the list may be truncated"
     fi
-    # stdin はヒアドキュメントなので、ループ内の gh には </dev/null を渡す
+    # stdin is the heredoc, so gh in the loop gets </dev/null
     while IFS="$(printf '\t')" read -r name color desc; do
         [ -n "$name" ] || continue
         if printf '%s\n' "$existing" | grep -qxF "$name"; then
@@ -218,10 +218,10 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# 起票
+# Filing
 # ---------------------------------------------------------------------------
 
-# このブランチから起票した issue の番号（GitHub 上の本文の発生源と、手元の記録の和集合）
+# Numbers of the issues filed from this branch (union of the source in the issue bodies on GitHub and the local records)
 filed_numbers() {
     local branch="$1" f
     {
@@ -235,7 +235,7 @@ filed_numbers() {
     } | grep -E '^[0-9]+$' | sort -u
 }
 
-# 本文に無い見出しを並べる: $1 = 本文のファイル, $2 = | 区切りの見出し
+# List the headings missing from the body: $1 = body file, $2 = headings separated by |
 missing_headings() {
     local h out="" IFS='|'
     for h in $2; do grep -qxF -- "$h" "$1" || out="$out${out:+, }$h"; done
@@ -309,10 +309,10 @@ cmd_file() {
 }
 
 # ---------------------------------------------------------------------------
-# 再発
+# Recurrence
 # ---------------------------------------------------------------------------
 
-# issue の要約: state<TAB>stateReason<TAB>labels(SEP 区切り)<TAB>再発数<TAB>最後の見送りコメントの epoch
+# Issue summary: state<TAB>stateReason<TAB>labels (separated by SEP)<TAB>recurrences<TAB>epoch of the last deferral comment
 issue_summary() {
     gh issue view "$1" --json state,stateReason,labels,comments --jq "
         [ .state, (.stateReason // \"\"),
@@ -329,7 +329,7 @@ last_reopen_epoch() {
 
 has_label() { case "$SEP$1$SEP" in *"$SEP$2$SEP"*) return 0 ;; esac; return 1; }
 
-# medium → high（付けてから外す。途中で失敗しても優先度が 0 個にならない順）
+# medium → high (add first, then remove, so that a failure midway does not leave the issue without a priority)
 do_promote() {
     local n="$1"
     gh issue edit "$n" --add-label "$L_HIGH" >/dev/null || { warn "#$n: cannot add $L_HIGH"; return 1; }
@@ -389,7 +389,7 @@ EOF
         fi
     fi
 
-    # 投稿後に数え直す（自分のコメントが信頼できる投稿者として数えられるかは GitHub 側が決める）
+    # Count again after posting (GitHub decides whether your own comment counts as one from a trusted author)
     s=$(issue_summary "$n") || { warn "cannot get #$n again, so the promotion check is skipped"; return 0; }
     IFS="$FS1" read -r state reason labels recur stale_at <<EOF
 $s
@@ -422,10 +422,10 @@ cmd_triage() {
 }
 
 # ---------------------------------------------------------------------------
-# 監査・見送り・昇格
+# Audit, deferral, promotion
 # ---------------------------------------------------------------------------
 
-# 見送りしてはいけない理由（参照元・担当者）。空なら見送ってよい。
+# Reason why the issue must not be deferred (references, assignees). If empty, it may be deferred.
 stale_blocker() {
     local n="$1" assignees="$2" refs
     [ "$assignees" -gt 0 ] && { echo "has an assignee"; return; }
@@ -438,7 +438,7 @@ stale_blocker() {
     fi
 }
 
-# open issue の一覧: number<TAB>title<TAB>labels<TAB>assignees<TAB>updatedAt(epoch)<TAB>再発数
+# List of open issues: number<TAB>title<TAB>labels<TAB>assignees<TAB>updatedAt (epoch)<TAB>recurrences
 open_issues() {
     gh issue list --label "$L_BASE" --state open --limit 1000 \
         --json number,title,labels,assignees,updatedAt,comments --jq "

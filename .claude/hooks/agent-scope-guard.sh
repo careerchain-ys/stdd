@@ -1,43 +1,43 @@
 #!/bin/bash
-# PreToolUse Hook: レビューする subagent が、レビューされる作業ツリーを書き換えないことを確かめる。
-# 登録: Claude は Edit / Write / MultiEdit / NotebookEdit と Bash（settings.json）、
-#       Codex は apply_patch|Edit|Write と Bash（.codex/hooks.json）。
+# PreToolUse Hook: checks that a reviewing subagent does not modify the worktree under review.
+# Registered for: Claude: Edit / Write / MultiEdit / NotebookEdit and Bash (settings.json);
+#       Codex: apply_patch|Edit|Write and Bash (.codex/hooks.json).
 #
-# 規律（agents/*-reviewer.md）:
-#   - reviewer（requirements-reviewer / tech-specs-reviewer / test-reviewer / code-reviewer）は、レビューされる作業ツリーを書き換えない。
-#     書いた本人とは別の目で見る役割なので、指摘は結果として返し、直すのは呼び出し元に任せる。
-#   - code-reviewer / test-reviewer は、自分の作業ツリー（isolation: worktree）でテストや再現のスクリプトを実行してよい。
-#   tools の指定だけでは Bash 経由の書き込みを防げないため、ここで確かめる（方針は docs/discipline-automation.md §3.1）。
+# Discipline (agents/*-reviewer.md):
+#   - A reviewer (requirements-reviewer / tech-specs-reviewer / test-reviewer / code-reviewer) does not modify the worktree
+#     under review. Its role is to look with different eyes from the author, so it returns findings as its result and leaves the fixes to the caller.
+#   - code-reviewer / test-reviewer may run tests and reproduction scripts in their own worktree (isolation: worktree).
+#   The tools setting alone cannot prevent writes through Bash, so they are checked here (policy: docs/discipline-automation.md §3.1).
 #
-# 判定:
-#   - 対象は subagent の呼び出しだけ（入力に agent_id があるもの）。メインのエージェントは通す。
-#     agent_type が上の 4 種のどれか、またはその名前に「-」と続けたもの（agent teams のメンバーに付ける
-#     code-reviewer-security など）でなければ通す（qa-engineer などは対象外）。
-#   - 「分離されている」とは、subagent の cwd（入力の .cwd）の git toplevel が、レビューされる作業ツリー
-#     （CLAUDE_PROJECT_DIR の toplevel）と違うこと。
-#   - 分離されているとき:
-#       Bash は通す。
-#       書き込みは、書き込み先の git toplevel がレビューされる作業ツリーと同じときだけ違反。
-#       まだ無いファイルは、存在する最も近い親ディレクトリで判定する。Claude の worktree は .claude/worktrees/ の下、
-#       つまりレビューされる作業ツリーのパスの中にできるので、パスの前方一致では判定しない。
-#   - 分離されていないとき、または CLAUDE_PROJECT_DIR が無いとき（Codex など）は、読み取りのみに制限する:
-#       書き込みは宛先を問わず違反。
-#       Bash は 1 回の呼び出しで 1 コマンドだけを許す。連結・パイプ・リダイレクト・置換・改行を含めば違反。
-#       残った 1 コマンドが読み取りの許可一覧（下の is_read_only_command）に一致しなければ違反。
-#       前方一致で許すと、連結や書き込み用のオプションで抜けられるため、完全一致で判定する。
+# Decision:
+#   - Only subagent calls are checked (input with agent_id). The main agent passes.
+#     A call passes unless agent_type is one of the four above, or one of those names followed by "-" and more (such as
+#     code-reviewer-security, given to agent teams members). qa-engineer and others are out of scope.
+#   - "Isolated" means that the git toplevel of the subagent cwd (.cwd in the input) differs from the worktree under review
+#     (the toplevel of CLAUDE_PROJECT_DIR).
+#   - When isolated:
+#       Bash passes.
+#       A write is a violation only if the git toplevel of its target is the worktree under review.
+#       For a file that does not exist yet, the nearest existing parent directory decides. Claude creates worktrees under
+#       .claude/worktrees/, inside the path of the worktree under review, so a path prefix match is not used.
+#   - When not isolated, or when CLAUDE_PROJECT_DIR is not set (Codex and others), only reading is allowed:
+#       A write is a violation wherever it goes.
+#       Bash may run only one command per call. Chaining, pipes, redirects, substitutions, or newlines are a violation.
+#       The one remaining command is a violation if it does not match the read-only allowlist (is_read_only_command below).
+#       A prefix match would let chaining and write options through, so the whole command is checked.
 #
-# 強さ: .stdd.config.yml の workflow.enforce_agent_scope = off | warn（既定）| block。
-#   warn は違反を文脈に知らせるだけで、操作は止めない。block は拒否する。
-#   設定はレビューされる作業ツリーのものを読む（無ければ cwd の作業ツリーのもの）。
-# 失敗時: 設定が無い・jq が無い・入力が読めないときは通す（フックの故障で作業を止めない）。
+# Strength: workflow.enforce_agent_scope in .stdd.config.yml = off | warn (default) | block.
+#   warn only reports the violation in the context and does not stop the operation. block denies it.
+#   The setting is read from the worktree under review (or from the worktree of cwd if there is none).
+# On failure: passes if there is no config, no jq, or the input cannot be read (a broken hook does not stop work).
 #
-# 限界:
-#   - 分離されたシェルから、絶対パスでレビューされる作業ツリーを書き換えることは防げない（コマンドの字面を解釈しない）。
-#     統合のときに、メインのセッションが git status --porcelain と HEAD が変わっていないことを確かめて検出する
-#     （auto-implement の phases.md「reviewer の使い方」）。
-#   - 名前を付けて起動した subagent・agent teams のメンバーは、agent_type に付けた名前が入ることがある。
-#     reviewer に名前を付けるときは agent の名前で始める（auto-implement の phases.md「起動の仕方」）。
-#   - シンボリックリンクの先は追わない（読み取りのみの判定では字面で判定する）。
+# Limitations:
+#   - It cannot prevent an isolated shell from modifying the worktree under review through an absolute path (command text is not interpreted).
+#     At integration, the main session detects this by checking that git status --porcelain and HEAD have not changed
+#     (auto-implement phases.md "How to use reviewers").
+#   - For a subagent started with a name, or an agent teams member, agent_type may contain the given name.
+#     When you name a reviewer, start the name with the agent name (auto-implement phases.md "How to launch").
+#   - Symbolic links are not followed (the read-only decision uses the literal text).
 
 command -v jq >/dev/null 2>&1 || exit 0
 hook_input=$(cat)
@@ -72,7 +72,7 @@ CONFIG=""
 [ -z "$CONFIG" ] && [ -f "$CWD_TOP/.stdd.config.yml" ] && CONFIG="$CWD_TOP/.stdd.config.yml"
 [ -n "$CONFIG" ] || exit 0
 
-# --- .stdd.config.yml パーサ（外部依存なし。spec-first-check.sh と同じ流儀） ---
+# --- .stdd.config.yml parser (no external dependencies; same approach as spec-first-check.sh) ---
 
 yaml_scalar() {
     awk -v sec="$1:" -v k="$2:" '
@@ -100,9 +100,9 @@ case "$MODE" in
     *) MODE=warn ;;
 esac
 
-# --- パスの扱い ---
+# --- Path handling ---
 
-# 字面で正規化する（. と .. を畳む。シンボリックリンクは追わない）
+# Normalize literally (collapse . and ..; symbolic links are not followed)
 normalize_abs() {
     local p="$1" out="" seg
     local IFS='/'
@@ -116,7 +116,7 @@ normalize_abs() {
     printf '%s' "${out:-/}"
 }
 
-# --- 違反の通知 ---
+# --- Reporting violations ---
 
 violation() {
     local reason="STDD agent-scope: $1"
@@ -130,7 +130,7 @@ violation() {
     exit 0
 }
 
-# --- 書き込みの判定 ---
+# --- Checking writes ---
 
 check_write_target() {
     local p="$1" abs
@@ -140,7 +140,7 @@ check_write_target() {
     esac
     abs=$(normalize_abs "$abs")
     if [ "$ISOLATED" = 1 ]; then
-        # まだ無いファイルは、存在する最も近い親ディレクトリで判定する
+        # For a file that does not exist yet, the nearest existing parent directory decides
         local d="$abs" top
         [ -d "$d" ] || d=$(dirname "$d")
         while [ ! -d "$d" ] && [ "$d" != "/" ]; do d=$(dirname "$d"); done
@@ -174,9 +174,9 @@ EOF
     *) exit 0 ;;
 esac
 
-# --- Bash の判定 ---
+# --- Checking Bash ---
 
-# 分離されていれば通す（自分の作業ツリーでテストや再現を実行する。限界はヘッダーのコメント）
+# If isolated, pass (tests and reproductions run in its own worktree; see the limitations in the header comment)
 [ "$ISOLATED" = 1 ] && exit 0
 
 CMD=$(jqr '.tool_input.command')
@@ -184,8 +184,8 @@ CMD=$(jqr '.tool_input.command')
 
 READ_ONLY_HINT="You are not in a separate worktree, so you can run only one read-only command per call (ls / cat / head / tail / wc / grep / rg / find / pwd, git log / show / diff / status / blame / ls-files / rev-parse / grep, bash .claude/hooks/trace-audit.sh). Edit files with Edit / Write."
 
-# シェルの制御文字（連結・パイプ・リダイレクト・置換・グループ・行継続・改行）
-# （$ は展開につながる形だけを拒否する。正規表現の行末の $ は通す）
+# Shell control characters (chaining, pipes, redirects, substitutions, groups, line continuation, newlines)
+# ($ is denied only in forms that lead to an expansion. A $ at the end of a regular expression passes)
 case "$CMD" in
     *';'*|*'&'*|*'|'*|*'>'*|*'<'*|*'`'*|*'$('*|*'${'*|*'$'[A-Za-z_0-9@*#?!-]*|*'('*|*')'*|*'{'*|*'}'*|*'\'*)
         violation "The shell command from $AGENT_TYPE contains chaining, a pipe, a redirect, or a substitution ($CMD). $READ_ONLY_HINT" ;;
@@ -196,8 +196,8 @@ case "$CMD" in
     *"$NL"*) violation "The shell command from $AGENT_TYPE has multiple lines. $READ_ONLY_HINT" ;;
 esac
 
-# 読み取りの許可一覧。1 語目（と git はサブコマンド）で決め、書き込みや外部コマンドの起動につながる
-# オプションを個別に拒否する。
+# Read-only allowlist. The first word (and the subcommand for git) decides, and options that lead to writing or to
+# starting an external command are denied individually.
 is_read_only_command() {
     # shellcheck disable=SC2086
     set -- $1

@@ -38,7 +38,7 @@
 set -u
 
 # ---------------------------------------------------------------------------
-# 引数
+# Arguments
 # ---------------------------------------------------------------------------
 MODE="audit"      # audit | impact | changed
 ROOT=""
@@ -50,7 +50,7 @@ while [ $# -gt 0 ]; do
         --changed) MODE="changed"; shift ;;
         --root)    ROOT="$2"; shift 2 ;;
         --help|-h)
-            sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'
             exit 0 ;;
         *) ARGS+=("$1"); shift ;;
     esac
@@ -67,10 +67,10 @@ if [ ! -f "$CONFIG" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# .stdd.config.yml パーサ（外部依存なし・traceability ブロックに特化）
+# .stdd.config.yml parser (no external dependencies; specific to the traceability block)
 # ---------------------------------------------------------------------------
 
-# traceability: 直下（インデントされた行）のブロックだけを抜き出す
+# Extract only the block (indented lines) directly under traceability:
 config_block() {
     awk '
         /^[^[:space:]]/ { inblk = ($1 == "traceability:") }
@@ -86,14 +86,14 @@ strip_quotes() {
     printf '%s' "$v"
 }
 
-# ブロック内の leaf キーのスカラー値（キー名はブロック内で一意な前提）
+# Scalar value of a leaf key in the block (assumes key names are unique in the block)
 block_scalar() {
     printf '%s\n' "$BLOCK" | awk -v k="$1:" '
         $1 == k { sub(/^[[:space:]]*[^:]*:[[:space:]]*/, ""); print; exit }
     '
 }
 
-# ブロック内の list キーの項目（"- item" 形式）
+# Items of a list key in the block ("- item" form)
 block_list() {
     printf '%s\n' "$BLOCK" | awk -v k="$1:" '
         $1 == k { inlist = 1; next }
@@ -120,35 +120,35 @@ if [ "$ENABLED" = "false" ]; then
     exit 0
 fi
 
-# ID トークン（抽出用）: 接頭辞 ＋ -<feature>-NN（AC は末尾に -k を許す）
+# ID token (for extraction): prefix + -<feature>-NN (AC may end with -k)
 ID_TOKEN="($UCP|$FLP|$ACP)-[a-z0-9]+-[0-9]+(-[0-9]+)?"
 
-# テストタグ・実装注釈の既定パターン（設定があれば上書き）
+# Default patterns for test tags and implementation annotations (settings override them)
 : "${TEST_RE:=\\[(($UCP|$FLP)-[a-z0-9]+-[0-9]+)\\]}"
 : "${IMPL_RE:=@stdd[[:space:]]+(($UCP|$FLP)-[a-z0-9]+-[0-9]+)}"
 
-# スキャン glob（設定があれば上書き）
+# Scan globs (settings override them)
 TEST_GLOBS=$(block_list tests)
 IMPL_GLOBS=$(block_list impl)
 [ -z "$TEST_GLOBS" ] && TEST_GLOBS=$'**/*.test.ts\n**/*.test.tsx\n**/*.spec.ts\ne2e/**/*.spec.ts'
 [ -z "$IMPL_GLOBS" ] && IMPL_GLOBS=$'app/**\ncomponents/**\nlib/**\nactions/**\ndomain/**'
 
-# contract のコードの宣言（annotation | glob | both）
+# How contract code is declared (annotation | glob | both)
 CONTRACT_DECL=$(strip_quotes "$(block_scalar declaration)"); CONTRACT_DECL=${CONTRACT_DECL:-annotation}
 CONTRACT_MARK=$(strip_quotes "$(block_scalar marker)");      CONTRACT_MARK=${CONTRACT_MARK:-@stdd-contract}
 CONTRACT_GLOBS=$(block_list globs)
 
 # ---------------------------------------------------------------------------
-# ファイル収集
+# Collecting files
 # ---------------------------------------------------------------------------
 shopt -s nullglob 2>/dev/null
 
-# ルート配下の全ファイル（ROOT 相対）。dot ディレクトリ / node_modules は除外。
+# All files under the root (relative to ROOT). Dot directories and node_modules are excluded.
 ALL_FILES=$(cd "$ROOT" && find . -type f \
     -not -path '*/node_modules/*' -not -path '*/.*' 2>/dev/null | sed 's#^\./##')
 
-# glob → 正規表現。`**/` は 0 個以上のディレクトリ、`**` は任意、`*` は / を跨がない。
-# bash の globstar (4.0+) には依存しない — macOS 既定の bash 3.2 では未対応のため。
+# glob → regular expression. `**/` is zero or more directories, `**` is anything, `*` does not cross /.
+# It does not depend on bash globstar (4.0+), because bash 3.2, the macOS default, does not support it.
 glob_to_regex() {
     local g="$1" out="" n=${#g} i=0 c
     while [ "$i" -lt "$n" ]; do
@@ -167,7 +167,7 @@ glob_to_regex() {
     printf '%s' "$out"
 }
 
-# glob 群 → リポジトリルート相対のファイル一覧（重複除去）
+# globs → list of files relative to the repository root (duplicates removed)
 expand_globs() {
     local globs="$1" g re pats=""
     while IFS= read -r g; do
@@ -183,8 +183,8 @@ expand_globs() {
 TEST_FILES=$(expand_globs "$TEST_GLOBS")
 IMPL_FILES=$(expand_globs "$IMPL_GLOBS")
 
-# contract のコード: 注釈（ファイル内のマーカー。*.md は除く）と glob のどちらか・両方で集める。
-# contract のコードは実装の層から外す。
+# Contract code: collected by annotation (a marker in the file; *.md is excluded), by glob, or by both.
+# Contract code is removed from the implementation layer.
 contract_candidates() {
     if [ "$CONTRACT_DECL" = "annotation" ] || [ "$CONTRACT_DECL" = "both" ]; then
         printf '%s\n' "$ALL_FILES" | grep -v -e '\.md$' -e '^$' | while IFS= read -r f; do
@@ -200,11 +200,11 @@ if [ -n "$CONTRACT_FILES" ]; then
     IMPL_FILES=$(printf '%s\n' "$IMPL_FILES" | grep -vxF -f <(printf '%s\n' "$CONTRACT_FILES"))
 fi
 
-# Spec ファイルのファイル名を docs.layout から読む（キーが無ければ既定のファイル名）。
-#   要件     : requirements
-#   設計     : tech_design（single）/ api_design・screen_design（layered）
-#   テスト計画: test_plan（single）/ test_design・api_test_design・screen_test_design（layered）
-layout_basename() {  # $1=docs.layout のキー $2=既定のファイル名
+# Read the Spec file names from docs.layout (default file names if a key is absent).
+#   requirements: requirements
+#   design      : tech_design (single) / api_design, screen_design (layered)
+#   test plan   : test_plan (single) / test_design, api_test_design, screen_test_design (layered)
+layout_basename() {  # $1=key in docs.layout $2=default file name
     local v
     v=$(awk -v k="$1:" '
         /^[^[:space:]]/ { indocs = ($1 == "docs:"); inlayout = 0; next }
@@ -219,7 +219,7 @@ REQ_NAMES=$(layout_basename requirements REQUIREMENTS.md)
 DESIGN_NAMES=$(layout_basename tech_design TECH_DESIGN.md; layout_basename api_design API_DESIGN.md; layout_basename screen_design SCREEN_DESIGN.md)
 PLAN_NAMES=$(layout_basename test_plan TEST_PLAN.md; layout_basename test_design TEST_DESIGN.md
     layout_basename api_test_design API_TEST_DESIGN.md; layout_basename screen_test_design SCREEN_TEST_DESIGN.md)
-spec_layer() {  # $1=ファイル名 → req | design | plan（該当しなければ空）
+spec_layer() {  # $1=file name → req | design | plan (empty if none applies)
     if   printf '%s\n' "$REQ_NAMES"    | grep -qxF "$1"; then echo req
     elif printf '%s\n' "$DESIGN_NAMES" | grep -qxF "$1"; then echo design
     elif printf '%s\n' "$PLAN_NAMES"   | grep -qxF "$1"; then echo plan
@@ -235,13 +235,13 @@ SPEC_FILES=$(cd "$ROOT" && find . -type f \( "${NAME_ARGS[@]}" \) \
     -not -path '*/node_modules/*' -not -path '*/.git/*' 2>/dev/null | sed 's#^\./##')
 
 # ---------------------------------------------------------------------------
-# レコード生成: ID<TAB>layer<TAB>file:line
+# Building records: ID<TAB>layer<TAB>file:line
 #   layer = req | design | plan | test | impl
 # ---------------------------------------------------------------------------
 RECORDS=$(mktemp)
 trap 'rm -f "$RECORDS"' EXIT
 
-emit_from_file() {  # $1=relfile $2=layer $3=match-regex(空なら ID_TOKEN 全体)
+emit_from_file() {  # $1=relfile $2=layer $3=match-regex (if empty, every ID_TOKEN)
     local rel="$1" layer="$2" re="$3" abs="$ROOT/$1"
     [ -f "$abs" ] || return 0
     local line rest id
@@ -251,7 +251,7 @@ emit_from_file() {  # $1=relfile $2=layer $3=match-regex(空なら ID_TOKEN 全�
             printf '%s\t%s\t%s:%s\n' "$id" "$layer" "$rel" "$line"
         done
     else
-        # パターンに一致する箇所から ID トークンを取り出す
+        # Take the ID token out of each match of the pattern
         grep -noE "$re" "$abs" 2>/dev/null | while IFS= read -r m; do
             line=${m%%:*}; rest=${m#*:}
             id=$(printf '%s' "$rest" | grep -oE "$ID_TOKEN" | head -1)
@@ -282,18 +282,18 @@ while IFS= read -r f; do
 done <<< "$CONTRACT_FILES" >> "$RECORDS"
 
 # ---------------------------------------------------------------------------
-# 設計書の表どうしの突合（layered の構成）
-#   要件 → API 設計 → 画面設計 → テスト設計を、表の行の ID とレスポンスコードで突き合わせる。
-#   章名・列名・行 ID の接頭辞は documenting-tech-specs/references/doc-structure.json（言語は project.language）
-#   から読み、docs.structure の上書きを優先する。スクリプトは日本語の章名・列名を持たない。
-#   doc-structure.json を読むのに jq を使う。jq が無いときは突合を「未実施」と表示する（合格とは表示しない）。
+# Cross-check between the design document tables (layered lineup)
+#   Checks requirements → API design → screen design → test design against each other by table row IDs and response codes.
+#   Chapter names, column names, and row ID prefixes are read from documenting-tech-specs/references/doc-structure.json
+#   (language: project.language), and overrides in docs.structure take precedence. The script holds no Japanese chapter or column names.
+#   jq is needed to read doc-structure.json. Without jq the cross-check is shown as "not performed" (not as a pass).
 # ---------------------------------------------------------------------------
 TABLE_FACTS=$(mktemp)
 TABLE_NAMES=$(mktemp)
 trap 'rm -f "$RECORDS" "$TABLE_FACTS" "$TABLE_NAMES"' EXIT
-TABLES_STATUS=""   # 空: 実施 / それ以外: 未実施の理由
+TABLES_STATUS=""   # empty: performed / otherwise: why it was not performed
 
-# 設定全体を「ドット区切りのキー<TAB>値」に平らにする。マップだけを読み、リストの項目は読まない。
+# Flatten the whole config into "dot-separated key<TAB>value". Reads only maps, not list items.
 config_flat() {
     awk '
         /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
@@ -320,7 +320,7 @@ cfg() { printf '%s\n' "$CONFIG_FLAT" | awk -F'\t' -v k="$1" '$1 == k { v = $2 } 
 LINEUP=$(cfg docs.lineup); LINEUP=${LINEUP:-single}
 DOC_LANG=$(cfg project.language); DOC_LANG=${DOC_LANG:-ja}
 
-# レスポンスコードの機能略号（^ と $ は外して埋め込む）と共通コードの一覧（NAME<TAB>帯＋連番）
+# Feature code part of response codes (embedded without ^ and $), and the list of common codes (NAME<TAB>band + serial)
 FEATURE_CODE_RE=$(cfg response_codes.feature_code_pattern)
 FEATURE_CODE_RE=${FEATURE_CODE_RE:-'^[A-Z]{3,4}$'}
 FEATURE_CODE_RE=${FEATURE_CODE_RE#^}; FEATURE_CODE_RE=${FEATURE_CODE_RE%\$}
@@ -347,10 +347,10 @@ COMMON_CODES=$(awk '
     }
     END { flush() }
 ' "$CONFIG")
-# 既定の一覧は documenting-tech-specs/guides/response-codes.md §4 と同じ（一致は test/trace-audit.test.sh が確かめる）
+# The default list is the same as documenting-tech-specs/guides/response-codes.md §4 (test/trace-audit.test.sh checks that they match)
 [ -z "$COMMON_CODES" ] && COMMON_CODES=$'VALIDATION_ERROR\t1800\nAUTH_REQUIRED\t9800\nNOT_FOUND\t9820\nINTERNAL_ERROR\t9900'
 
-# 構造定義の場所: hooks から見た skills（Claude ビュー・正本）→ Codex ビュー
+# Location of the structure definition: skills as seen from hooks (Claude view, source) → Codex view
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 STRUCT_JSON=""
 for c in "$SCRIPT_DIR/../skills/documenting-tech-specs/references/doc-structure.json" \
@@ -360,9 +360,9 @@ for c in "$SCRIPT_DIR/../skills/documenting-tech-specs/references/doc-structure.
     [ -f "$c" ] && { STRUCT_JSON="$c"; break; }
 done
 
-# 突合の対象（layered の文書と要件）: kind<TAB>dir<TAB>file
+# Documents to cross-check (layered documents and requirements): kind<TAB>dir<TAB>file
 TABLE_DOCS=""
-add_table_docs() {  # $1=kind $2=docs.layout のキー $3=既定のファイル名
+add_table_docs() {  # $1=kind $2=key in docs.layout $3=default file name
     local name f
     name=$(layout_basename "$2" "$3")
     while IFS= read -r f; do
@@ -389,7 +389,7 @@ elif [ -z "$STRUCT_JSON" ]; then
 fi
 
 if [ -z "$TABLES_STATUS" ]; then
-    # 名前の表: <doc>.<sections|ids|tables.<t>.columns>.<key><TAB>名前（既定 → 設定の上書きの順。後に書いた値が勝つ）
+    # Name table: <doc>.<sections|ids|tables.<t>.columns>.<key><TAB>name (defaults, then config overrides; the later value wins)
     {
         jq -r --arg l "$DOC_LANG" '
             .documents | to_entries[] | .key as $d | .value as $v |
@@ -402,22 +402,22 @@ if [ -z "$TABLES_STATUS" ]; then
     } > "$TABLE_NAMES"
 fi
 
-# 1 つの文書から事実（fact）を取り出す。出力は 1 行 1 件、タブ区切り。先頭の語が種類:
-#   chap <doc> <dir> <chapter> <loc>            見つかった章
-#   unreadable <loc> <説明>                      章はあるが表を読めない（列名の不一致など）
-#   op <dir> <op> <loc> / optable <dir> <op>     API 設計の操作 / その操作のレスポンスコード表
-#   code <dir> <op> <code> <commonCode> <loc>    API 設計のコード表の行
-#   badcode <loc> <セルの内容>                   コード表の行にコードが無い
-#   def <dir> <file> <scope> <kind> <id> <loc>   行 ID の定義（kind: TR AT ST、画面は item option button validation event response）
-#   brdesign / fldesign <dir> <id> <loc>         API 設計の機能ルールの節 / その他処理フロー
-#   tgt <dir> <testdoc> <kind> <key> <rowid> <loc>  テスト設計の行の対象（kind: code の key は op|code）
-#   evop <dir> <ev> <op> <loc> / rsop <dir> <op> <loc>  画面が呼ぶ操作 / レスポンス処理の操作の節
-#   rscode / rsband / rscommon <dir> <op> <値> <loc>     レスポンス処理が受けるコード / 帯 / 共通コード名
-#   rsev <dir> <ev> <loc>                        レスポンス処理の行のイベント
-#   requc / reqbr <dir> <id> <loc> / reqac <dir> <uc> <件数>  要件のユースケース / 業務ルール / 受入基準の件数
-#   tduc <dir> <uc> <loc> / tdac <dir> <uc> <k> <loc>    統括テスト設計のユースケースの行 / 受入基準の行
-#   tdcov <dir> <AT|ST> <rowid> <loc> / nocov <loc>      受入基準の担保先の行 ID / 担保先が読めない
-#   tref <loc> <path>                            テスト参照（ファイルのパス::テスト名）のパス
+# Extract facts from one document. Output is one fact per line, tab-separated. The first word is the kind:
+#   chap <doc> <dir> <chapter> <loc>            a chapter that was found
+#   unreadable <loc> <description>               the chapter exists but its table cannot be read (such as a column name mismatch)
+#   op <dir> <op> <loc> / optable <dir> <op>     an operation in the API design / the response code table of that operation
+#   code <dir> <op> <code> <commonCode> <loc>    a row of a code table in the API design
+#   badcode <loc> <cell content>                 a code table row has no code
+#   def <dir> <file> <scope> <kind> <id> <loc>   definition of a row ID (kind: TR AT ST; for screens: item option button validation event response)
+#   brdesign / fldesign <dir> <id> <loc>         a feature rule section / other process flow in the API design
+#   tgt <dir> <testdoc> <kind> <key> <rowid> <loc>  the target of a test design row (for kind code, the key is op|code)
+#   evop <dir> <ev> <op> <loc> / rsop <dir> <op> <loc>  an operation the screen calls / the section of an operation in response handling
+#   rscode / rsband / rscommon <dir> <op> <value> <loc>  a code / band / common code name that response handling receives
+#   rsev <dir> <ev> <loc>                        the event of a response handling row
+#   requc / reqbr <dir> <id> <loc> / reqac <dir> <uc> <count>  a use case / business rule / number of acceptance criteria in the requirements
+#   tduc <dir> <uc> <loc> / tdac <dir> <uc> <k> <loc>    a use case row / acceptance criterion row in the overall test design
+#   tdcov <dir> <AT|ST> <rowid> <loc> / nocov <loc>      a row ID that covers an acceptance criterion / what covers it cannot be read
+#   tref <loc> <path>                            the path in a test reference (file path::test name)
 extract_facts() {  # $1=kind $2=dir $3=file
     awk -v doc="$1" -v dir="$2" -v file="$3" -v names="$TABLE_NAMES" \
         -v ucp="$UCP" -v flp="$FLP" -v acp="$ACP" '
@@ -490,7 +490,7 @@ extract_facts() {  # $1=kind $2=dir $3=file
         next
     }
     /^[ \t]*\|/ {
-        # 要件の判定表: 先頭の列に受入基準の ID がある行を、受入基準 1 件として数える
+        # Decision table in the requirements: a row with an acceptance criterion ID in the first column counts as one acceptance criterion
         if (doc == "requirements" && cur_uc != "" && $0 ~ ("^[ \t]*\\|[ \t]*" acp "-[a-z0-9]+-[0-9]+-[0-9]+[ \t]*\\|")) AC[cur_uc]++
         if (tbl == 0) { hn = cells($0, H); tbl = 1; mode = ""; header() ; next }
         if (tbl == 1) { tbl = 2; next }
@@ -589,7 +589,7 @@ if [ -z "$TABLES_STATUS" ]; then
     done <<< "$TABLE_DOCS" > "$TABLE_FACTS"
 fi
 
-# 事実どうしを突き合わせ、抜け漏れを 1 行ずつ出す（「[分類] 内容」）
+# Cross-check the facts and print one gap per line ("[category] content")
 check_tables() {
     STDD_COMMON_CODES="$COMMON_CODES" awk -F'\t' -v lineup="$LINEUP" '
     function add(s) { G[++ng] = s }
@@ -627,7 +627,7 @@ check_tables() {
     $1 == "tdcov"      { TDCOV[++ntdcov] = $2 SUBSEP $3 SUBSEP $4 SUBSEP $5 }
     $1 == "nocov"      { add("[no coverage target] " $2 " : the coverage target of the acceptance criterion (" $3 ") has neither a test design row ID nor a test reference (path::test name)") }
     END {
-        # 文書の組: 要件を持つ機能に統括のテスト設計、設計書に対のテスト設計
+        # Document pairs: an overall test design for each feature with requirements, and a matching test design for each design document
         for (d in UCDIR) if (lineup == "layered" && !(("test_design", d) in DOC)) add("[missing document] " d " : the requirements have use cases but there is no TEST_DESIGN")
         for (d in DOCS) {
             if (("api_design", d) in DOC && !(("api_test_design", d) in DOC)) add("[missing document] " d " : API_DESIGN has no matching API_TEST_DESIGN")
@@ -636,7 +636,7 @@ check_tables() {
             if (("screen_design", d) in DOC && !(("screen_design", d, "ui_logic") in CHAP)) add("[unreadable table] " d " : the UI logic chapter is not found in SCREEN_DESIGN")
             if (("test_design", d) in DOC && !(("test_design", d, "use_cases") in CHAP)) add("[unreadable table] " d " : the use cases chapter is not found in TEST_DESIGN")
         }
-        # API 設計: 操作の数とコード表の数の突き合わせ・コードの帯と共通コード
+        # API design: match the operations with the code tables, and check code bands and common codes
         for (i = 1; i <= nop; i++) { split(OPS[i], p, SUBSEP); if (!((p[1], p[2]) in OPT)) add("[unreadable table] " OP[p[1], p[2]] " : operation " p[2] " has no response code table") }
         for (i = 1; i <= ncode; i++) { split(CODES[i], p, SUBSEP); c = p[3]; cm = COMMONOF[CODES[i]]; s = serial(c); bc = band(c) sprintf("%03d", s)
             if (s >= 800) {
@@ -657,7 +657,7 @@ check_tables() {
             if (("api_design", p[1]) in DOC && !(REQBRL[i] in BRD)) add("[missing design] " p[2] " : the business rule (" REQBR[REQBRL[i]] ") has no feature rule section in API_DESIGN") }
         for (i = 1; i <= nfld; i++) { split(FLDL[i], p, SUBSEP)
             if (("api_test_design", p[1]) in DOC && !((p[1], "api", "FL", p[2]) in TGT)) add("[missing test design] " p[2] " : the other process flow (" FLD[FLDL[i]] ") has no API_TEST_DESIGN row") }
-        # テスト設計の対象が設計書にあるか
+        # Is the target of each test design row in the design documents?
         for (i = 1; i <= ntgt; i++) { split(TGTL[i], p, SUBSEP); d = p[1]; where = p[6] " " p[5]
             if (p[3] == "code") { split(p[4], q, "|"); if (!((d, q[1], q[2]) in CODE)) add("[orphan reference] " q[2] " : the target of the test design row (" where ") is not in the code table of API_DESIGN operation " q[1]) }
             else if (p[3] == "TR") { if (!((d, "TR", p[4]) in DEFS)) add("[orphan reference] " p[4] " : the target of the test design row (" where ") is not in the state transitions of API_DESIGN") }
@@ -665,7 +665,7 @@ check_tables() {
             else if (p[3] == "FL") { if (!((d, p[4]) in FLD)) add("[orphan reference] " p[4] " : the target of the test design row (" where ") is not in the other process flows of API_DESIGN") }
             else if (!((d, p[3], p[4]) in DEFS)) add("[orphan reference] " p[4] " : the target of the test design row (" where ") is not in SCREEN_DESIGN")
         }
-        # 画面設計: 呼ぶ操作が返しうるすべてのコードを、レスポンス処理の行（個別・帯のまとめ行・共通コード名）が受けるか
+        # Screen design: do the response handling rows (individual, band summary, common code name) receive every code that the called operations can return?
         for (i = 1; i <= ncall; i++) { split(CALLL[i], p, SUBSEP); d = p[1]; o = p[2]
             if (!(o in KNOWNOP)) { if (napi > 0) add("[orphan reference] " o " : the operation called by the screen (" CALL[CALLL[i]] ") is not in the code table of any API_DESIGN"); continue }
             m = split(OPCODES[o], cs, " ")
@@ -679,7 +679,7 @@ check_tables() {
         }
         for (i = 1; i <= nrsc; i++) { split(RSCL[i], p, SUBSEP); if ((p[2] in KNOWNOP) && !((p[2], p[3]) in OPCODE)) add("[orphan reference] " p[3] " : operation " p[2] " does not return the code in the response handling row (" RSC[RSCL[i]] ")") }
         for (i = 1; i <= nrsev; i++) { split(RSEV[i], p, SUBSEP); if (!((p[1], "event", p[2]) in DEFS)) add("[orphan reference] " p[2] " : the event in the response handling row (" p[3] ") is not in the event handling table") }
-        # 要件と統括のテスト設計: ユースケースと受入基準を双方向に
+        # Requirements and overall test design: use cases and acceptance criteria, in both directions
         for (i = 1; i <= nrequc; i++) { split(REQUCL[i], p, SUBSEP)
             if (("test_design", p[1]) in DOC && !(REQUCL[i] in TDUC)) add("[missing test design] " p[2] " : the use case (" REQUC[REQUCL[i]] ") is not in the use case table of TEST_DESIGN") }
         for (i = 1; i <= nreqac; i++) { split(REQACL[i], p, SUBSEP); if (!(("test_design", p[1]) in DOC)) continue
@@ -694,7 +694,7 @@ check_tables() {
     ' "$TABLE_FACTS"
 }
 
-# レスポンスコードの形式（機能略号は response_codes.feature_code_pattern）と、テスト参照のパスの存在
+# Response code format (feature code: response_codes.feature_code_pattern), and existence of the paths in test references
 check_codes_and_refs() {
     awk -F'\t' '$1 == "code" { print $4 "\t" $6 }' "$TABLE_FACTS" | while IFS=$'\t' read -r c l; do
         printf '%s\n' "$c" | grep -qE "^(${FEATURE_CODE_RE})-[019][0-9]{3}\$" ||
@@ -713,7 +713,7 @@ if [ -z "$TABLES_STATUS" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 出力ヘルパ（逆方向モード用）: ある ID の全リンク先
+# Output helper (for the reverse modes): all linked locations of an ID
 # ---------------------------------------------------------------------------
 print_links() {  # $1=id
     local id="$1"
@@ -731,7 +731,7 @@ print_links() {  # $1=id
     ' "$RECORDS"
 }
 
-# 設計書の表で ID（レスポンスコード・ユースケースなど）が現れる位置（--impact 用）
+# Where an ID (response code, use case, and so on) appears in the design document tables (for --impact)
 table_locations() {  # $1=id
     [ -s "$TABLE_FACTS" ] || return 0
     awk -F'\t' -v id="$1" '
@@ -747,7 +747,7 @@ table_locations() {  # $1=id
 }
 
 # ---------------------------------------------------------------------------
-# 逆方向: --impact
+# Reverse: --impact
 # ---------------------------------------------------------------------------
 if [ "$MODE" = "impact" ]; then
     echo "=========================================="
@@ -773,7 +773,7 @@ if [ "$MODE" = "impact" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 逆方向: --changed
+# Reverse: --changed
 # ---------------------------------------------------------------------------
 if [ "$MODE" = "changed" ]; then
     echo "=========================================="
@@ -792,7 +792,7 @@ if [ "$MODE" = "changed" ]; then
             IMPACT_IDS="$IMPACT_IDS
 $ids"
         else
-            # ID を持たないテスト/実装ファイルは「追跡不能変更」
+            # A test or implementation file without an ID is an "untraceable change"
             if is_in_set "$f" "$TEST_FILES" || is_in_set "$f" "$IMPL_FILES"; then
                 UNTRACKED+=("$f")
             fi
@@ -837,7 +837,7 @@ $ids"
 fi
 
 # ---------------------------------------------------------------------------
-# 順方向: トレーサビリティ行列＋抜け漏れ
+# Forward: traceability matrix and gaps
 # ---------------------------------------------------------------------------
 REPORT=$(awk -F'\t' -v ucp="$UCP" -v flp="$FLP" -v acp="$ACP" -v req_impl="$REQ_IMPL" '
 function has(layer, id) { return ((layer SUBSEP id) in seen) }
@@ -894,7 +894,7 @@ END {
         if (!has("test",id)) { gaps[++ng]="[missing test implementation] " id " : no test has this ID"; nblock++ }
     }
 
-    # 孤児参照: 宣言されていない ID の参照
+    # Orphan references: references to undeclared IDs
     for (id in allids) {
         if (startsWith(id, ucp) && !(id in decl_uc)) {
             src=""
@@ -915,7 +915,7 @@ END {
         }
     }
 
-    # ID 重複宣言
+    # Duplicate ID declarations
     for (id in dup_uc) { gaps[++ng]="[duplicate ID] " id " : the same UC is declared more than once in REQUIREMENTS (" locs["req",id] ")"; nblock++ }
     for (id in dup_fl) { gaps[++ng]="[duplicate ID] " id " : the same FL is declared more than once in the design documents (" locs["design",id] ")"; nblock++ }
 
@@ -937,7 +937,7 @@ END {
 BLOCKING=$(printf '%s\n' "$REPORT" | sed -n 's/^__BLOCKING__ //p')
 BLOCKING=${BLOCKING:-0}
 
-# 設計書の表の突合の結果（layered）。対象の件数を併記し、0 件のまま「なし」と表示しない
+# Result of the design document table cross-check (layered). Shows the number of targets, so that "no gaps" is not shown when there are 0
 TABLE_REPORT=""
 if [ "$TABLES_STATUS" != "single" ]; then
     if [ -n "$TABLES_STATUS" ]; then
@@ -959,7 +959,7 @@ $(printf '%s\n' "$TABLE_GAPS" | sed 's/^/  ✗ /')"
     fi
 fi
 
-# SSoT の所在: 設計書（*.md）の「**SSoT**: `<パス>`」の行が指すファイルが無いものを抜け漏れにする
+# SSoT locations: a "**SSoT**: `<path>`" line in a design document (*.md) that points to a missing file is a gap
 SSOT_GAPS=$(printf '%s\n' "$ALL_FILES" | grep '\.md$' | while IFS= read -r f; do
     grep -nE '^(>[[:space:]]*)?\*\*SSoT\*\*:' "$ROOT/$f" 2>/dev/null | while IFS= read -r m; do
         line=${m%%:*}

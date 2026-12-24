@@ -1,22 +1,22 @@
 #!/bin/bash
-# PreToolUse Hook: PR を作る直前に、PR 前レビューの 3 条件を確かめる。
-# 登録: Claude / Codex とも Bash（settings.json / .codex/hooks.json）。
+# PreToolUse Hook: checks the three conditions of the pre-PR review just before a PR is created.
+# Registered for: Bash in both Claude and Codex (settings.json / .codex/hooks.json).
 #
-# 規律（reviewing-changes skill・docs/review-process.md）: PR はレビューを通してから作る。ゲートはこの 1 か所だけで、
-#   確かめるのは次の 3 条件に限る。テストと機械検査は CI に任せ、ローカルでの完走は条件にしない。
-#   1. PR の中身がレビューされている（レビューした時点のコミットが HEAD の祖先で、その後のコミットは修正済みの指摘が指す修正だけ）
-#   2. 直すべき指摘が残っていない（処置が「直す」はすべて修正済み、「起票」は issue がある）
-#   3. 指摘が記録から漏れていない（reviewer の報告の末尾の指摘 ID がすべて台帳にある）
-#   判定の本体は reviewing-changes/scripts/review-ledger.sh gate。このフックは呼ぶだけである。
+# Discipline (reviewing-changes skill, docs/review-process.md): create a PR only after it passes review. This is the only gate,
+#   and it checks only the following three conditions. Tests and automated checks are left to CI; completing them locally is not a condition.
+#   1. The content of the PR is reviewed (the reviewed commit is an ancestor of HEAD, and later commits are only fixes that fixed findings point to)
+#   2. No finding that must be fixed remains (every finding with the action "fix" is fixed, and every "file" has an issue)
+#   3. No finding is missing from the record (every finding ID at the end of the reviewer reports is in the ledger)
+#   The decision itself is made by reviewing-changes/scripts/review-ledger.sh gate. This hook only calls it.
 #
-# 判定: コマンドに PR を作る `gh pr create`（`gh pr new`、`gh -R <repo> pr create`、`bash -c '...'` の中を含む）があるときだけ動く。
-# 通すもの:
-#   - STDD_REVIEW_GATE_SKIP_REASON="<理由>" を、PR を作るコマンドの先頭に前置した実行（理由が空・$VAR なら通さない）
-#   - 緊急モードのブランチ（choosing-work-mode）。条件を満たさなくても警告にとどめる
-# 強さ: .stdd.config.yml の workflow.enforce_review_gate = off | warn（既定）| block。
-# 失敗時: 設定が無い・jq が無い・review-ledger.sh が見つからないときは通す（フックの故障で作業を止めない）。
-# 限界: `gh pr create` 以外の方法（Web の画面、gh api、スクリプトの中からの実行）で作る PR は確かめられない。
-#   ゲートが確かめるのは、コマンドを実行する作業ツリーの現在のブランチの台帳である（--head で別のブランチを指すと確かめられない）。
+# Decision: acts only if the command contains `gh pr create`, which creates a PR (including `gh pr new`, `gh -R <repo> pr create`, and inside `bash -c '...'`).
+# What passes:
+#   - A run with STDD_REVIEW_GATE_SKIP_REASON="<reason>" in front of the command that creates the PR (an empty reason or $VAR does not pass)
+#   - A branch in emergency mode (choosing-work-mode). Unmet conditions only cause a warning
+# Strength: workflow.enforce_review_gate in .stdd.config.yml = off | warn (default) | block.
+# On failure: passes if there is no config, no jq, or review-ledger.sh is not found (a broken hook does not stop work).
+# Limitations: it cannot check PRs created by means other than `gh pr create` (the web UI, gh api, or a run from inside a script).
+#   The gate checks the ledger of the current branch of the worktree where the command runs (it cannot check another branch given with --head).
 
 command -v jq >/dev/null 2>&1 || exit 0
 hook_input=$(cat)
@@ -26,15 +26,15 @@ jqr() { printf '%s' "$hook_input" | jq -r "$1 // empty" 2>/dev/null; }
 CMD=$(jqr '.tool_input.command')
 [ -n "$CMD" ] || exit 0
 
-# PR を作るコマンドか: コマンドを ; & | 改行 で部分に分け、引用符と括弧を外してから、
-#   gh（前にパスや -R などのオプションがあってもよい）… pr … create|new の並びを探す（bash -c '...' の中も見る）
-# 例外の前置は、PR を作る部分の先頭の環境変数の代入に、空でない理由として書かれたときだけ認める
-#   （本文や echo の中の文字列、$VAR の値は認めない）
-creates_pr() { # $1 = 部分
+# Does the command create a PR? Split the command into segments at ; & | and newlines, remove quotes and parentheses, then
+#   look for the sequence gh (possibly with a path before it or options such as -R) ... pr ... create|new (also inside bash -c '...')
+# The skip prefix counts only as an environment variable assignment at the start of the segment that creates the PR, with a non-empty reason
+#   (a string in the body or in an echo, or a $VAR value, does not count)
+creates_pr() { # $1 = segment
     printf '%s' "$1" | tr "\"'()\`" '     ' \
         | grep -Eq '(^|[[:space:]/])gh([[:space:]]+[^[:space:]]+)*[[:space:]]+pr[[:space:]]+(create|new)([[:space:]]|$)'
 }
-has_skip_prefix() { # $1 = 部分
+has_skip_prefix() { # $1 = segment
     printf '%s' "$1" | grep -Eq "^[[:space:](]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*STDD_REVIEW_GATE_SKIP_REASON=(\"[^\"\$]+\"|'[^']+'|[^[:space:]\"'\$]+)[[:space:]]"
 }
 NEED_GATE=no
@@ -63,7 +63,7 @@ case "$MODE" in
     *) MODE=warn ;;
 esac
 
-find_skill_script() { # $1 = skill, $2 = スクリプト
+find_skill_script() { # $1 = skill, $2 = script
     local d
     for d in .claude/skills .agents/skills; do
         [ -f "$ROOT_DIR/$d/$1/scripts/$2" ] && { printf '%s' "$ROOT_DIR/$d/$1/scripts/$2"; return 0; }

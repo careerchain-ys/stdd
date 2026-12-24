@@ -71,7 +71,7 @@ SEP=$(printf '\037')
 NOW=${STDD_NOW:-$(date +%s)}
 
 # ---------------------------------------------------------------------------
-# マージ済み PR（1 行 = 1 PR）
+# Merged PRs (one line = one PR)
 #   number mergedAt author has_tel files additions deletions commits lead rounds exempt has_fb filed recurred skipped steps
 # ---------------------------------------------------------------------------
 PR_JQ='
@@ -113,7 +113,7 @@ echo
 
 printf '%s\n' "$PRS" | awk -F'\t' -v max="$MAX_PER_PR" '
     function sortv(a, n,   i, j, t) { for (i = 2; i <= n; i++) { t = a[i]; for (j = i - 1; j >= 1 && a[j] > t; j--) a[j+1] = a[j]; a[j+1] = t } }
-    # 最近接順位法: 小さい順に並べて ceil(p * n) 番目
+    # Nearest-rank method: the ceil(p * n)-th value in ascending order
     function pct(a, n, p,   k) { if (n == 0) return "-"; sortv(a, n); k = int(p * n); if (k < p * n) k++; if (k < 1) k = 1; return a[k] }
     function stat(name, a, n) { printf "| %s | %d | %s | %s |\n", name, n, pct(a, n, 0.5), pct(a, n, 0.9) }
     NF == 0 { next }
@@ -183,7 +183,7 @@ printf '%s\n' "$PRS" | awk -F'\t' -v max="$MAX_PER_PR" '
     }'
 
 # ---------------------------------------------------------------------------
-# 開発フィードバックの issue
+# Development feedback issues
 # ---------------------------------------------------------------------------
 if [ "$WITH_ISSUES" = yes ]; then
     ISSUE_JQ='
@@ -232,7 +232,7 @@ if [ "$WITH_ISSUES" = yes ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# open の PR の滞留
+# Stalled open PRs
 # ---------------------------------------------------------------------------
 if [ "$WITH_OPEN" = yes ]; then
     OPEN=$(gh pr list --state open --limit 200 --json number,title,updatedAt,isDraft,mergeable \

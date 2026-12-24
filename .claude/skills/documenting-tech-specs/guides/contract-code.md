@@ -1,25 +1,25 @@
-# contract のコードの書き方とレビュー
+# Writing and reviewing contract code
 
-contract のコードは、実装より先に決めて実装が満たすべき取り決め（データの形・入出力・事前条件・事後条件・不変条件）をコードで表したもの。
-スキーマ・型・OpenAPI・判定表のデータ・性質ベースのテストの性質・形式検証の命題などがあたる。考え方は方法論 §3.5 にある。
+Contract code expresses in code the agreement that is decided before the implementation and that the implementation must satisfy (data shapes, inputs and outputs, preconditions, postconditions, invariants).
+Schemas, types, OpenAPI, decision table data, the properties of property-based tests and the propositions of formal verification are examples. The thinking behind it is in methodology §3.5.
 
-## 宣言
+## Declaration
 
-- 既定はファイル内の注釈。ファイルのどこかに `@stdd-contract` を書く。ファイルを移しても宣言がついてくる。
-- `.stdd.config.yml` の `traceability.contract` で、glob による宣言に切り替えるか（`declaration: "glob"`）、併用できる（`"both"`）。
-- 要件に紐づく contract のコードには、実装と同じ注釈で ID を付ける（`@stdd UC-<feature>-NN`）。`trace-audit.sh` は実装と分けて「contract」の層として数える。
+- The default is an annotation in the file. Write `@stdd-contract` anywhere in the file. The declaration follows the file when it is moved.
+- With `traceability.contract` in `.stdd.config.yml` you can switch to declaring by glob (`declaration: "glob"`) or use both (`"both"`).
+- Give contract code tied to a requirement an ID with the same annotation as the implementation (`@stdd UC-<feature>-NN`). `trace-audit.sh` counts it as a "contract" layer, separate from the implementation.
 
-## 設計書との関係
+## Relation to design documents
 
-- 設計書は contract のコードの中身を書き写さない。`**SSoT**: \`<パス>\`` の行で所在を示し、方針と意図だけを書く。
-- テーブル定義・API 仕様の一覧は、contract のコードから生成してコミットする。コードとのずれはプロジェクトの CI で検出する。
-- `trace-audit.sh` は、`**SSoT**:` の行が指すファイルが無いことを抜け漏れとして報告する。
+- Design documents do not copy the content of contract code. They show its location with a `**SSoT**: \`<path>\`` line and write only the policy and intent.
+- Generate the listings of table definitions and API specifications from the contract code and commit them. Detect drift from the code in the project's CI.
+- `trace-audit.sh` reports it as a gap when the file named on a `**SSoT**:` line does not exist.
 
-## レビューの観点
+## Review aspects
 
-contract のコードは Spec としてレビューする。tech-specs-reviewer は次を確かめる。
+Review contract code as a Spec. tech-specs-reviewer checks the following.
 
-- [ ] 判定表の各行（受入基準の ID）が、contract のコードとテストに落ちている
-- [ ] 性質ベースのテストの性質が、要件に自然言語で書いた不変条件と一致している
-- [ ] 要件に無い振る舞い（業務ルール・組み合わせ）を contract のコードが決めていない。決めていれば、先に要件を直す
-- [ ] 設計書が contract のコードの中身を書き写さず、`**SSoT**:` の行で所在を示している
+- [ ] Each row of the decision tables (acceptance criterion ID) is reflected in the contract code and the tests
+- [ ] The properties of the property-based tests match the invariants written in natural language in the requirements
+- [ ] The contract code does not decide behavior that is not in the requirements (business rules, combinations). If it does, fix the requirements first
+- [ ] The design documents do not copy the content of the contract code, and show its location with a `**SSoT**:` line

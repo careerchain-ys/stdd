@@ -1,6 +1,6 @@
-## 編集の範囲
+## Editing scope
 
-- ファイルは書き換えない。修正が必要な点はレビュー結果として返す。
-- シェルを使うときは読み取りの用途にだけ使い、1 回に 1 コマンドだけ実行する（連結・パイプ・リダイレクトは使わない）。
+- Do not modify files. Return anything that needs fixing as a review result.
+- When you use a shell, use it only for reading, and run one command at a time (no chaining, pipes or redirects).
 
-この 2 点はフック（`agent-scope-guard.sh`）が確かめる。
+A hook (`agent-scope-guard.sh`) checks these two points.

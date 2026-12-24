@@ -47,7 +47,7 @@ CONFIG="$ROOT/.stdd.config.yml"
 [ -f "$CONFIG" ] || die ".stdd.config.yml not found ($CONFIG)"
 
 # ---------------------------------------------------------------------------
-# .stdd.config.yml（外部依存なしのパーサ）
+# .stdd.config.yml (parser without external dependencies)
 # ---------------------------------------------------------------------------
 unquote() {
     local v="$1"
@@ -58,20 +58,20 @@ unquote() {
     esac
     printf '%s' "$v"
 }
-docs_value() {  # $1=docs 直下のキー
+docs_value() {  # $1=key directly under docs
     unquote "$(awk -v k="$1:" '
         /^[^[:space:]#]/ { indocs = ($1 == "docs:"); next }
         indocs && /^  [^[:space:]#]/ && $1 == k { sub(/^[[:space:]]*[^:]*:[[:space:]]*/, ""); print; exit }
     ' "$CONFIG")"
 }
-layout_value() {  # $1=docs.layout のキー
+layout_value() {  # $1=key in docs.layout
     unquote "$(awk -v k="$1:" '
         /^[^[:space:]#]/ { indocs = ($1 == "docs:"); inlayout = 0; next }
         indocs && /^  [^[:space:]#]/ { inlayout = ($1 == "layout:"); next }
         indocs && inlayout && $1 == k { sub(/^[[:space:]]*[^:]*:[[:space:]]*/, ""); print; exit }
     ' "$CONFIG")"
 }
-app_value() {  # $1=apps[].id $2=キー（id / path）
+app_value() {  # $1=apps[].id $2=key (id / path)
     unquote "$(awk -v want="$1" -v k="$2:" '
         /^[^[:space:]#]/ { inapps = ($1 == "apps:"); next }
         !inapps { next }
@@ -85,10 +85,10 @@ LINEUP=$(docs_value lineup)
 [ -n "$LINEUP" ] || LINEUP=single
 case "$LINEUP" in single|layered) ;; *) die "invalid value for docs.lineup ($LINEUP)" ;; esac
 
-# 直す順（依存の上から下へ）。plan は改修の対象の文書ではないので含めない。
+# Revision order (from the top of the dependencies down). plan is not included because it is not a document to revise.
 ALL_KEYS="common_requirements requirements common_architecture common_table_definition common_api_spec common_design wireframes tech_design api_design screen_design test_plan api_test_design screen_test_design test_design"
 
-# 依存関係（上の文書 → 下の文書）
+# Dependencies (upper document → lower document)
 EDGES="
 common_requirements requirements
 requirements common_table_definition
@@ -135,7 +135,7 @@ for k in $ALL_KEYS; do key_active "$k" && ACTIVE="$ACTIVE $k"; done
 
 is_active() { case " $ACTIVE " in *" $1 "*) return 0 ;; esac; return 1; }
 
-# 依存の向きにたどれるキー（自分を含む）。layout に無いキーは通り抜ける（その下は残す）。
+# Keys reachable along the dependencies (including itself). A key not in layout is passed through (those below it are kept).
 closure() {
     local seen=" $1 " frontier="$1" next k from to
     while [ -n "$frontier" ]; do
@@ -157,7 +157,7 @@ EOF
 
 FEATURE=""
 APP_ID=""
-resolve_path() {  # $1=パステンプレート
+resolve_path() {  # $1=path template
     local p="$1" app_path=""
     [ -n "$APP_ID" ] && app_path=$(app_value "$APP_ID" path)
     p="${p//\{\{feature_path\}\}/$FEATURE}"
@@ -204,7 +204,7 @@ cmd_targets() {
     printf 'impl\t%s\t-\n' "implementation"
 }
 
-# 設定にある Spec の文書のファイルを列挙する（--feature があれば feature 階層はその機能だけ）
+# List the files of the Spec documents in the settings (with --feature, only that feature in the feature level)
 spec_files() {
     local k tpl pat
     for k in $ACTIVE; do
@@ -220,7 +220,7 @@ spec_files() {
     done | sort -u
 }
 
-# --also で足したファイル・ディレクトリの中のファイル
+# Files in the files and directories added with --also
 extra_files() {
     local f
     for f in "$@"; do

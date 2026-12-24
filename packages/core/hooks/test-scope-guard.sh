@@ -1,25 +1,25 @@
 #!/bin/bash
-# PreToolUse Hook: 対象を絞らないテストの全件実行を止める。
-# 登録: Claude / Codex とも Bash（settings.json / .codex/hooks.json）。
+# PreToolUse Hook: stops full test runs that do not narrow the target.
+# Registered for: Bash in both Claude and Codex (settings.json / .codex/hooks.json).
 #
-# 規律（auto-implement の references/implementation.md）: Red / Green の確認では、対象のテストだけを実行する。
-#   全件の実行は QA の工程（qa-engineer）・pre-push のフック・CI が受け持つ。
-#   全件を何度も回すと待ち時間が積み上がるうえ、確かめたいテストの結果が埋もれる。
+# Discipline (auto-implement references/implementation.md): to check Red / Green, run only the target tests.
+#   Full runs belong to the QA phase (qa-engineer), the pre-push hook, and CI.
+#   Repeating full runs adds up waiting time and buries the results of the tests you want to check.
 #
-# 判定: コマンドを && / || / ; / | / & で区切った各部分について、先頭の環境変数の代入を除いた残りが
-#   .stdd.config.yml の commands.test そのもので、後ろに対象（- で始まらない引数）が 1 つも無ければ全件とみなす。
-#   例（commands.test が "npm test"）: `npm test` ・ `cd app && npm test` ・ `npm test -- --watch=false` は全件、
-#   `npm test -- src/foo.test.ts` ・ `npm test -- -t "保存できる"` は対象を絞った実行として通す。
-#   リダイレクト（> log、2>&1）は引数に数えない。
-#   オプションだけで対象を絞る形（--grep=foo など）も全件と判定する。その場合は対象を引数で渡すか、下の前置を使う。
+# Decision: for each segment of the command split at && / || / ; / | / &, if what remains after removing the leading environment
+#   variable assignments is commands.test in .stdd.config.yml itself, with no target (an argument not starting with -) after it, it is a full run.
+#   Examples (commands.test is "npm test"): `npm test`, `cd app && npm test`, and `npm test -- --watch=false` are full runs;
+#   `npm test -- src/foo.test.ts` and `npm test -- -t "can save"` pass as narrowed runs.
+#   Redirects (> log, 2>&1) do not count as arguments.
+#   Forms that narrow the target only with an option (such as --grep=foo) are also judged as full runs. In that case, pass the target as an argument or use the prefix below.
 #
-# 通すもの:
-#   - qa-engineer の subagent（全件の実行が工程の役割）
-#   - STDD_FULL_TEST_REASON="<理由>" を前置した実行（理由が空なら通さない）
-#   - フックの外で起きる実行（pre-push のフックや npm script の中から起動される子プロセス）
+# What passes:
+#   - The qa-engineer subagent (full runs are the role of its phase)
+#   - A run prefixed with STDD_FULL_TEST_REASON="<reason>" (an empty reason does not pass)
+#   - Runs that happen outside the hook (child processes started from the pre-push hook or an npm script)
 #
-# 強さ: .stdd.config.yml の workflow.enforce_test_scope = off | warn（既定）| block。
-# 失敗時: 設定が無い・commands.test が無い・jq が無いときは通す。
+# Strength: workflow.enforce_test_scope in .stdd.config.yml = off | warn (default) | block.
+# On failure: passes if there is no config, no commands.test, or no jq.
 
 command -v jq >/dev/null 2>&1 || exit 0
 hook_input=$(cat)
@@ -68,16 +68,16 @@ squeeze() { printf '%s' "$1" | tr -s ' \t' '  ' | sed -E 's/^ //; s/ $//'; }
 TEST_CMD=$(squeeze "$(strip_quotes "$(yaml_scalar commands test)")")
 [ -z "$TEST_CMD" ] && exit 0
 
-# 部分ごとに 1 行へ分ける（&&・||・;・|・& と改行）。2>&1 などのリダイレクトは先に取り除く。
+# Put each segment on its own line (split at &&, ||, ;, |, & and newlines). Redirects such as 2>&1 are removed first.
 SEGMENTS=$(printf '%s\n' "$CMD" \
     | sed -E 's/[0-9]*>&[0-9]+//g; s/[0-9]*>>?[[:space:]]*[^[:space:];&|]+//g; s/<[[:space:]]*[^[:space:];&|]+//g' \
     | sed -E 's/\&\&|\|\||;|\||&/\
 /g')
 
-is_full_run() { # $1=部分。全件なら 0
+is_full_run() { # $1=segment. Returns 0 for a full run
     local seg rest w
     seg=$(squeeze "$1")
-    # 先頭の環境変数の代入を取り除く（理由の前置は別に扱う）
+    # Remove the leading environment variable assignments (the reason prefix is handled separately)
     while :; do
         case "$seg" in
             STDD_FULL_TEST_REASON=*) return 1 ;;
@@ -105,7 +105,7 @@ is_full_run() { # $1=部分。全件なら 0
     return 0
 }
 
-# 理由の前置: 空の理由（STDD_FULL_TEST_REASON= / ="" / ''）は前置とみなさない
+# Reason prefix: an empty reason (STDD_FULL_TEST_REASON= / ="" / '') does not count as a prefix
 has_empty_reason() {
     printf '%s' "$1" | grep -Eq "STDD_FULL_TEST_REASON=(\"\"|''|[[:space:]]|$)"
 }

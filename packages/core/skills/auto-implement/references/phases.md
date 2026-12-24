@@ -1,335 +1,335 @@
-# Auto Implement - Phase詳細
+# Auto Implement - Phase details
 
-各フェーズの詳細な手順。SKILL.mdから参照される。
+Detailed steps for each phase. Referenced from SKILL.md.
 
-## reviewer の使い方
+## How to use reviewers
 
-`requirements-reviewer` / `tech-specs-reviewer` / `test-reviewer` / `code-reviewer` と `qa-engineer` は、メインのセッションとは
-別の文脈で起動する。書いた本人とは別の目で、成果物だけを見て判定させるためである。書く作業（Spec・テスト・実装）は
-メインのセッションが順に行い、並列にするのはレビューだけである。
+Launch `requirements-reviewer` / `tech-specs-reviewer` / `test-reviewer` / `code-reviewer` and `qa-engineer` in a context separate from
+the main session, so that eyes other than the author's judge from the deliverables alone. The main session does the writing
+(Spec, tests, implementation) in order; only reviews run in parallel.
 
-| reviewer | 起動する条件 |
+| reviewer | When to launch |
 | --- | --- |
-| `requirements-reviewer` | REQUIREMENTS.md（feature / common）を作成・変更したとき |
-| `tech-specs-reviewer` | feature の技術設計・テスト設計（`docs.lineup` の構成のもの）・common の技術文書を作成・変更したとき |
-| `test-reviewer` | テストを追加・変更し、実装に入る前（`quick` を除く） |
-| `qa-engineer`・`code-reviewer` | Phase 3–4 の PR 前レビューで、`reviewing-changes` の `review-ledger.sh round start` が差分から決める |
+| `requirements-reviewer` | When REQUIREMENTS.md (feature / common) was created or changed |
+| `tech-specs-reviewer` | When a feature's technical design or test design (those in the `docs.lineup` lineup) or a common technical document was created or changed |
+| `test-reviewer` | When tests were added or changed, before starting implementation (except in `quick`) |
+| `qa-engineer`, `code-reviewer` | In the pre-PR review of Phase 3–4, `review-ledger.sh round start` of `reviewing-changes` decides from the diff |
 
-### 起動の仕方（並列が既定）
+### How to launch (parallel by default)
 
-互いの結果を必要としないレビューは、**既定で同時に起動する**。
+Launch reviews that do not need each other's results **at the same time by default**.
 
-| 同時に起動するもの | Phase |
+| Launched at the same time | Phase |
 | --- | --- |
-| 変更した REQUIREMENTS.md ごと（feature と common） | 1a |
-| feature の設計書と、対になるテスト設計の組ごと（対応を見るので組で渡す。`single` は TECH_DESIGN.md + TEST_PLAN.md、`layered` は API_DESIGN.md + API_TEST_DESIGN.md、SCREEN_DESIGN.md + SCREEN_TEST_DESIGN.md、TEST_DESIGN.md + REQUIREMENTS.md）と、変更した common の技術文書ごと | 1b |
-| `reviewing-changes` の `round start` が起動を決めた担当のすべて（`code-reviewer` は 3 つの観点に分ける） | 3–4 |
+| Each changed REQUIREMENTS.md (feature and common) | 1a |
+| Each pair of a feature design document and its test design (passed as a pair because the correspondence is checked: TECH_DESIGN.md + TEST_PLAN.md for `single`; API_DESIGN.md + API_TEST_DESIGN.md, SCREEN_DESIGN.md + SCREEN_TEST_DESIGN.md, and TEST_DESIGN.md + REQUIREMENTS.md for `layered`), and each changed common technical document | 1b |
+| All roles that `round start` of `reviewing-changes` decided to launch (`code-reviewer` is split into 3 review aspects) | 3–4 |
 
-起動する前に、次のスクリプトで起動の形を決める（1 行目が `teams` か `subagents`、2 行目が理由）。
+Before launching, decide how to launch with this script (line 1 is `teams` or `subagents`, line 2 is the reason).
 
 ```bash
-# <skill-dir> はこの skill のディレクトリ
+# <skill-dir> is the directory of this skill
 bash <skill-dir>/scripts/review-runner.sh
 ```
 
-- **`teams`**: agent teams で起動する。各メンバーは上の reviewer の agent の定義を使い、名前は agent の名前で始める
-  （例: `code-reviewer-security`）。フック `agent-scope-guard.sh` が名前の先頭で reviewer を見分けるためである。
-  メインのセッションが取りまとめ役になり、全員の結果がそろうまで次へ進まない。終わったらメンバーを終了させる。
-- **`subagents`**: 同じ依頼を、1 回の応答の中で複数の subagent として起動する（Codex、または agent teams が無効な環境）。
-- **記録**: 実際にどちらで動いたかを、Step 6 の完了報告と PR description の備考に `レビューの実行: agent teams / subagent` と書く。
-  非対話の実行では `teams` と判定してもチームは作られず、通常の subagent として動くので、判定ではなく実際の形を書く。
+- **`teams`**: launch with agent teams. Each member uses the definition of a reviewer agent above, and its name starts with the agent's name
+  (e.g. `code-reviewer-security`), because the hook `agent-scope-guard.sh` recognizes reviewers by the start of the name.
+  The main session acts as the lead and does not move on until everyone's results are in. Shut the members down when finished.
+- **`subagents`**: launch the same requests as several subagents within one response (Codex, or an environment where agent teams are disabled).
+- **Record**: write which one actually ran in the Step 6 completion report and in Notes of the PR description, as `How reviews ran: agent teams / subagent`.
+  In a non-interactive run no team is created even if the result is `teams`, and ordinary subagents run, so write what actually happened, not the script's result.
 
-### 作業ツリーを分ける（`code-reviewer`・`test-reviewer`）
+### Separate worktrees (`code-reviewer`, `test-reviewer`)
 
-`code-reviewer` と `test-reviewer` は、自分の作業ツリーで失敗するテストや再現のスクリプトを実行して指摘を裏付ける。
-レビューされる作業ツリーを書き換えさせないため、別の作業ツリーで起動する。
+`code-reviewer` and `test-reviewer` back up their findings by running failing tests and reproduction scripts in their own worktree.
+Launch them in a separate worktree so that they do not modify the worktree under review.
 
-- **起動**: agent の定義に `isolation: worktree` がある。Agent の呼び出しでも `isolation: "worktree"` を指定する。
-- **起動の前にコミットする**: 作られる作業ツリーにはコミットした内容しか入らない。既定では既定のブランチから作られる
-  （`worktree.baseRef` が `"head"` のときだけ HEAD から）ので、依頼に対象のコミットの SHA を渡し、reviewer に
-  `git checkout --detach <SHA>` で切り替えさせる。
-- **起動の前後で確かめる**: 起動の前に、レビューされる作業ツリーの `git status --porcelain` と `git rev-parse HEAD` を控え、
-  結果を統合する前に同じものを取り直して一致を確かめる。変わっていたら、その reviewer の結果を使わずに変更を戻して起動し直す
-  （フックは分離されたシェルからの絶対パスでの書き込みを防げない。`agent-scope-guard.sh` の冒頭）。
-- **`fix` の指摘は実行し直して確かめる**: 処置が `fix` に当たる指摘は、reviewer が書いた再現のコマンドを、メインのセッションが
-  もう一度実行して失敗を確かめる。確かめられたものだけを確信の段階 4 として扱い、確かめられないものは `unconfirmed` として別に並べる
-  （終わりの条件に数えない）。
-- **分けられないとき**: Codex（`.codex/agents/` に作業ツリーを分ける設定が無い）や、作業ツリーを分けずに動く agent teams の
-  メンバーでは、フックが読み取りのみに制限する。そのときは reviewer が書いた再現の手順を、メインのセッションが、レビューする
-  コミットから作った使い捨ての作業ツリー（`git worktree add --detach <一時ディレクトリ> <SHA>`）で実行する。
+- **Launch**: the agent definitions have `isolation: worktree`. Also specify `isolation: "worktree"` in the Agent call.
+- **Commit before launching**: the created worktree contains only committed content. By default it is created from the default branch
+  (from HEAD only when `worktree.baseRef` is `"head"`), so pass the SHA of the target commit in the request and have the reviewer
+  switch to it with `git checkout --detach <SHA>`.
+- **Check before and after**: before launching, note `git status --porcelain` and `git rev-parse HEAD` of the worktree under review;
+  before integrating the results, take them again and confirm that they match. If they changed, do not use that reviewer's results; revert the changes and launch it again
+  (the hook cannot prevent writes by absolute path from an isolated shell; see the top of `agent-scope-guard.sh`).
+- **Confirm `fix` findings by rerunning**: for a finding whose disposition is `fix`, the main session runs the reviewer's reproduction command
+  again and confirms the failure. Treat only confirmed ones as confidence level 4, and list those that cannot be confirmed separately as `unconfirmed`
+  (they do not count toward the exit conditions).
+- **When it cannot be separated**: for Codex (`.codex/agents/` has no setting for separate worktrees) and for agent teams members that run without a separate
+  worktree, the hook restricts them to read-only. In that case the main session runs the reproduction steps written by the reviewer in a throwaway
+  worktree made from the commit under review (`git worktree add --detach <temporary directory> <SHA>`).
 
-`requirements-reviewer`・`tech-specs-reviewer` は文書のレビューなので、作業ツリーを分けず、シェルも持たない。
+`requirements-reviewer` and `tech-specs-reviewer` review documents, so they do not use a separate worktree and have no shell.
 
-### 依頼と判定
+### Requests and verdicts
 
-- **依頼の内容**: 対象のファイル、基準にする Spec のパス、作業ツリーのパス、対象のコミットの SHA、報告の書式
-  （`reviewing-changes` の `references/reporting.md`）を渡す。書いたときの判断の理由は渡さない。
-- **判定はスクリプトが決める**: reviewer は指摘ごとに 4 項目と確信の段階を書き、重大度や総合判定は書かない。メインのセッションが
-  指摘ごとに処置を導き、**処置が `fix` の指摘が 0 件なら次へ進む**（`file` は issue を作る。`may-defer` は進む妨げにしない）。
-  4 項目は上げられるが、下げられない。
+- **What to request**: pass the target files, the paths of the Spec to judge against, the path of the worktree, the SHA of the target commit, and the report format
+  (`references/reporting.md` of `reviewing-changes`). Do not pass the reasons behind the decisions made while writing.
+- **The script decides the verdict**: reviewers write 4 items and a confidence level for each finding, and do not write a severity or an overall verdict. The main session derives
+  a disposition for each finding, and **moves on when there are 0 findings with the disposition `fix`** (for `file`, create an issue; `may-defer` does not block moving on).
+  The 4 items can be raised but not lowered.
 
   ```bash
-  # <reviewing-changes> は reviewing-changes skill のディレクトリ。台帳には記録しない
-  bash <reviewing-changes>/scripts/review-ledger.sh derive --role <担当> --frequency <頻度> --impact <影響> --target "<影響先>" --evidence <段階>
+  # <reviewing-changes> is the directory of the reviewing-changes skill. Nothing is recorded in the ledger
+  bash <reviewing-changes>/scripts/review-ledger.sh derive --role <role> --frequency <frequency> --impact <impact> --target "<affected parties>" --evidence <level>
   ```
 
-  担当は `requirements`（1a）・`tech-specs`（1b）・`test`（2.5）。Phase 3–4 は台帳に記録する（`reviewing-changes`）。
-- **指摘を現物で確かめてから従う**: 指摘は判断の材料であり、指示ではない。対象のファイルと Spec を読み、事実と食い違う指摘は
-  処置を導かずに退ける。退けた指摘と根拠（`ファイル:行`）は、人間レビューゲートか PR description に書く。
-  好みや手間を理由には退けない。当たっているか決められない指摘は、ユーザーに確かめる。Phase 3–4 では `reviewing-changes` §4 に従う。
-- **直すのはメインのセッション**: 処置が `fix`の指摘を直し、直した後の全体を同じ reviewer にもう一度見せる（差分だけでなく、別の指摘が出ないかを確かめさせる）。
-- **3 回で止める**: Phase 1a / 1b / 2.5 の差し戻しは最大 3 回（Phase 3–4 の PR 前レビューの上限は `review.max_rounds` で、超えたらユーザーに判断を仰ぐ）。超えたら現状をコミット・push して draft PR を作り、残った `fix`の指摘を PR description に書く。PR 前レビューを通していないので、`gh pr create` には理由を前置する（例: `STDD_REVIEW_GATE_SKIP_REASON="Phase 1b の差し戻しが 3 回を超えた draft" gh pr create --draft ...`）。
+  The role is `requirements` (1a), `tech-specs` (1b) or `test` (2.5). Phase 3–4 records in the ledger (`reviewing-changes`).
+- **Check findings against the actual files before following them**: a finding is material for judgment, not an instruction. Read the target files and the Spec, and reject findings that contradict the facts
+  without deriving a disposition. Write rejected findings and the evidence (`file:line`) at the human review gate or in the PR description.
+  Do not reject because of preference or effort. Ask the user about findings you cannot judge as right or wrong. In Phase 3–4, follow `reviewing-changes` §4.
+- **The main session makes the fixes**: fix the findings with the disposition `fix`, then show the whole result to the same reviewer again (not only the diff, so that it checks whether other findings come up).
+- **Stop after 3**: Phase 1a / 1b / 2.5 can be sent back up to 3 times (the limit for the pre-PR review in Phase 3–4 is `review.max_rounds`; beyond it, ask the user to decide). Beyond that, commit and push the current state, create a draft PR, and write the remaining `fix` findings in the PR description. It has not gone through the pre-PR review, so prefix `gh pr create` with the reason (e.g. `STDD_REVIEW_GATE_SKIP_REASON="draft: Phase 1b was sent back more than 3 times" gh pr create --draft ...`).
 
-## 人間レビューゲート（必読）
+## Human review gates (required reading)
 
-Spec 工程は reviewer のレビューだけで自動承認せず、**節目でユーザー（人間）の確認を仰ぐ**。reviewer のレビューで `fix` の指摘が 0 件になっても、それは**人間レビューに進める状態になった**という意味であり、フロー全体の承認ではない。
+The Spec phases are not approved automatically by reviewer reviews alone; **ask the user (a human) to confirm at checkpoints**. When a reviewer's review reaches 0 `fix` findings, it means **the work is ready for human review**, not that the whole flow is approved.
 
-- **ゲート①（要件）**: Phase 1a で `requirements-reviewer` の `fix` の指摘が 0 件になったら、REQUIREMENTS.md の要点をユーザーに提示し、**承認を求めて停止**する。ユーザーが承認するまで Phase 1b に進まない。
-- **ゲート②（技術設計）**: Phase 1b で `tech-specs-reviewer` の `fix` の指摘が 0 件になったら、TECH_DESIGN.md / TEST_PLAN.md の要点をユーザーに提示し、**承認を求めて停止**する。ユーザーが承認するまで Phase 1.5 に進まない。
-- ユーザーから修正指示が出た場合は、メインのセッションが直し、reviewer のレビュー → 人間ゲートを再度通す。
-- ユーザーの指示で人間ゲートをスキップする運用（完全自動）も可能だが、**既定は停止して確認**とする。
+- **Gate 1 (requirements)**: when `requirements-reviewer` has 0 `fix` findings in Phase 1a, present the key points of REQUIREMENTS.md to the user and **stop to ask for approval**. Do not go to Phase 1b until the user approves.
+- **Gate 2 (technical design)**: when `tech-specs-reviewer` has 0 `fix` findings in Phase 1b, present the key points of TECH_DESIGN.md / TEST_PLAN.md to the user and **stop to ask for approval**. Do not go to Phase 1.5 until the user approves.
+- If the user asks for changes, the main session makes them and goes through the reviewer's review → human gate again.
+- Skipping the human gates on the user's instruction (fully automatic) is possible, but **the default is to stop and confirm**.
 
-## 工程の記録（工程テレメトリ）
+## Phase records (process telemetry)
 
-PR 作成後に投稿する工程テレメトリ（`create-pr` §5）の所要時間とレビュー回数は、メインのセッションが各 Phase の
-開始と終了で付ける記録から集計する。`.stdd.config.yml` の `telemetry.enabled` が `false` なら省く。
+The durations and review counts in the process telemetry posted after PR creation (`create-pr` §5) are aggregated from the records the main session makes at the
+start and end of each Phase. Skip this if `telemetry.enabled` in `.stdd.config.yml` is `false`.
 
 ```bash
-# <create-pr> は create-pr skill のディレクトリ
-bash <create-pr>/scripts/pr-telemetry.sh mark <step> start   # Phase に入るとき
-bash <create-pr>/scripts/pr-telemetry.sh mark <step> end     # Phase を出るとき
+# <create-pr> is the directory of the create-pr skill
+bash <create-pr>/scripts/pr-telemetry.sh mark <step> start   # when entering the Phase
+bash <create-pr>/scripts/pr-telemetry.sh mark <step> end     # when leaving the Phase
 ```
 
 | Phase | step |
 | --- | --- |
-| 1a 要件作成 / 1b 技術設計（人間レビューゲートの待ち時間を含む） | `spec` |
-| 1.5 PLAN 作成 | `plan` |
-| 2 実装のうちテスト作成（Red の確認まで）と 2.5 テストレビュー | `test` |
-| 2 実装のうち実装（Green） | `implement` |
-| 3–4 PR 前レビュー（**ラウンドごとに start / end を付ける**。`reviewing-changes` §2・§5） | `review` |
+| 1a Write requirements / 1b Technical design (including the wait at the human review gates) | `spec` |
+| 1.5 Write PLAN | `plan` |
+| Test writing in 2 Implementation (until Red is confirmed) and 2.5 Test review | `test` |
+| Implementation (Green) in 2 Implementation | `implement` |
+| 3–4 Pre-PR review (**record start / end for every round**; `reviewing-changes` §2 and §5) | `review` |
 
-- 記録は作業ツリーの外に書かれ、コミットには入らない。記録に失敗しても作業は止めない。
-- 記録の無い Phase は「測れない」として集計から外れる（0 分とは扱われない）。
+- Records are written outside the worktree and are not included in commits. Do not stop the work if recording fails.
+- A Phase without records is left out of the aggregation as "not measurable" (it is not treated as 0 minutes).
 
-## Phase 1a: 要件作成（`full`, `spec-only`のみ）
+## Phase 1a: Write requirements (`full`, `spec-only` only)
 
-要件（What & Why）を確定させるフェーズ。技術設計（Phase 1b）には進まず、まず REQUIREMENTS.md を完成・承認させる。
+This phase settles the requirements (What & Why). Do not go on to the technical design (Phase 1b); first complete REQUIREMENTS.md and get it approved.
 
-`documenting-requirements` skill に従い、入力（タスク記述。GitHub issue の場合はその情報、それ以外は Step 1 のヒアリングで確定したタスク記述）をもとに REQUIREMENTS.md を作成する。
+Following the `documenting-requirements` skill, write REQUIREMENTS.md from the input (the task description: the issue information for a GitHub issue, otherwise the task description confirmed in the Step 1 interview).
 
-1. `docs/` 配下に該当機能のディレクトリを作成（存在しない場合）
-2. `REQUIREMENTS.md` を作成:
-   - 業務要件（解決する問題・対象ユーザー・ビジネス目標）の整理
-   - 機能要件：ユースケースごとに 振る舞い（番号付き手順・主語明示）＋ 受入基準（EARS）＋ Priority を定義
-   - 非機能要件（機能固有のもの。共通は common 準拠）の明確化
-3. ワイヤーフレーム（WF）を生成（UI を持つ機能の場合）:
-   - `generating-wireframes` スキルに従い `docs/<app>/<feature-path>/wireframes/` に HTML WF を生成
-   - REQUIREMENTS.md「2.4 UI/UX・画面」から `./wireframes/index.html` にリンク
-   - UI を持たない機能（バッチ・API のみ等）はスキップ
+1. Create the directory of the feature under `docs/` (if it does not exist)
+2. Write `REQUIREMENTS.md`:
+   - Organize the business requirements (problem to solve, target users, business goals)
+   - Functional requirements: for each use case, define the behavior (numbered steps with explicit subjects) + acceptance criteria (EARS) + Priority
+   - Clarify the non-functional requirements (those specific to the feature; shared ones follow common)
+3. Generate wireframes (WF) (for features with a UI):
+   - Following the `generating-wireframes` skill, generate HTML WFs in `docs/<app>/<feature-path>/wireframes/`
+   - Link to `./wireframes/index.html` from "2.4 UI/UX and screens" in REQUIREMENTS.md
+   - Skip this for features without a UI (batch, API only, etc.)
 
-作成した REQUIREMENTS.md をコミット。
+Commit the REQUIREMENTS.md you wrote.
 
-`requirements-reviewer` を起動して、作成した REQUIREMENTS.md をレビューさせる。
+Launch `requirements-reviewer` to review the REQUIREMENTS.md you wrote.
 
-チェック項目:
+Check items:
 
-- 要件の網羅性（入力（タスク記述）の要求がすべてユースケース・受入基準としてカバーされているか）
-- 3層構造（業務 → 機能 → 非機能）とユースケース品質（Priority＋振る舞い＋EARS）
-- SSOT 準拠（履歴・経緯・issue 言及がないか）
-- 既存・common 階層との整合性
+- Coverage of the requirements (whether every request in the input (task description) is covered by use cases and acceptance criteria)
+- The 3-layer structure (business → functional → non-functional) and use case quality (Priority + behavior + EARS)
+- SSoT compliance (no history, background or mention of issues)
+- Consistency with existing documents and the common level
 
-### 判定と差し戻しループ（reviewer）
+### Verdict and send-back loop (reviewer)
 
-指摘ごとに処置を導く（「reviewer の使い方」の「依頼と判定」）。SSOT 原則の違反は程度を問わず指摘にする。
+Derive a disposition for each finding ("How to use reviewers", "Requests and verdicts"). A violation of the SSoT principle is a finding regardless of degree.
 
-- **`fix` が残る**: メインのセッションが直し、再度 `requirements-reviewer` に見せる。**最大3回**ループ。
-- **`fix` が 0 件**: **人間レビューゲート①**へ進む。
-- **3回ループ後も未解消**: 人間レビューゲート①へ進まず、「依頼と判定」の「3 回で止める」に従い、draft PR を作って停止する。
+- **`fix` remains**: the main session fixes it and shows it to `requirements-reviewer` again. Loop **up to 3 times**.
+- **0 `fix`**: go to **human review gate 1**.
+- **Still unresolved after 3 loops**: do not go to human review gate 1; follow "Stop after 3" in "Requests and verdicts", create a draft PR and stop.
 
-### 🧑 人間レビューゲート①（要件）
+### 🧑 Human review gate 1 (requirements)
 
-`fix` の指摘が 0 件になったら、**ユーザーに REQUIREMENTS.md の確認を求めて停止する**。
+When there are 0 `fix` findings, **stop and ask the user to confirm REQUIREMENTS.md**.
 
-- REQUIREMENTS.md の要点（ユースケース一覧・Priority・主要な受入基準・スコープ外）を簡潔に提示する
-- 「この要件で技術設計に進んでよいか」をユーザーに確認する
-- **ユーザーが承認するまで Phase 1b に進まない**
-- 修正指示が出たらメインのセッションが直し、`requirements-reviewer` の再レビュー → 本ゲートを再度通す
-- ユーザーが明示的に「人間ゲートをスキップして自動で進めてよい」と指示した場合のみ、停止せず Phase 1b に進む
+- Briefly present the key points of REQUIREMENTS.md (list of use cases, Priority, main acceptance criteria, out of scope)
+- Ask the user whether to proceed to the technical design with these requirements
+- **Do not go to Phase 1b until the user approves**
+- If changes are requested, the main session makes them and goes through the `requirements-reviewer` re-review → this gate again
+- Go to Phase 1b without stopping only if the user explicitly says that you may skip the human gates and proceed automatically
 
-## Phase 1b: 技術設計作成（`full`, `spec-only`のみ）
+## Phase 1b: Write the technical design (`full`, `spec-only` only)
 
-**人間レビューゲート①で承認された REQUIREMENTS.md を前提**に、技術設計を作成するフェーズ。
+This phase writes the technical design **based on the REQUIREMENTS.md approved at human review gate 1**.
 
-`documenting-tech-specs` skill に従い、`.stdd.config.yml` の `docs.lineup` の構成で技術 spec を作成する。
-`layered` では skill の writing-procedure §6 の順（API_DESIGN → SCREEN_DESIGN → 層別のテスト設計 → TEST_DESIGN）に書く。
-以下は `single` の場合の内容である。このフェーズ以降の TECH_DESIGN.md / TEST_PLAN.md は、`layered` では設計書（API_DESIGN.md / SCREEN_DESIGN.md）
-とテスト設計（TEST_DESIGN.md と層別のテスト設計）と読み替える。
+Following the `documenting-tech-specs` skill, write the technical specs in the lineup of `docs.lineup` in `.stdd.config.yml`.
+For `layered`, write them in the order in writing-procedure §6 of the skill (API_DESIGN → SCREEN_DESIGN → per-layer test designs → TEST_DESIGN).
+The following is for `single`. From this phase on, for `layered`, read TECH_DESIGN.md / TEST_PLAN.md as the design documents (API_DESIGN.md / SCREEN_DESIGN.md)
+and the test designs (TEST_DESIGN.md and the per-layer test designs).
 
-1. `TECH_DESIGN.md` を作成:
-   - 技術設計方針（概要＋対応ユースケース表 / 主要な設計判断 / ロジック設計 / エラーハンドリング戦略）
-   - 画面 feature では「画面項目定義」セクションを含める（非画面 feature は省略）
-   - データ構造は common `TABLE_DEFINITION.md`、API は common `API_SPEC.md` を参照（新規テーブル/API が生じたら common 側を更新）
-2. `TEST_PLAN.md` を作成（テスト戦略・テストケース一覧。feature 単位の独立ドキュメント）
+1. Write `TECH_DESIGN.md`:
+   - Technical design approach (overview + table of use cases covered / key design decisions / logic design / error handling)
+   - For features with screens, include the "Screen items" section (omit it for features without screens)
+   - Refer to the common `TABLE_DEFINITION.md` for data structures and the common `API_SPEC.md` for APIs (if new tables or APIs are needed, update the common side)
+2. Write `TEST_PLAN.md` (test strategy and list of test cases; a separate document per feature)
 
-作成した技術設計をコミット。
+Commit the technical design you wrote.
 
-`tech-specs-reviewer` を起動して、作成した技術設計をレビューさせる。
+Launch `tech-specs-reviewer` to review the technical design you wrote.
 
-チェック項目:
+Check items:
 
-- 要件カバレッジ（REQUIREMENTS の全ユースケースが設計書とテスト計画にマッピングされているか）
-- 技術設計の実現可能性・既存/common 階層との整合性
-- テスト戦略の十分性（テストレベル分類・根拠・P0 E2E 方針）
-- SSOT 準拠（履歴・「統合/集約」フレーミングがないか）
+- Requirements coverage (whether every use case in REQUIREMENTS is mapped to the design documents and the test plan)
+- Feasibility of the technical design and consistency with existing documents and the common level
+- Sufficiency of the test strategy (test level classification, rationale, P0 E2E policy)
+- SSoT compliance (no history and no "integrated / consolidated" ("統合/集約") framing)
 
-### 判定と差し戻しループ（reviewer）
+### Verdict and send-back loop (reviewer)
 
-指摘ごとに処置を導く（「reviewer の使い方」の「依頼と判定」）。SSOT 原則の違反・ユースケースの対応づけの漏れ・P0 の E2E 方針の欠落は程度を問わず指摘にする。
+Derive a disposition for each finding ("How to use reviewers", "Requests and verdicts"). A violation of the SSoT principle, a missing use case mapping, and a missing P0 E2E policy are findings regardless of degree.
 
-- **`fix` が残る**: メインのセッションが直し、再度 `tech-specs-reviewer` に見せる。**最大3回**ループ。
-- **`fix` が 0 件**: **人間レビューゲート②**へ進む。
-- **3回ループ後も未解消**: 人間レビューゲート②へ進まず、「依頼と判定」の「3 回で止める」に従い、draft PR を作って停止する。
+- **`fix` remains**: the main session fixes it and shows it to `tech-specs-reviewer` again. Loop **up to 3 times**.
+- **0 `fix`**: go to **human review gate 2**.
+- **Still unresolved after 3 loops**: do not go to human review gate 2; follow "Stop after 3" in "Requests and verdicts", create a draft PR and stop.
 
-### 🧑 人間レビューゲート②（技術設計）
+### 🧑 Human review gate 2 (technical design)
 
-`fix` の指摘が 0 件になったら、**ユーザーに TECH_DESIGN.md / TEST_PLAN.md の確認を求めて停止する**。
+When there are 0 `fix` findings, **stop and ask the user to confirm TECH_DESIGN.md / TEST_PLAN.md**.
 
-- 技術設計の要点（主要な設計判断・ロジック設計の概略・ユースケースごとのテストレベル・P0 E2E 方針）を簡潔に提示する
-- 「この技術設計で PLAN 作成・実装に進んでよいか」をユーザーに確認する
-- **ユーザーが承認するまで Phase 1.5 に進まない**
-- 修正指示が出たらメインのセッションが直し、`tech-specs-reviewer` の再レビュー → 本ゲートを再度通す
-- ユーザーが明示的に「人間ゲートをスキップして自動で進めてよい」と指示した場合のみ、停止せず Phase 1.5 に進む
+- Briefly present the key points of the technical design (key design decisions, outline of the logic design, test levels per use case, P0 E2E policy)
+- Ask the user whether to proceed to PLAN writing and implementation with this technical design
+- **Do not go to Phase 1.5 until the user approves**
+- If changes are requested, the main session makes them and goes through the `tech-specs-reviewer` re-review → this gate again
+- Go to Phase 1.5 without stopping only if the user explicitly says that you may skip the human gates and proceed automatically
 
-## Phase 1.5: PLANドキュメント作成（`full`, `impl-only`）
+## Phase 1.5: Write the PLAN document (`full`, `impl-only`)
 
-`documenting-plans` skill に従い、Specドキュメントに基づきPLANドキュメントを作成する。
-`.stdd.config.yml` に `docs.layout.plan` が無いプロジェクトは PLAN を作らない体系なので、本 Phase を SKIP して Phase 2 に進む。
+Following the `documenting-plans` skill, write the PLAN document based on the Spec documents.
+A project without `docs.layout.plan` in `.stdd.config.yml` does not use PLANs, so SKIP this Phase and go to Phase 2.
 
-1. REQUIREMENTS.mdのユースケース（振る舞い＋受入基準）とPriorityを確認し、スコープを決める（`full`: P0 と P1、P2 は任意 / `impl-only`: TEST_PLAN.md の全範囲）
-2. TEST_PLAN.mdのテスト戦略に基づきタスクを分解
-3. テスト→実装の順序でタスクリストを作成
-4. ファイル構成（新規/既存修正/既存維持）を明記
-5. PLANドキュメントをコミット
+1. Check the use cases (behavior + acceptance criteria) and Priority in REQUIREMENTS.md and decide the scope (`full`: P0 and P1, P2 optional / `impl-only`: the full scope of TEST_PLAN.md)
+2. Break the work into tasks based on the test strategy in TEST_PLAN.md
+3. Write the task list in the order tests → implementation
+4. State the file structure (new / existing to modify / existing to keep)
+5. Commit the PLAN document
 
-配置先: `docs.layout.plan` のパステンプレート（中立例: `docs/<app>/<feature-path>/plans/[yyyy-mm-dd].md`）
+Location: the path template in `docs.layout.plan` (neutral example: `docs/<app>/<feature-path>/plans/[yyyy-mm-dd].md`)
 
-## Phase 2: 実装（`full`, `impl-only`, `quick`）
+## Phase 2: Implementation (`full`, `impl-only`, `quick`)
 
-[implementation.md](implementation.md) の手順で、PLANドキュメント（存在する場合）に従いメインのセッションが実装する。
+The main session implements with the steps in [implementation.md](implementation.md), following the PLAN document if there is one.
 
-1. **テスト作成（Red）**（`quick`モードではスキップ可）: テストを書き、書いたテストだけを実行して失敗を確かめ、コミットする。
-   **`quick`モード以外では、ここで Phase 2.5（テストレビュー）に進み**、`fix` の指摘が 0 件になってから実装に戻る。
-2. **実装（Green）**: 対象のテストを通す実装をし、`commands.typecheck` を通してコミットする。ビルド・型のエラーもここで直す。
+1. **Write tests (Red)** (may be skipped in `quick` mode): write the tests, run only the tests you wrote to confirm that they fail, and commit.
+   **Except in `quick` mode, go to Phase 2.5 (test review) here**, and return to implementation once there are 0 `fix` findings.
+2. **Implement (Green)**: implement so that the target tests pass, get `commands.typecheck` to pass, and commit. Fix build and type errors here too.
 
-## Phase 2.5: テストレビュー（`full`, `impl-only`のみ）
+## Phase 2.5: Test review (`full`, `impl-only` only)
 
-**Phase 2のステップ1（テスト作成）が完了し、テストがコミットされた直後、ステップ2（実装）を開始する前にこのPhaseを実行する。** 実装前にテスト自体の妥当性を検証することで、誤ったテストに基づく無駄な実装を防ぐ。
+**Run this Phase right after step 1 of Phase 2 (writing tests) is done and the tests are committed, before starting step 2 (implementation).** Checking that the tests themselves are valid before implementation prevents wasted implementation based on wrong tests.
 
-### スキップ条件
+### Skip conditions
 
-- `quick`モード（テスト作成自体をスキップしているため）
-- PLANドキュメントが存在しない（`impl-only` でPLANを飛ばしたケース等）かつテストコード変更がない場合
+- `quick` mode (because test writing itself is skipped)
+- There is no PLAN document (e.g. the PLAN was skipped in `impl-only`) and no test code changed
 
-### 実行手順
+### Steps
 
-`test-reviewer` を、作業ツリーを分けて起動し（「reviewer の使い方」の「作業ツリーを分ける」）、作成したテストをレビューさせる。`docs.lineup: layered` では、テスト計画として TEST_DESIGN.md と層別のテスト設計のパスを渡す。
+Launch `test-reviewer` in a separate worktree ("How to use reviewers", "Separate worktrees") to review the tests you wrote. With `docs.lineup: layered`, pass the paths of TEST_DESIGN.md and the per-layer test designs as the test plan.
 
-レビュー観点:
+Review aspects:
 
-1. **Spec準拠**: TEST_PLAN.mdのテスト戦略（対象 ID ごとのテストレベル）に作成テストが則っているか
-2. **形骸的テストの検出**: トートロジー、モック戻り値のassert、内容を検証しないアサーション等、意味のないテストがないか
-   - ただしE2EテストでUI要素（role, aria-label, data-testid, 可視テキスト等）に依拠した検証は許容
-3. **一般的なテスト品質**: AAA構造、独立性、命名、Flaky耐性、アサーションの具体性
+1. **Spec compliance**: whether the tests follow the test strategy in TEST_PLAN.md (the test level for each target ID)
+2. **Detecting hollow tests**: whether there are meaningless tests, such as tautologies, asserting a mock's return value, or assertions that do not verify content
+   - In E2E tests, however, verification that relies on UI elements (role, aria-label, data-testid, visible text, etc.) is acceptable
+3. **General test quality**: AAA structure, independence, naming, resistance to flakiness, specific assertions
 
-### 判定結果の扱い
+### Handling the verdict
 
-指摘ごとに処置を導く（「reviewer の使い方」の「依頼と判定」）。テストの指摘で処置が `fix` のものは、実行で確かめたもの
-（確信の段階 4 以上）だけを数え、確かめられないものは `unconfirmed` として別に並べる。
+Derive a disposition for each finding ("How to use reviewers", "Requests and verdicts"). Among test findings with the disposition `fix`, count only those confirmed by running
+(confidence level 4 or higher), and list those that cannot be confirmed separately as `unconfirmed`.
 
-- **`fix` が 0 件**: Phase 2のステップ2（実装）に戻って作業を継続。
-- **`fix` が残る**: メインのセッションがテストを直す → 再コミット → `test-reviewer` に再レビューさせる。**最大3回**ループ。
-  受入基準がまったく検証されていないなど、テスト設計から誤っているときは、TEST_PLAN.md（Phase 1b）や受入基準（Phase 1a）に戻って見直す。
-- **3回ループ後も未解消**: Phase 2 のステップ2（実装）へ進まず、「依頼と判定」の「3 回で止める」に従い、draft PR を作って停止する。
+- **0 `fix`**: return to step 2 of Phase 2 (implementation) and continue.
+- **`fix` remains**: the main session fixes the tests → commits again → has `test-reviewer` review again. Loop **up to 3 times**.
+  If the test design itself is wrong, for example an acceptance criterion is not verified at all, go back and revise TEST_PLAN.md (Phase 1b) or the acceptance criteria (Phase 1a).
+- **Still unresolved after 3 loops**: do not go to step 2 of Phase 2 (implementation); follow "Stop after 3" in "Requests and verdicts", create a draft PR and stop.
 
-## Phase 3–4: PR 前レビュー（`full`, `impl-only`のみ）
+## Phase 3–4: Pre-PR review (`full`, `impl-only` only)
 
-実装を終えたら、PR を作る前に `reviewing-changes` skill の手順でレビューを回す。QA（`qa-engineer`）とコードレビュー
-（`code-reviewer` の 3 つの観点）は、この skill が差分から起動する担当の一部として、同じラウンドで並列に起動する。
-差分に Spec やテストがあれば、その reviewer も同じラウンドで起動する。`code-reviewer` と `test-reviewer` は
-作業ツリーを分けて起動する（「reviewer の使い方」の「作業ツリーを分ける」）。
+After finishing the implementation and before creating the PR, run the review with the steps of the `reviewing-changes` skill. QA (`qa-engineer`) and code review
+(the 3 review aspects of `code-reviewer`) are among the roles that this skill launches based on the diff, and run in parallel in the same round.
+If the diff contains Specs or tests, their reviewers are launched in the same round too. Launch `code-reviewer` and `test-reviewer`
+in separate worktrees ("How to use reviewers", "Separate worktrees").
 
-- Phase 1a / 1b で承認した Spec を、その後変更していなければ、`round start --skip requirements=Phase 1a で承認済み` の
-  ように理由を付けて外す。
-- 指摘の処置（`fix`・`file`・`may-defer`・`unconfirmed`）は台帳のスクリプトが決める。
-- 全件のテスト・トレーサビリティ監査・動作確認（Playwright MCP。`commands.dev` が定義され UI を持つ場合）は、
-  横断の担当（`qa-engineer`）が必要に応じて行い、結果を指摘として返す。ローカルでの完走はゲートの条件にしない（CI に任せる）。
-- ラウンドは既定で 3 回まで（`review.max_rounds`）。終え方と上限に達したときの扱いは `reviewing-changes` の `references/fixing.md`。
-- ゲートを通ったら、`review-ledger.sh summary` の出力を Phase 5 の PR description の備考に貼る。
+- If the Spec approved in Phase 1a / 1b has not changed since, exclude its role with a reason, as in
+  `round start --skip requirements="approved in Phase 1a"`.
+- The ledger script decides the disposition of findings (`fix`, `file`, `may-defer`, `unconfirmed`).
+- The cross-cutting role (`qa-engineer`) runs the full test suite, the traceability audit and the operation check (Playwright MCP; when `commands.dev` is defined and there is a UI)
+  as needed, and returns the results as findings. Completing them locally is not a gate condition (leave that to CI).
+- Up to 3 rounds by default (`review.max_rounds`). For how to finish and what to do at the limit, see `references/fixing.md` of `reviewing-changes`.
+- After passing the gate, paste the output of `review-ledger.sh summary` into Notes of the PR description in Phase 5.
 
-### 既存の機能を改修したとき
+### When you modified an existing feature
 
-既存のコード（このブランチより前からあるファイル）の振る舞いを変えたときは、PR 前レビューと同時に、メインのセッションが
-`assessing-change-impact` で差分の外の壊れ方を確かめる。次のどれかに当たるときに使う。
+If you changed the behavior of existing code (files from before this branch), the main session uses `assessing-change-impact` at the same time as the pre-PR review
+to check for breakage outside the diff. Use it when any of these applies.
 
-- 公開している関数・API・型・テーブルの形、既定値、例外の型、呼ばれる順序を変えた
-- 複数の機能から使われている共通の部品を変えた
-- ライブラリの更新、設定、実行のタイミング（非同期・キャッシュ・トランザクション）に関わる変更をした
+- You changed the shape of a public function, API, type or table, a default value, an exception type, or the order of calls
+- You changed a shared component used by several features
+- You made a change involving a library update, configuration, or execution timing (async, cache, transactions)
 
-確かめた結果（確信の段階）は PR description に書き、確かめたスクリプトをテストとして残したときは PR 前レビューの横断の担当に伝える。
-新しいファイルだけの追加や、文書だけの変更では使わない。
+Write the result (the confidence level) in the PR description, and if you kept the checking script as a test, tell the cross-cutting role of the pre-PR review.
+Do not use it when only new files are added or only documents change.
 
-## Phase 4.5: Figmaデザイン更新（`full`, `impl-only`のみ）
+## Phase 4.5: Update the Figma design (`full`, `impl-only` only)
 
-UI変更を伴う実装の場合、対象のSpecドキュメント（REQUIREMENTS.md）に「Figmaデザイン」セクションが存在するかを確認し、存在する場合はFigmaファイルを更新する。
+For an implementation with UI changes, check whether the target Spec document (REQUIREMENTS.md) has a "Figma design" section, and update the Figma file if it does.
 
-### 実行条件の判定
+### Deciding whether to run
 
-1. 対象のREQUIREMENTS.mdを読み、`### Figmaデザイン` セクションの有無を確認
-2. セクションが存在し、FigmaファイルURLが記載されている場合 → **Figma更新を実行**
-3. セクションが存在しない場合 → **スキップ**（Phase 5に進む）
+1. Read the target REQUIREMENTS.md and check for a `### Figma design` section (`### Figmaデザイン` in Japanese documents)
+2. If the section exists and has a Figma file URL → **run the Figma update**
+3. If the section does not exist → **skip** (go to Phase 5)
 
-### 更新手順
+### Update steps
 
-1. **UIキャプチャ**: Playwright MCPを使用して、変更が反映された画面のスクリーンショットを取得
-   - REQUIREMENTS.mdの「Figmaデザイン」セクションに記載された各画面状態をキャプチャ
-   - 変更の影響がある画面のみ対象（全画面を再キャプチャする必要はない）
-   - ログインが必要な場合はAGENTS.md / CLAUDE.mdのテストユーザー情報を使用
-2. **Figmaファイル更新**: Figma MCPを使用して、キャプチャした画像でFigmaファイルの該当ノードを更新
-   - REQUIREMENTS.mdに記載されたnode-idに対応するノードを更新
-   - 新しい画面状態が追加された場合は、新しいノードとして追加
-3. **REQUIREMENTS.mdのリンク更新**: 新しいノードを追加した場合、Figmaデザインセクションにリンクを追記してコミット
+1. **UI capture**: use the Playwright MCP to take screenshots of the screens that reflect the change
+   - Capture each screen state listed in the "Figma design" section of REQUIREMENTS.md
+   - Only the screens affected by the change (no need to recapture every screen)
+   - If login is needed, use the test user information in AGENTS.md / CLAUDE.md
+2. **Update the Figma file**: use the Figma MCP to update the corresponding nodes in the Figma file with the captured images
+   - Update the nodes that match the node-ids in REQUIREMENTS.md
+   - If a new screen state was added, add it as a new node
+3. **Update the links in REQUIREMENTS.md**: if you added a new node, add its link to the Figma design section and commit
 
-### エラー時の扱い
+### On errors
 
-- Figma MCPが利用できない場合やエラーが発生した場合は**スキップ**してPhase 5に進む
-- 完了報告の備考欄にスキップ理由を記載する
-- Figma更新の失敗はPR作成をブロックしない
+- If the Figma MCP is not available or an error occurs, **skip** and go to Phase 5
+- Write the reason for skipping in the notes column of the completion report
+- A failed Figma update does not block PR creation
 
-## Phase 4.8: フィードバックの棚卸し（全モード）
+## Phase 4.8: Feedback stocktaking (all modes)
 
-**レビューを終えたあと、PR を作る前に** `recording-dev-feedback` skill を実行し、この作業中に生じたプロセス上の課題
-（ユーザーからの訂正、繰り返した手戻り、その場しのぎの判断、検査で拾えたはずの欠陥）を起票する。
-`.stdd.config.yml` の `feedback.enabled` が `false` なら省く。緊急モードのブランチでも省く（`choosing-work-mode` §3）。
+**After the reviews and before creating the PR**, run the `recording-dev-feedback` skill and file the process problems that arose during this work
+(corrections from the user, repeated rework, ad hoc decisions, defects that checks should have caught).
+Skip this if `feedback.enabled` in `.stdd.config.yml` is `false`. Also skip it on an emergency mode branch (`choosing-work-mode` §3).
 
-- 各 reviewer の完了報告に書かれた「気づき」もここで拾う。subagent には起票させない。
-- 起票は 1 PR あたりの上限（既定 5 件）まで。上限で起票しなかった件数も `triage --skipped` で記録する（0 件でも実行する）。
-- 対象機能の Spec の誤りや実装のバグは起票せず、この PR の中で直す。
-- 起票の失敗（`gh` が使えない等）は PR 作成をブロックしない。完了報告の備考に理由を書く。
+- Pick up the "Observations" in each reviewer's completion report here too. Do not let subagents file issues.
+- File up to the limit per PR (default 5). Record the number not filed because of the limit with `triage --skipped` (run it even when it is 0).
+- Do not file errors in the target feature's Spec or implementation bugs; fix them in this PR.
+- A failure to file (`gh` is unavailable, etc.) does not block PR creation. Write the reason in the notes of the completion report.
 
-## Phase 5: PR作成（全モード）
+## Phase 5: Create the PR (all modes)
 
-すべてのコミットをpushし、`create-pr` skill と同等のフローでPRを作成する。`gh pr create` の直前に、PR 前レビューの
-ゲート（`reviewing-changes` §6）を通す。PR 前レビューを行わないモード（`quick` / `spec-only`）では、
-`STDD_REVIEW_GATE_SKIP_REASON="<モードと理由>"` を前置して作る。
+Push all commits and create the PR with the same flow as the `create-pr` skill. Right before `gh pr create`, pass the pre-PR review
+gate (`reviewing-changes` §6). In modes without a pre-PR review (`quick` / `spec-only`), prefix the command with
+`STDD_REVIEW_GATE_SKIP_REASON="<mode and reason>"`.
 
-PRのdescriptionには以下を含める:
+Include in the PR description:
 
-- 対応issue番号（`Closes #<issue番号>`）。**GitHub issue 起点のときのみ**。issue 以外の入力では、代わりに対象タスクのサマリを記載する。Phase 4.8 で起票した issue には `Closes` を付けない。
-- 実行モード
-- 各フェーズの実行結果サマリ（PR 前レビューは `review-ledger.sh summary` の出力）
-- 備考に、Phase 4.8 の `triage` が出力した「開発フィードバック: …」の 1 行と、`レビューの実行: agent teams / subagent` の 1 行
-- 緊急モードのブランチでは、冒頭に「## 緊急モード」の節（`create-pr` の Description テンプレート）
+- The issue number (`Closes #<issue number>`), **only when starting from a GitHub issue**. For other inputs, write a summary of the task instead. Do not put `Closes` on issues filed in Phase 4.8.
+- The run mode
+- A summary of the result of each phase (for the pre-PR review, the output of `review-ledger.sh summary`)
+- In Notes, the "Development feedback: ..." ("開発フィードバック: …") line printed by `triage` in Phase 4.8, and one line `How reviews ran: agent teams / subagent`
+- On an emergency mode branch, a `## Emergency mode` section (`## 緊急モード` in Japanese documents) at the top (the description template in `create-pr`)
 
-PR を作成したら、`create-pr` §5 のとおり工程テレメトリを投稿する。`quick` / `spec-only` モードのようにコードレビューを
-行わなかった場合は、レビュー回数が 0 になるので、理由の区分を `--exempt` で申告する（ユーザーがモードを承認した場合は `user_waived`）。
-緊急モードのブランチでは、レビューをしたかどうかに関わらず `--exempt emergency` で投稿する。
+After creating the PR, post process telemetry as in `create-pr` §5. If no code review was done, as in `quick` / `spec-only` modes,
+the review count is 0, so declare the kind of reason with `--exempt` (`user_waived` if the user approved the mode).
+On an emergency mode branch, post with `--exempt emergency` whether or not a review was done.

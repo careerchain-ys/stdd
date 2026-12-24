@@ -1,18 +1,20 @@
 ---
 name: run-e2e
 description: |-
-  worktree環境のdevcontainer内でE2Eテスト（Playwright）をセットアップ・実行するスキル。稼働中のdevcontainerがあれば再利用し、なければ新規作成する。INSTANCE_ID判定、ポート計算、DBリセット、ブラウザインストール、サーバー起動確認、テスト実行、結果報告までを一括で行う。「E2E実行」「Playwright実行」「e2eテスト走らせて」「run e2e」「E2Eテストを動かす」「worktreeでテスト」など、E2Eテストの実行依頼があった際に使用する。
+  Sets up and runs E2E tests (Playwright) inside the devcontainer of a worktree environment. Reuses a running devcontainer if there is one, and creates a new one otherwise. Covers determining the INSTANCE_ID, calculating ports, DB reset, browser installation, checking that servers are up, running the tests, and reporting the results.
+when_to_use: |-
+  When the user asks to run E2E tests: "run e2e", "run Playwright", "run the E2E tests", "test in the worktree", 「E2E実行」「Playwright実行」「e2eテスト走らせて」「E2Eテストを動かす」「worktreeでテスト」.
 allowed-tools: Bash, Read
 ---
 
-> **前提**: 本スキルは git worktree + devcontainer を用いた並列実行フローを前提とする。`.stdd.config.yml` で `worktree` プラグインを併せて有効化すること。
+> **Prerequisite**: this skill assumes a parallel execution flow that uses git worktree + devcontainer. Enable the `worktree` plugin as well in `.stdd.config.yml`.
 
-# Worktree上でE2Eテストを実行するスキル
+# Skill for running E2E tests on a worktree
 
-worktree環境のdevcontainer内でE2Eテストをセットアップ・実行する。
-稼働中のdevcontainerがあればそれを使い、なければ新規作成する。
+Set up and run E2E tests inside the devcontainer of a worktree environment.
+Use a running devcontainer if there is one; otherwise create a new one.
 
-## 1. 稼働中のworktree devcontainerを検索
+## 1. Find a running worktree devcontainer
 
 ```bash
 for i in 1 2 3 4; do
@@ -24,16 +26,16 @@ for i in 1 2 3 4; do
 done
 ```
 
-### 判定ロジック
+### Decision logic
 
-- **`FOUND:N` が出力された場合** → そのINSTANCE_ID=Nのdevcontainerを使用。ステップ2へ進む
-- **何も出力されない場合** → 稼働中のworktree devcontainerなし。ステップ1-Bで新規作成する
+- **If `FOUND:N` is printed** → use the devcontainer with that INSTANCE_ID=N. Go to step 2
+- **If nothing is printed** → there is no running worktree devcontainer. Create one in step 1-B
 
-## 1-B. Worktree＋devcontainerを新規作成
+## 1-B. Create a new worktree + devcontainer
 
-稼働中のworktree devcontainerがなかった場合のみ実行する。
+Run this only when there was no running worktree devcontainer.
 
-### 空きINSTANCE_IDを特定
+### Find a free INSTANCE_ID
 
 ```bash
 for i in 1 2 3 4; do
@@ -45,136 +47,136 @@ for i in 1 2 3 4; do
 done
 ```
 
-最初に見つかった空きIDを使用する。空きがない場合はユーザーに不要なworktreeの破棄を案内して中断する。
+Use the first free ID found. If none is free, advise the user to remove worktrees they no longer need, and stop.
 
-### worktree作成
+### Create the worktree
 
 ```bash
 ./scripts/create-worktree.sh -b claude/e2e-run -i <INSTANCE_ID>
 ```
 
-### devcontainer起動
+### Start the devcontainer
 
 ```bash
 devcontainer up --workspace-folder {{worktree.base_path}}/worktree-<INSTANCE_ID> --override-config {{worktree.base_path}}/worktree-<INSTANCE_ID>/.devcontainer/devcontainer.override.json
 ```
 
-起動完了を待ってからステップ2へ進む。
+Wait for startup to complete, then go to step 2.
 
-## 2. 環境変数の算出
+## 2. Calculate the environment variables
 
-特定したINSTANCE_IDから以下を算出する:
+Calculate the following from the INSTANCE_ID you identified:
 
 ```
 WORKTREE_DIR = {{worktree.base_path}}/worktree-<INSTANCE_ID>
 OVERRIDE_CONFIG = ${WORKTREE_DIR}/.devcontainer/devcontainer.override.json
 
-# ポート計算（INSTANCE_IDに応じてオフセット）
-# 各アプリのベースポートは .stdd.config.yml の apps[].port を用いる（apps[] の数だけ繰り返す）
-APP_PORT(<apps[].id>) = <apps[].port> + INSTANCE_ID * 100   (例: base=3000, ID=1 → 3100, ID=2 → 3200)
+# Port calculation (offset by INSTANCE_ID)
+# The base port of each app is apps[].port in .stdd.config.yml (repeat for every apps[])
+APP_PORT(<apps[].id>) = <apps[].port> + INSTANCE_ID * 100   (e.g. base=3000, ID=1 → 3100, ID=2 → 3200)
 SUPABASE_API_PORT = 54321 + INSTANCE_ID * 1000
 SUPABASE_DB_PORT = 54322 + INSTANCE_ID * 1000
 ```
 
-以降のdevcontainer execコマンドはすべて以下の形式で実行する:
+Run all devcontainer exec commands from here on in this form:
 
 ```bash
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "COMMAND"
 ```
 
-変数代入をコマンドの先頭に置かず、`devcontainer exec` からコマンドを始める（auto-approve対象パターンに合致させるため）。
+Start the command with `devcontainer exec`, without variable assignments in front (so that it matches the auto-approve pattern).
 
-## 3. E2Eテスト環境のセットアップ
+## 3. Set up the E2E test environment
 
-`--skip-setup` が引数に含まれていればこのステップ全体をスキップする。
+If the arguments include `--skip-setup`, skip this whole step.
 
-### 3-1. DBリセット（テストデータ準備）
+### 3-1. DB reset (prepare test data)
 
 ```bash
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "cd /workspace/supabase && <commands.db_reset>"
 ```
 
-### 3-2. Playwrightブラウザインストール
+### 3-2. Install the Playwright browser
 
 ```bash
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "cd /workspace/e2e && npx playwright install --with-deps chromium"
 ```
 
-### 3-3. アプリケーションサーバー起動確認
+### 3-3. Check that the application servers are up
 
-`.stdd.config.yml` の各 `apps[]` について、算出した `APP_PORT(<apps[].id>)` で疎通確認する（apps[] の数だけ繰り返す）。
+For each `apps[]` in `.stdd.config.yml`, check connectivity on the calculated `APP_PORT(<apps[].id>)` (repeat for every apps[]).
 
 ```bash
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "curl -s -o /dev/null -w '%{http_code}' http://localhost:<APP_PORT> && echo ' <apps[].id> OK' || echo ' <apps[].id> NOT RUNNING'"
 ```
 
-起動していない場合はバックグラウンドで起動する:
+If a server is not running, start it in the background:
 
-各 `apps[]` について、`apps[].path` ディレクトリで dev サーバを起動する（apps[] の数だけ繰り返す）。
+For each `apps[]`, start the dev server in the `apps[].path` directory (repeat for every apps[]).
 
 ```bash
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "cd /workspace/<apps[].path> && SKIP_EMAIL_SEND=true nohup npm run dev > /tmp/<apps[].id>.log 2>&1 &"
 ```
 
-起動後、全 `apps[]` が応答するまで待機（各 `APP_PORT(<apps[].id>)` を列挙）:
+After starting, wait until every `apps[]` responds (list each `APP_PORT(<apps[].id>)`):
 
 ```bash
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "npx wait-on http://localhost:<APP_PORT> ... --timeout 120000"
 ```
 
-## 4. E2Eテスト実行
+## 4. Run the E2E tests
 
-引数の内容に応じてテストを実行する（`--skip-setup` は除外して解釈）。
+Run the tests according to the arguments (interpret them with `--skip-setup` removed).
 
-### 引数のパターン
+### Argument patterns
 
-プロジェクト名には `.stdd.config.yml` の `apps[].id` を用いる。
+Use `apps[].id` in `.stdd.config.yml` as the project name.
 
-| 引数                       | 実行内容                                 |
+| Argument                   | What runs                                |
 | -------------------------- | ---------------------------------------- |
-| なし / `all`               | 全テスト実行                             |
-| `<apps[].id>`              | 指定アプリのプロジェクトのみ             |
-| `<apps[].id> <spec名>`     | 指定アプリの特定specファイル             |
-| その他の文字列             | Playwrightの `--grep` パターンとして使用 |
+| None / `all`               | All tests                                |
+| `<apps[].id>`              | Only the project of the specified app    |
+| `<apps[].id> <spec name>`  | A specific spec file of the specified app |
+| Any other string           | Used as Playwright's `--grep` pattern    |
 
-### 実行コマンド
+### Commands
 
-**全テスト実行（引数なし / all）:**
+**All tests (no argument / all):**
 
 ```bash
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "cd /workspace/e2e && npx playwright test"
 ```
 
-**プロジェクト指定:**
+**Specific project:**
 
 ```bash
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "cd /workspace/e2e && npx playwright test --project=<PROJECT>"
 ```
 
-**プロジェクト＋specファイル指定:**
+**Specific project + spec file:**
 
 ```bash
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "cd /workspace/e2e && npx playwright test --project=<apps[].id> tests/<apps[].id>/<SPEC>.spec.ts"
 ```
 
-**grepパターン指定:**
+**grep pattern:**
 
 ```bash
 devcontainer exec --workspace-folder <WORKTREE_DIR> --override-config <OVERRIDE_CONFIG> bash -c "cd /workspace/e2e && npx playwright test --grep '<PATTERN>'"
 ```
 
-## 5. テスト結果の報告
+## 5. Report the test results
 
-テスト完了後、以下を報告する:
+After the tests finish, report the following:
 
-1. **成功/失敗の概要**: passした数、failした数、スキップ数
-2. **失敗テストの詳細**: 失敗したテスト名とエラーメッセージ
-3. **次のアクション提案**:
-   - 全テスト成功 → 「テストすべてパスしました」
-   - 失敗あり → 失敗原因の分析と修正提案
+1. **Summary of passes/failures**: number passed, failed and skipped
+2. **Details of failed tests**: names of the failed tests and their error messages
+3. **Suggested next action**:
+   - All tests passed → "All tests passed"
+   - Some failed → analysis of the causes and suggested fixes
 
-## 注意事項
+## Notes
 
-- テスト実行中のタイムアウトはPlaywright設定（30秒/テスト）に従う
-- devcontainer内のポートはINSTANCE_IDに応じてオフセットされる（create-worktree.shが `.env.local` のポートを自動書き換え済み）
-- 新規作成したworktreeはテスト後も残る。不要になったら `remove-worktree` skill で破棄すること
+- Timeouts during the run follow the Playwright settings (30 seconds/test)
+- Ports inside the devcontainer are offset by INSTANCE_ID (create-worktree.sh has already rewritten the ports in `.env.local`)
+- A newly created worktree remains after the tests. Remove it with the `remove-worktree` skill when it is no longer needed

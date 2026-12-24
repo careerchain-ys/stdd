@@ -1,47 +1,47 @@
-# 集計と提案の規律
+# Discipline for aggregating and proposing
 
-[`../SKILL.md`](../SKILL.md) §2（計器を疑う）と §6（既存を確かめる）の詳細。
-どの項目も、集計の数字の読み違いと、既にある仕組みの提案し直しを防ぐためのものである。
+Details of [`../SKILL.md`](../SKILL.md) §2 (question the instruments) and §6 (check what exists).
+Every item is there to prevent misreading the aggregated numbers or proposing again a mechanism that already exists.
 
-## 1. 計器を疑う
+## 1. Question the instruments
 
-数字を解釈する前に、上から順に確かめる。
+Before interpreting the numbers, check these from top to bottom.
 
-| # | 確かめること | 起きやすい誤り |
+| # | What to check | Typical error |
 | --- | --- | --- |
-| 1 | 登録簿 §5（計器の既知の問題）に当たる値を使っていないか | 既知の欠陥がある期間の値を、改善の効果として読む |
-| 2 | テレメトリの無い PR が、特定の群に偏っていないか | ある作成者や経路の PR だけが投稿しておらず、変更の大半が集計の外にある |
-| 3 | 比べる 2 群の条件がそろっているか（レビューの方法、作業の種類） | 条件の違う群の差を、施策の効果と読む |
-| 4 | 指標の分母がそろっているか | 同じ名前の指標で、分母の違う値どうしを比べる |
-| 5 | 外れ値に支配されていないか（中央値と p90 を並べる。外れ値を除いた値も見る） | 少数の大きな PR が合計の大半を占め、平均が実態を表さない |
-| 6 | 母集団の組成が窓の間で変わっていないか | 中央値の変化が、施策ではなく PR の種類の比率の変化で起きている |
-| 7 | 取得件数の上限に当たっていないか | 一覧の上限で切り詰められた件数を、在庫の数と読む |
-| 8 | 「値が無い」を 0 と読んでいないか | 記録の無い工程を「所要 0 分」と読む |
-| 9 | 免除・統合の PR を、レビューした PR と混ぜていないか（緊急モードの `emergency` は、レビューをしていても免除として数える。棚卸しもしないので「棚卸しの記録なし」に入る） | 免除の PR が増えたのを「レビュー回数が減った」と読む |
+| 1 | Are you using a value listed in registry §5 (known problems with the instruments)? | Reading a value from a period with a known defect as the effect of an improvement |
+| 2 | Are PRs without telemetry concentrated in a particular group? | Only the PRs of a certain author or route do not post telemetry, so most of the changes are outside the aggregation |
+| 3 | Are the conditions of the 2 groups you compare the same (review method, type of work)? | Reading a difference between groups under different conditions as the effect of a measure |
+| 4 | Do the metrics have the same denominator? | Comparing values that share a metric name but have different denominators |
+| 5 | Do outliers dominate? (Show the median and p90 side by side, and also look at the values without outliers) | A few large PRs make up most of the total, so the mean does not represent reality |
+| 6 | Did the composition of the population change between windows? | The median changed because the mix of PR types changed, not because of the measure |
+| 7 | Did you hit the limit on the number of items fetched? | Reading a count truncated by the list limit as the size of the backlog |
+| 8 | Are you reading "no value" as 0? | Reading a phase without records as "took 0 minutes" |
+| 9 | Are exempt or integration PRs mixed with reviewed PRs? (`emergency`, for emergency mode, counts as exempt even if the PR was reviewed. It also has no stocktaking, so it falls under "without" a triage record) | Reading an increase in exempt PRs as "the number of reviews went down" |
 
-食い違いを見つけたら、**判定を保留して計器を直す側に回す**（スクリプトの修正は通常の開発フローで行う）。
-直すまでの間は、登録簿 §5 に「どの値が・いつから・なぜ使えないか」を書く。
+If you find a discrepancy, **withhold the verdict and turn to fixing the instrument** (fix the script in the regular development flow).
+Until it is fixed, write in registry §5 which value is unusable, since when, and why.
 
-## 2. 提案の前に既存を確かめる
+## 2. Check what exists before proposing
 
-提案 1 件ごとに次の 4 段を踏み、報告の表の 3 欄（既存の仕組み ／ 関係する判断 ／ 棄却済みの代案）を埋める。
+For each proposal, go through these 4 steps and fill in the 3 columns of the report table (existing mechanisms / related decisions / alternatives already rejected).
 
-1. **主ブランチの現物を当たる。** `git fetch origin` のあと `git grep -n <語> origin/<primary_branch>`。
-   手元の作業ツリーは古いことがある。
-2. **「採らない理由」を読む。** 関係する skill・スクリプトの説明を「棄却」「採らない」「理由」「判断」で検索し、該当する節を読む。
-3. **登録簿の §3（判断）と §4（棄却した案）を読む。** 判断と衝突する提案は、判断を見直す論点として出す（黙って出さない）。
-4. **開発フィードバックの既存の issue を当たる。** 同じ課題の issue があれば、提案はその issue を参照する。
+1. **Search the actual content of the primary branch.** `git fetch origin`, then `git grep -n <word> origin/<primary_branch>`.
+   Your local worktree may be out of date.
+2. **Read the reasons for not adopting something.** Search the descriptions of the related skills and scripts for "rejected", "not adopted", "reason", and "decision" ("棄却", "採らない", "理由", "判断" in Japanese documents), and read the matching sections.
+3. **Read registry §3 (decisions) and §4 (rejected ideas).** Raise a proposal that conflicts with a decision as a question of whether to revisit the decision (do not present it without saying so).
+4. **Search the existing development feedback issues.** If an issue for the same problem exists, the proposal refers to that issue.
 
-典型的な誤り:
+Typical errors:
 
-- 既にある仕組みを新設として提案する（現物を見ていない）。
-- 過去に棄却した案を、理由を読まずに再び出す。
-- 既にある仕組みが効いていないのに、もう 1 つ同じ目的の仕組みを足す（問うべきは「なぜ効いていないか」）。
+- Proposing an existing mechanism as new (without having looked at the actual content).
+- Proposing a previously rejected idea again without reading the reason.
+- Adding another mechanism with the same purpose when an existing one does not work (the question to ask is "why does it not work?").
 
-## 3. 提案の書き方
+## 3. How to write proposals
 
-- **1 提案 1 論点。** 「A と B を直す」は 2 行に分ける。
-- **効果の見込みを数字で書く**（どの指標が、どの向きへ、どれだけ動くはずか）。登録簿に写したとき、次回の判定の基準になる。
-- **費用も書く**（作業の規模、工程に増える時間）。改善が別の工程の時間を増やすことがある。
-- **規律を足すなら、自動で確かめる手段を一緒に書く。** 自動化しないなら理由を書く。
-- **正しい設計を優先する。** 費用を理由に妥協案を推奨にしない。規模が大きければ、やめるのではなく順番に分ける。
+- **One question per proposal.** Split "fix A and B" into 2 rows.
+- **Write the expected effect in numbers** (which metric should move, in which direction, and by how much). Once copied to the registry, this becomes the basis for the next verdict.
+- **Write the cost too** (size of the work, time added to phases). An improvement can add time to another phase.
+- **If you add a discipline, also write how to check it automatically.** If it is not automated, write the reason.
+- **Put the correct design first.** Do not recommend a compromise because of cost. If the work is large, split it into an ordered sequence instead of giving it up.

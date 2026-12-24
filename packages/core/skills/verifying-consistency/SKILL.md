@@ -1,137 +1,137 @@
 ---
 name: verifying-consistency
 description: |-
-  Spec（REQUIREMENTS.md / TECH_DESIGN.md）⇔ テスト ⇔ 実装 の整合性を機能単位でチェックする。ブランチ分岐点からの差分を抽出し、要件・設計・テスト・実装の不整合（機能漏れ、テスト漏れ、設計と実装の乖離など）を検出する。
+  Checks the consistency of Spec (REQUIREMENTS.md / TECH_DESIGN.md) ⇔ test ⇔ implementation per feature. Extracts the diff from the branch point and detects inconsistencies among requirements, design, tests and implementation (missing features, missing tests, divergence between design and implementation, and so on).
 when_to_use: |-
-  「整合性チェック」「verify consistency」「Spec準拠確認」「テスト漏れ確認」「STDD整合性」「要件と実装の乖離」「Specと実装の差分」など、STDD に基づく品質確認の依頼があったとき。
+  When asked for an STDD-based quality check, such as "verify consistency", "check Spec compliance", "check for missing tests", "diff between Spec and implementation", 「整合性チェック」「Spec準拠確認」「テスト漏れ確認」「STDD整合性」「要件と実装の乖離」「Specと実装の差分」.
 allowed-tools: Read, Grep, Glob, Bash
 ---
 
-# Spec・テスト・実装の整合性チェック
+# Consistency check of Spec, tests and implementation
 
-このセッション/ブランチで作成・修正した機能について、Spec・テスト・実装の整合性を確認する。
+Check the consistency of the Spec, tests and implementation for the features created or modified in this session/branch.
 
-## 1. 対象ファイルの特定
+## 1. Identify the target files
 
-### ブランチ分岐点からの差分を特定
+### Identify the diff from the branch point
 
-`.stdd.config.yml` の `project.primary_branch`（PR/統合先ブランチ）を読み、その分岐点からの差分を特定する。
+Read `project.primary_branch` (the PR/integration target branch) in `.stdd.config.yml` and identify the diff from that branch point.
 
 ```bash
-# <primary_branch> は .stdd.config.yml の project.primary_branch（例: main / develop）
+# <primary_branch> is project.primary_branch in .stdd.config.yml (e.g. main / develop)
 git fetch origin <primary_branch>
 git log --oneline origin/<primary_branch>...HEAD
 git diff origin/<primary_branch>...HEAD --name-only
 ```
 
-以下を特定:
+Identify the following:
 
-- **Specドキュメント**: `docs/` 配下の `REQUIREMENTS.md`, `TECH_DESIGN.md`（`docs.lineup: layered` では `API_DESIGN.md` / `SCREEN_DESIGN.md` とテスト設計。以下の TECH_DESIGN.md / TEST_PLAN.md も同じく読み替える）
-- **テスト**: `*.test.ts`, `*.test.tsx`, `e2e/tests/**/*.spec.ts`
-- **実装**: `app/`, `components/`, `lib/`, `actions/`, `domain/` 配下のファイル
+- **Spec documents**: `REQUIREMENTS.md`, `TECH_DESIGN.md` under `docs/` (with `docs.lineup: layered`, `API_DESIGN.md` / `SCREEN_DESIGN.md` and the test designs. Read TECH_DESIGN.md / TEST_PLAN.md below the same way)
+- **Tests**: `*.test.ts`, `*.test.tsx`, `e2e/tests/**/*.spec.ts`
+- **Implementation**: files under `app/`, `components/`, `lib/`, `actions/`, `domain/`
 
-## 2. ID ベース・トレーサビリティ監査（機械的・最優先）
+## 2. ID-based traceability audit (mechanical, highest priority)
 
-名前一致ではなく**安定 ID**（`UC-<feature>-NN` / `FL-<feature>-NN`）で 要件 → 技術設計 → テスト → 実装 を突合する。
-検知は共通スキャナ `.claude/hooks/trace-audit.sh`（依存なし・pre-push / CI と同一ロジック）に委ね、
-結果を解釈して報告する。設定は `.stdd.config.yml` の `traceability`（`enforce` / `patterns` / `scan` 等）。
+Cross-check requirements → technical design → test → implementation by **stable IDs** (`UC-<feature>-NN` / `FL-<feature>-NN`), not by matching names.
+Leave detection to the common scanner `.claude/hooks/trace-audit.sh` (no dependencies, same logic as pre-push / CI), and
+interpret and report the results. The settings are `traceability` in `.stdd.config.yml` (`enforce` / `patterns` / `scan` and so on).
 
-### 2A. 順方向（抜け漏れ検知）
+### 2A. Forward (detecting omissions)
 
 ```bash
 bash .claude/hooks/trace-audit.sh
 ```
 
-- トレーサビリティ行列（ID × 設計 / テスト計画 / テスト / 実装）と抜け漏れ一覧を出力する。
-- 検知する抜け漏れ: 設計漏れ（`missing design`）/ テスト計画漏れ（`missing test plan`）/ テスト実装漏れ（`missing test implementation`）/ 実装漏れ（`missing implementation`。`require_impl_annotation` 時）/ 孤児参照（`orphan reference`）/ ID 重複（`duplicate ID`）。
-- `docs.lineup: layered` では設計書の表の突合（`Design document table cross-check`）も出す（レスポンスコード・行の ID・受入基準。一覧は方法論の `id-chain.md`）。`not performed`（未実施）と `0 target documents`（対象 0 件）は合格として扱わない。
-- `traceability.enforce=block` のとき、抜け漏れがあれば非ゼロ終了する（それを NG 判定に用いる）。
+- It outputs the traceability matrix (ID × design / test plan / test / implementation) and a list of omissions.
+- Omissions it detects: missing design (`missing design`) / missing test plan (`missing test plan`) / missing test implementation (`missing test implementation`) / missing implementation (`missing implementation`, when `require_impl_annotation` is set) / orphan references (`orphan reference`) / duplicate IDs (`duplicate ID`).
+- With `docs.lineup: layered`, it also outputs the cross-check of design document tables (`Design document table cross-check`): response codes, row IDs and acceptance criteria; the list is in `id-chain.md` of the methodology. Do not treat `not performed` or `0 target documents` as a pass.
+- When `traceability.enforce=block`, it exits non-zero if there are omissions (use that for the NG verdict).
 
-### 2B. 逆方向（テスト/実装起点の改修 → 影響範囲）
+### 2B. Reverse (changes that start from tests/implementation → impact)
 
-このセッション / ブランチの変更ファイル（§1 で取得済み）を渡し、テスト・実装起点の改修が**どの要件に波及するか**、
-および**追跡不能変更**（どの ID にも紐づかないテスト / 実装変更 ＝ spec-first 逸脱の疑い）を検知する。
+Pass the changed files of this session / branch (already obtained in §1) to detect **which requirements** a change that starts from tests or implementation **reaches**,
+and **untraceable changes** (test / implementation changes linked to no ID = suspected deviation from spec-first).
 
 ```bash
-# <primary_branch> は .stdd.config.yml の project.primary_branch
+# <primary_branch> is project.primary_branch in .stdd.config.yml
 CHANGED=$(git diff --name-only origin/<primary_branch>...HEAD)
 bash .claude/hooks/trace-audit.sh --changed $CHANGED
 
-# 特定 ID の全リンク先を辿るとき
+# To trace everything linked to a specific ID
 bash .claude/hooks/trace-audit.sh --impact UC-<feature>-01
 ```
 
-- 各変更が紐づく ID と、その ID の全リンク先（対応要件・技術設計箇所・他テスト / 他実装）を列挙する。
-- ID に解決しないテスト / 実装変更は **追跡不能変更**として報告し、spec-first（Spec 起点）に立ち返るよう促す。
+- It lists the IDs each change is linked to and everything linked to those IDs (corresponding requirements, places in the technical design, other tests / other implementations).
+- Report test / implementation changes that resolve to no ID as **untraceable changes**, and prompt a return to spec-first (starting from the Spec).
 
-> トレーサビリティ監査で検知した抜け漏れ・追跡不能変更は、§4 の出力にトレーサビリティ行列・影響範囲サマリとして載せる。以降の §3 は ID では機械化しきれない内容（設計判断の反映・モック整合など）を人/AI が補完的に確認する。
+> Put the omissions and untraceable changes detected by the traceability audit in the §4 output as the traceability matrix and impact summary. In §3 below, a person/AI complements the audit by checking what IDs cannot mechanize (whether design decisions are reflected, mock consistency and so on).
 
-## 3. 整合性チェック項目（補完・人/AI による確認）
+## 3. Consistency check items (complementary, checked by a person/AI)
 
-### A. REQUIREMENTS.md ⇔ 実装
+### A. REQUIREMENTS.md ⇔ implementation
 
-- [ ] REQUIREMENTS.md のユースケース（振る舞い＋受入基準）が実装で網羅されているか
-- [ ] REQUIREMENTS.md の画面仕様（ボタン、フォーム、表示項目）が実装と一致しているか
-- [ ] REQUIREMENTS.md に記載された機能要件が全て実装されているか
+- [ ] Are the use cases in REQUIREMENTS.md (behavior + acceptance criteria) covered by the implementation
+- [ ] Does the screen specification in REQUIREMENTS.md (buttons, forms, display items) match the implementation
+- [ ] Are all functional requirements in REQUIREMENTS.md implemented
 
-### B. TECH_DESIGN.md ⇔ 実装
+### B. TECH_DESIGN.md ⇔ implementation
 
-- [ ] 「ロジック設計」と「エラーハンドリング戦略」のとおりに実装されているか
-- [ ] 「主要な設計判断」がある場合、選択した方式が実装に反映されているか
-- [ ] 画面 feature では「画面項目定義」と実装が一致しているか
+- [ ] Is it implemented as "Logic design" and "Error handling" describe
+- [ ] If there are "Key design decisions", is the chosen approach reflected in the implementation
+- [ ] For screen features, do "Screen items" and the implementation match
 
-### C. TEST_PLAN.md ⇔ テスト
+### C. TEST_PLAN.md ⇔ test
 
-- [ ] TEST_PLAN.md で実施とした対象 ID とテストレベルのテストがすべてあるか
-- [ ] TEST_PLAN.md に載っていない対象 ID のテストがないか
+- [ ] Are there tests for all the target IDs and test levels that TEST_PLAN.md marks "✅ Do"
+- [ ] Are there no tests for target IDs that are not in TEST_PLAN.md
 
-### D. テスト ⇔ 実装
+### D. Test ⇔ implementation
 
-- [ ] テストが実装を正しく検証しているか（実装の変更でテストが壊れていないか）
-- [ ] テストのモック設定が実装の実際の動作と一致しているか
+- [ ] Do the tests verify the implementation correctly (has an implementation change broken a test)
+- [ ] Do the mock settings in the tests match how the implementation actually behaves
 
-## 4. 出力形式
+## 4. Output format
 
-以下の形式で結果を報告:
+Report the results in this format:
 
 ```
-## 整合性チェック結果
+## Consistency check results
 
-### 対象機能: [機能名]
+### Target feature: [feature name]
 
-### トレーサビリティ行列（trace-audit.sh 順方向）
-| ID | 種別 | 設計 | テスト計画 | テスト | 実装 |
+### Traceability matrix (trace-audit.sh forward)
+| ID | Kind | Design | Test plan | Test | Implementation |
 |----|------|:---:|:---:|:---:|:---:|
 | UC-<feature>-01 | UC | ✅ | ✅ | ✅ | ✅ |
 
-### 影響範囲（trace-audit.sh 逆方向 / テスト・実装起点の変更がある場合）
-- 変更 → 紐づく ID → 波及する要件・設計・他テスト/他実装
-- 追跡不能変更（ID に紐づかないテスト/実装）: [あれば列挙]
+### Impact (trace-audit.sh reverse / when changes start from tests or implementation)
+- Change → linked IDs → requirements, designs and other tests/implementations it reaches
+- Untraceable changes (tests/implementation not linked to an ID): [list if any]
 
-### チェック結果サマリ
-| 項目 | 状態 | 備考 |
+### Check result summary
+| Item | Status | Notes |
 |------|------|------|
-| トレーサビリティ（ID 抜け漏れ） | OK / WARN / NG | trace-audit.sh の抜け漏れ件数 |
-| 追跡不能変更 | OK / WARN / NG | ID に紐づかないテスト/実装変更 |
-| REQUIREMENTS.md ⇔ 実装 | OK / WARN / NG | |
-| TECH_DESIGN.md ⇔ 実装 | OK / WARN / NG | |
-| TEST_PLAN.md ⇔ テスト | OK / WARN / NG | |
-| テスト ⇔ 実装 | OK / WARN / NG | |
+| Traceability (ID omissions) | OK / WARN / NG | Number of omissions from trace-audit.sh |
+| Untraceable changes | OK / WARN / NG | Test/implementation changes not linked to an ID |
+| REQUIREMENTS.md ⇔ implementation | OK / WARN / NG | |
+| TECH_DESIGN.md ⇔ implementation | OK / WARN / NG | |
+| TEST_PLAN.md ⇔ test | OK / WARN / NG | |
+| Test ⇔ implementation | OK / WARN / NG | |
 
-### 検出された不整合
-1. [不整合の内容]
-   - 期待: [Specの記載内容]
-   - 実際: [テスト/実装の内容]
-   - 推奨アクション: [修正方法]
+### Inconsistencies detected
+1. [What is inconsistent]
+   - Expected: [what the Spec says]
+   - Actual: [what the test/implementation does]
+   - Recommended action: [how to fix]
 
-### 推奨事項
-- [改善提案があれば記載]
+### Recommendations
+- [Write improvement suggestions, if any]
 ```
 
-## 5. 注意事項
+## 5. Notes
 
-- `traceability.enabled=false` / 設定が無い場合は trace-audit.sh がスキップする旨を報告し、§3 の補完チェックのみ行う
-- Specドキュメントが存在しない場合は、その旨を報告
-- 軽微な不整合（コメントの差異など）は WARN として報告
-- 重大な不整合（機能の欠落、テスト漏れなど）は NG として報告
-- 不整合が見つかった場合、修正の優先度も提示
+- When `traceability.enabled=false` / there are no settings, report that trace-audit.sh skips, and do only the complementary checks in §3
+- If the Spec documents do not exist, report that
+- Report minor inconsistencies (differences in comments and so on) as WARN
+- Report serious inconsistencies (missing features, missing tests and so on) as NG
+- When inconsistencies are found, also present the priority of the fixes

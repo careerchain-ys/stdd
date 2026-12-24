@@ -1,2 +1,2 @@
-処置が `fix` に当たりうる指摘は、自分の作業ツリーで実行して確かめ（確信の段階 4 以上）、再現のコマンドと出力を付ける。
-実行で確かめられなかったものは `unconfirmed` として扱われ、終わりの条件に数えられない。
+For a finding whose disposition could be `fix`, confirm it by running it in your own worktree (confidence level 4 or higher), and attach the reproduction commands and output.
+A finding you could not confirm by running is treated as `unconfirmed` and does not count toward the exit conditions.

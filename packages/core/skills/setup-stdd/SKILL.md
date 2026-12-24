@@ -1,82 +1,82 @@
 ---
 name: setup-stdd
 description: |-
-  STDD の導入入口（ルーター）。「STDD を導入して / 始めて / セットアップして」と言われたとき最初に起動し、対象プロジェクトが新規（コードがまだ無い）か既存（稼働コードがある）かを自動判定して、適切な駆動スキル（新規=starting-new-with-stdd / 既存=introducing-stdd）へ委譲する薄いディスパッチャ。再開中の導入PLAN/立ち上げPLANがあればそれを優先して続きから再開する。判定はユーザーに一言確認してから委譲する。
+  The entry point (router) for introducing STDD. Runs first when the user asks to introduce, start or set up STDD. A thin dispatcher that determines whether the target project is new (no code yet) or existing (has running code) and delegates to the matching driver skill (new = starting-new-with-stdd / existing = introducing-stdd). If an introduction PLAN or bootstrap PLAN is already in progress, it takes precedence and work resumes from there. Confirms the verdict briefly with the user before delegating.
 when_to_use: |-
-  「STDDを導入して」「STDDを始めて」「STDDをセットアップ」「STDDを使い始める」「setup stdd」「start stdd」「stddを入れて」など、どちらのフローか未確定のままSTDD導入を頼まれた最初のとき。新規/既存が明確で続きから進める場合は starting-new-with-stdd / introducing-stdd を直接使う。
+  The first time the user asks to introduce STDD and it is not yet settled which flow applies: "introduce STDD", "set up STDD", "start using STDD", "add stdd", "setup stdd", "start stdd", 「STDDを導入して」「STDDを始めて」「STDDをセットアップ」「STDDを使い始める」「stddを入れて」. If new/existing is clear and you are continuing the work, use starting-new-with-stdd / introducing-stdd directly.
 allowed-tools: Read, Glob, Grep, Bash, Skill
 ---
 
-# STDD 導入ルーター
+# STDD introduction router
 
-「STDD を導入して」と言われたときの**最初の受け口**。対象プロジェクトを調べ、
-**新規（コードなし）** か **既存（稼働コードあり）** かを判定し、適切な駆動スキルへ委譲する。
-自分自身は spec を書いたり実装したりせず、判定と委譲だけを行う薄い役割。
+The **first point of contact** when the user says "introduce STDD". Inspect the target project,
+determine whether it is **new (no code)** or **existing (has running code)**, and delegate to the matching driver skill.
+This skill is a thin role that only determines and delegates; it does not write specs or implement anything itself.
 
 ---
 
-## 手順
+## Procedure
 
-### 1. 再開中の PLAN を最優先で確認
+### 1. Check for a PLAN in progress first
 
-すでに導入/立ち上げが始まっている場合は、続きから再開する。次が存在するか確認する:
-
-```
-□ docs/common/plans/stdd-introduction.md がある → 既存フロー継続 → introducing-stdd へ
-□ docs/common/plans/stdd-bootstrap.md がある    → 新規フロー継続 → starting-new-with-stdd へ
-```
-
-どちらかがあれば、ユーザーに「導入を途中から再開します」と伝えて該当スキルへ委譲し、以降の判定はスキップする。
-
-### 2. 新規 / 既存 を判定
-
-PLAN が無ければ、リポジトリにアプリケーションのソースコードが実在するかで判定する。
+If an introduction or bootstrap has already started, resume it. Check whether either of these exists:
 
 ```
-□ アプリのソース（src / app / pages / packages の実装ファイル等）が実在するか
-□ package.json の dependencies に実プロダクトの依存があるか（雛形のみではないか）
-□ git 履歴に機能実装のコミットがあるか
+□ docs/common/plans/stdd-introduction.md exists → continue the existing-project flow → introducing-stdd
+□ docs/common/plans/stdd-bootstrap.md exists    → continue the new-project flow → starting-new-with-stdd
 ```
 
-判定基準:
-- **コードが実質ゼロ**（空ディレクトリ、または README / `.stdd.config.yml` / `.claude/` / `docs/` の雛形だけ）→ **新規**
-- **アプリのソースが存在する**（既に動く機能がある）→ **既存**
+If either exists, tell the user "I'll resume the introduction from where it left off", delegate to that skill, and skip the rest of the determination.
 
-判定材料の集め方の例:
+### 2. Determine new / existing
+
+If there is no PLAN, decide by whether application source code actually exists in the repository.
+
+```
+□ Does application source exist (implementation files in src / app / pages / packages, etc.)?
+□ Does package.json list real product dependencies (not just a scaffold)?
+□ Does the git history contain commits that implement features?
+```
+
+Criteria:
+- **Effectively no code** (an empty directory, or only scaffolding such as README / `.stdd.config.yml` / `.claude/` / `docs/`) → **new**
+- **Application source exists** (there are features that already work) → **existing**
+
+Example of gathering evidence:
 
 ```bash
-# .git / node_modules / .claude / docs / 設定ファイルを除いた実ソースの有無をざっと見る
+# Quick look for real source, excluding .git / node_modules / .claude / docs / config files
 git ls-files 2>/dev/null | grep -vE '^(\.claude/|docs/|\.stdd\.config\.yml|README|LICENSE|\.gitignore)' | head -50
 ```
 
-### 3. ユーザーに確認してから委譲
+### 3. Confirm with the user, then delegate
 
-判定結果を一言で伝え、合っているか確認してから委譲する（誤判定を防ぐ）。
+State the verdict briefly and confirm it is right before delegating (this prevents misjudgment).
 
-- 例（既存）: 「アプリのソースを検出しました。**既存プロジェクトへの導入**として進めます。よいですか？」
-- 例（新規）: 「コードはまだ無いようです。**新規プロジェクトの立ち上げ**として進めます。よいですか？」
+- Example (existing): "I found application source code. I'll proceed with this as an **introduction to an existing project**. Is that OK?"
+- Example (new): "There doesn't seem to be any code yet. I'll proceed with this as **bootstrapping a new project**. Is that OK?"
 
-確認が取れたら、対応する駆動スキルを起動する:
+Once confirmed, launch the matching driver skill:
 
-| 判定 | 委譲先スキル |
+| Verdict | Skill to delegate to |
 | --- | --- |
-| 新規（コードなし） | `starting-new-with-stdd` |
-| 既存（コードあり） | `introducing-stdd` |
+| New (no code) | `starting-new-with-stdd` |
+| Existing (has code) | `introducing-stdd` |
 
-委譲後は、そのスキルが以降のフロー（spec 生成・フォーマット策定・機能ループ等）を駆動する。
+After delegation, that skill drives the rest of the flow (spec generation, format decisions, feature loop, etc.).
 
 ---
 
-## 前提
+## Prerequisites
 
-- このスキルは `stdd init`（`.claude/` と `.stdd.config.yml` の配置）が済んだプロジェクトで使う想定。
-  `.stdd.config.yml` が無い場合は、まず `npx @careerchain/stdd init` を案内する。
-- 判定がどうしても曖昧な場合は決め打ちせず、ユーザーにどちらで進めるか尋ねる。
+- This skill is meant for projects where `stdd init` (placing `.claude/` and `.stdd.config.yml`) has been done.
+  If `.stdd.config.yml` is missing, first point the user to `npx @careerchain/stdd init`.
+- If the verdict remains ambiguous, do not settle it by assumption; ask the user which way to proceed.
 
 ---
 
 ## When NOT to Use This Skill
 
-- **新規/既存が明確で続きから進めたい**: `starting-new-with-stdd` / `introducing-stdd` を直接呼ぶ。
-- **単一機能のリバースだけしたい**: `reverse-engineering-feature-spec` を直接使う。
-- **個別機能の新規実装**: `auto-implement`（順行 STDD）を使う。
+- **New/existing is clear and you want to continue**: call `starting-new-with-stdd` / `introducing-stdd` directly.
+- **You only want to reverse-engineer a single feature**: use `reverse-engineering-feature-spec` directly.
+- **New implementation of an individual feature**: use `auto-implement` (forward STDD).

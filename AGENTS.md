@@ -1,158 +1,163 @@
 # AGENTS.md
 
-このファイルは [agents.md](https://agents.md/) 標準に準拠した、AI エージェント向けのプロジェクト情報です。Claude Code をはじめとする AI エージェントは、リポジトリ作業を始める前にまず本ファイルを参照してください。
+This file provides project information for AI agents, following the [agents.md](https://agents.md/) standard. AI agents, including Claude Code, read this file first before starting work in the repository.
 
 ---
 
-## プロジェクト概要
+## Project overview
 
-**STDD (Spec and Test Driven Development)** は、AI エージェントと人間の開発者が協働し、仕様駆動・テスト駆動で開発を進めるための方法論・テンプレート・skill / agent 群を提供する OSS プロジェクトです。
+**STDD (Spec and Test Driven Development)** is an OSS project that provides a methodology, templates, and a set of skills / agents for AI agents and human developers to work together in spec-driven, test-driven development.
 
-- **対象**: あらゆる Web アプリケーションプロジェクト
-- **想定読者**: stdd を導入する外部開発者 / プラグイン開発者 / リポジトリメンテナ / AI エージェント
-- **言語**: ドキュメントは日本語。英訳は将来検討
-- **ライセンス**: Apache License 2.0
+- **Scope**: any web application project
+- **Intended readers**: external developers introducing stdd / plugin developers / repository maintainers / AI agents
+- **Language**: files that agents read (skills, agents, rules, this file) are in English. Human-facing documents have a Japanese original and an English translation. See "Code style" for details
+- **License**: Apache License 2.0
 
-エージェントが最初に読むべき参考資料:
+References for agents to read first:
 
-- `README.md` — リポジトリの全体像
-- `packages/core/docs/stdd-methodology.md` — STDD 方法論（開発フロー図を含む）
-- `docs/plugin-separation-policy.md` — プラグイン分離方針
+- `README.md` — overview of the repository
+- `packages/core/docs/stdd-methodology.md` — STDD methodology (includes the development flow diagram)
+- `docs/plugin-separation-policy.md` — plugin separation policy
 
 ---
 
-## セットアップ手順
+## Setup
 
-リポジトリをクローン直後にエージェントが実行すべきセットアップは以下です。
+Right after cloning the repository, an agent runs the following setup.
 
 ```bash
-# 1. リポジトリを取得
+# 1. Get the repository
 git clone https://github.com/careerchain-ys/stdd.git
 cd stdd
 
-# 2. JSON Schema 検証ツールを取得（ローカル検証で使用、任意）
+# 2. Get the JSON Schema validation tool (used for local validation; optional)
 npx -y ajv-cli@5 compile --spec=draft2020 -s packages/core/schema/.stdd.config.schema.json
 
-# 3. プラグイン構造を確認
+# 3. Check the plugin structure
 ls plugins/
 ```
 
-stdd 本体はドキュメント・テンプレート・skill / agent 定義と、導入コマンド `packages/stdd`（`@careerchain/stdd`、TypeScript）で構成されます。`npm install` が要るのは `packages/stdd` をビルド・テストするときだけです。
+stdd itself consists of documents, templates, skill / agent definitions, and the installer command `packages/stdd` (`@careerchain/stdd`, TypeScript). `npm install` is needed only to build and test `packages/stdd`.
 
-下流プロジェクトに stdd を組み込む場合は、`README.md` の Quick Start に従って `.stdd.config.yml` を作成してください。
+To add stdd to a downstream project, create `.stdd.config.yml` following the Quick Start in `README.md`.
 
 ---
 
-## ビルド・テスト・lint コマンド
+## Build, test, and lint commands
 
-導入コマンドは `npm test -w @careerchain/stdd`（ビルドを含む）で確かめます。それ以外は以下の **検証コマンド** で確かめます。
+Check the installer command with `npm test -w @careerchain/stdd` (includes the build). Check everything else with the **verification commands** below.
 
-| 目的                          | コマンド                                                                       |
+| Purpose | Command |
 | ----------------------------- | ------------------------------------------------------------------------------ |
-| JSON Schema の構文検証        | `npx -y ajv-cli@5 compile --spec=draft2020 -s packages/core/schema/.stdd.config.schema.json`      |
-| `.stdd.config.yml` の妥当性検証 | YAML を JSON に変換してから `ajv-cli validate` で検証する。詳細手順は [`packages/core/README.md`](packages/core/README.md) の「JSON Schema のローカル検証」セクション（`js-yaml` を介した変換例を含む）を参照 |
-| プラグインメタデータの構文検証 | `for f in plugins/*/plugin.json; do python3 -m json.tool "$f" > /dev/null && echo "OK $f"; done` |
-| 禁止語監査                    | リポジトリの公開状態に応じて、旧名称・固有名詞が残っていないかを `grep -rI` で確認                                          |
-| トレーサビリティ監査スクリプトの検証 | `bash test/trace-audit.test.sh`（`packages/core/hooks/trace-audit.sh` の順方向 gap 検知・逆方向影響範囲の振る舞いテスト）        |
-| 設計書の表の突合の検証 | `bash test/trace-tables.test.sh`（layered の設計書一式を 1 か所ずつ壊し、レスポンスコード・行の ID・受入基準の突合が不合格にすることと、日英のテンプレートの例文を読めることを確かめる） |
-| フィードバックの仕組みのスクリプトの検証 | `bash test/dev-feedback.test.sh` / `bash test/pr-telemetry.test.sh` / `bash test/collect.test.sh`（偽の `gh` と `jq` で、起票・再発・見送り・テレメトリの投稿と集計の振る舞いを確かめる） |
-| PR 前レビューの台帳とゲートの検証 | `bash test/review-gate.test.sh`（担当の決定・処置の導出・ゲートの 3 条件と、`gh pr create` の直前のフック） |
-| 並行作業の重なりの検出の検証 | `bash test/work-overlap.test.sh`（ほかの作業ツリー・作成中の PR との重なりの検出を確かめる） |
-| 緊急モードのスクリプトとフックの検証 | `bash test/work-mode.test.sh`（申し出の記録・宣言・解除と、pre-push の緩和を確かめる） |
-| 規律のフックの検証 | `bash test/agent-scope-guard.test.sh` / `bash test/worktree-lock.test.sh` / `bash test/test-scope-guard.test.sh`（reviewer の書き込みの制限・作業ツリーの突合・全件テストの抑止を確かめる） |
-| レビューの起動の形の判定の検証 | `bash test/review-runner.test.sh`（agent teams が使えるかの判定。settings の env・環境変数・Codex を確かめる） |
-| agent の役割の検査 | `node --test test/agent-roles.test.mjs`（配る agent が書き込みの道具を持たないか。基準は `packages/core/docs/skill-and-agent.md`） |
-| モデルの使い分けの検査 | `node --test test/model-selection.test.mjs`（agent とメインの会話の既定が章 §2 どおり・固定の思考予算を配らない・Codex の生成物にモデルが無い・別名の一覧が生成器と導入コマンドと schema で一致することを確かめる。設定の上書きの振る舞いは `packages/stdd` の `npm test`） |
-| skill / agent の強調の言葉の検査 | `node --test test/harness-wording.test.mjs`（「必ず」「絶対に」や `IMPORTANT` などを書いていないか。対象は `packages/core`・`plugins/`・本ファイル。規約は `docs/config-driven-authoring.md` §11） |
-| skill / agent の文字数の検査 | `npm run check:harness-size`（1 本あたりの上限と総量の基準値。規約は `docs/config-driven-authoring.md` §7。スクリプトのテストは `node --test test/harness-size.test.mjs`） |
-| 出力言語のルールの検査 | `node --test test/output-language.test.mjs`（会話と成果物の言語の決め方が rule と agent にあり、skill に日本語の決め打ちが無いことを確かめる。方針は `docs/i18n-plan.md`） |
-| 設計書の構造定義の検査 | `node --test test/doc-structure.test.mjs`（テンプレートの章名・列名・版の宣言が `documenting-tech-specs/references/doc-structure.json` と一致するか。日英の両方） |
-| テンプレートの日英の対応の検査 | `node --test test/template-languages.test.mjs`（`templates/` と `examples/` の英語版 `<名前>.en.<拡張子>` の欠落・構造と ID の食い違い・訳し残しを不合格にする。規約は `docs/config-driven-authoring.md` §12） |
-| 改修の伝播と転記の検査の検証 | `bash test/spec-propagation.test.sh` / `bash test/state-claims.test.sh`（依存関係から直す文書を出すこと・古い記述の残りの検出・転記の検出と、STDD 自身の skill・agent・規約に転記が無いことを確かめる） |
-| 生成物のドリフト検査          | `npm run check:adapters`（`.claude/` `.agents/` `.codex/` が `packages/core/` と一致するか検査。agent は共通の部品を差し込んだ結果で判定する）                          |
-| agent の共通の部品の検査 | `node --test test/shared-parts.test.mjs`（部品の参照が壊れていれば生成が失敗すること・配る agent に部品へ寄せていない書き写しが無いこと。規約は `docs/config-driven-authoring.md` §10） |
+| Validate the JSON Schema syntax | `npx -y ajv-cli@5 compile --spec=draft2020 -s packages/core/schema/.stdd.config.schema.json` |
+| Validate `.stdd.config.yml` | Convert the YAML to JSON, then validate with `ajv-cli validate`. For the detailed steps, see "JSON Schema のローカル検証" ("Validating the JSON Schema locally") in [`packages/core/README.md`](packages/core/README.md) (includes a conversion example using `js-yaml`) |
+| Validate the plugin metadata syntax | `for f in plugins/*/plugin.json; do python3 -m json.tool "$f" > /dev/null && echo "OK $f"; done` |
+| Audit for prohibited words | Depending on the repository's visibility, check with `grep -rI` that no old names or proper nouns remain |
+| Verify the traceability audit script | `bash test/trace-audit.test.sh` (behavior tests for forward gap detection and reverse impact scope in `packages/core/hooks/trace-audit.sh`) |
+| Verify the cross-check of design document tables | `bash test/trace-tables.test.sh` (breaks a set of layered design documents one place at a time and confirms that the cross-check of response codes, row IDs, and acceptance criteria rejects each one, and that the example text in both the Japanese and English templates can be read) |
+| Verify the feedback scripts | `bash test/dev-feedback.test.sh` / `bash test/pr-telemetry.test.sh` / `bash test/collect.test.sh` (check filing, recurrence, deferral, and telemetry posting and aggregation with a fake `gh` and `jq`) |
+| Verify the pre-PR review ledger and gate | `bash test/review-gate.test.sh` (choosing reviewers, deriving dispositions, the gate's 3 conditions, and the hook just before `gh pr create`) |
+| Verify detection of overlapping parallel work | `bash test/work-overlap.test.sh` (checks detection of overlap with other worktrees and PRs in progress) |
+| Verify the emergency mode script and hooks | `bash test/work-mode.test.sh` (checks recording the request, declaring and lifting the mode, and the relaxed pre-push) |
+| Verify the discipline hooks | `bash test/agent-scope-guard.test.sh` / `bash test/worktree-lock.test.sh` / `bash test/test-scope-guard.test.sh` (check the limits on reviewer writes, the worktree check, and the suppression of full test runs) |
+| Verify how the review launch method is chosen | `bash test/review-runner.test.sh` (determines whether agent teams are available: env in settings, environment variables, Codex) |
+| Check agent roles | `node --test test/agent-roles.test.mjs` (whether distributed agents have no write tools; the criteria are in `packages/core/docs/skill-and-agent.md`) |
+| Check model selection | `node --test test/model-selection.test.mjs` (confirms that the defaults for agents and the main conversation follow §2 of the chapter, no fixed thinking budget is distributed, the Codex output names no model, and the alias list matches across the generator, the installer command, and the schema; the behavior of setting overrides is covered by `npm test` in `packages/stdd`) |
+| Check for emphasis words in skills / agents | `node --test test/harness-wording.test.mjs` (whether words such as `必ず`, `絶対に`, or `IMPORTANT` appear; covers `packages/core`, `plugins/`, and this file; the convention is in `docs/config-driven-authoring.md` §11) |
+| Check the size of skills / agents | `npm run check:harness-size` (limit per file and baseline for the total; the convention is in `docs/config-driven-authoring.md` §7; the script's own test is `node --test test/harness-size.test.mjs`) |
+| Check the output language rules | `node --test test/output-language.test.mjs` (confirms that the rule and the agents state how the language of conversation and artifacts is decided, and that no skill hard-codes an output language; the policy is in `docs/i18n-plan.md`) |
+| Check the structure definition of design documents | `node --test test/doc-structure.test.mjs` (whether chapter names, column names, and version declarations in the templates match `documenting-tech-specs/references/doc-structure.json`; both Japanese and English) |
+| Check that the harness is written in English | `node --test test/harness-language.test.mjs` (rejects Japanese left in skills, agents, rules, script comments and this file, and skills whose `when_to_use` lacks Japanese trigger phrases; the convention is in `docs/config-driven-authoring.md` §13, the term list in `docs/glossary.md`) |
+| Check that Japanese and English templates correspond | `node --test test/template-languages.test.mjs` (rejects a missing English version `<name>.en.<ext>` in `templates/` and `examples/`, mismatches in structure and IDs, and untranslated text; the convention is in `docs/config-driven-authoring.md` §12) |
+| Verify the checks for change propagation and copied facts | `bash test/spec-propagation.test.sh` / `bash test/state-claims.test.sh` (confirm that the documents to fix are derived from dependencies, that leftover outdated statements and copied facts are detected, and that STDD's own skills, agents, and conventions contain no copied facts) |
+| Check generated files for drift | `npm run check:adapters` (checks that `.claude/` `.agents/` `.codex/` match `packages/core/`; agents are compared after the shared parts are inserted) |
+| Check the shared parts of agents | `node --test test/shared-parts.test.mjs` (generation fails if a reference to a part is broken, and distributed agents contain no copies that were not moved into parts; the convention is in `docs/config-driven-authoring.md` §10) |
 
-> **Core + Adapter**: skill / agent / hook / spec-first ルールの SSoT は `packages/core/{skills,agents,hooks,rules}` です。`scripts/build-adapters.mjs`（`npm run build:adapters`）がこれを各エージェントのネイティブ形式へ生成します — Claude ビュー `.claude/`、Codex ビュー `.agents/skills`・`.codex/`（agents は TOML、hooks は `.codex/hooks.json` + 共有スクリプト）。生成物は committed です。**編集は `packages/core/` 側で行い**、`.claude/` 等の生成物を直接編集しないでください（`npm run check:adapters` がドリフトを検出します）。下流への導入は `stdd init --agent claude|codex|both` が担います。
+> **Core + Adapter**: the SSoT for skills / agents / hooks / the spec-first rule is `packages/core/{skills,agents,hooks,rules}`. `scripts/build-adapters.mjs` (`npm run build:adapters`) generates each agent's native format from it: the Claude view `.claude/`, and the Codex view `.agents/skills` and `.codex/` (agents as TOML, hooks as `.codex/hooks.json` + shared scripts). The generated files are committed. **Edit on the `packages/core/` side**; do not edit generated files such as `.claude/` directly (`npm run check:adapters` detects drift). `stdd init --agent claude|codex|both` handles installation into downstream projects.
 
-下流プロジェクト側の `.stdd.config.yml` には `commands.typecheck` / `commands.test` / `commands.lint` を定義してください。stdd の skill / agent はこれらの設定を参照してコマンドを実行します。
-
----
-
-## コードスタイル
-
-- **言語**: ドキュメント・コメントは日本語を基本とする
-- **Markdown**: 見出しは `#`（H1）から始まり、コード塊は ` ``` ` でフェンス
-- **JSON**: インデント 2 スペース。`plugin.json` は各プラグインのメタデータ（`id` / `name` / `version` / `skills` / `description`）を記述する
-- **YAML**: インデント 2 スペース。`.stdd.config.yml` のキーは snake_case（例: `primary_branch`）
-- **ファイル名**: skill / agent / plugin の ID は kebab-case
-- **Spec / PLAN ドキュメント**: `.claude/skills/documenting-requirements/templates/` ・ `.claude/skills/documenting-tech-specs/templates/` ・ `.claude/skills/documenting-plans/templates/` 配下の構造を踏襲
-
-詳細は `.claude/skills/documenting-requirements/SKILL.md`（要件）・ `.claude/skills/documenting-tech-specs/SKILL.md`（技術設計）および `.claude/skills/documenting-plans/SKILL.md` を参照してください。
+In the downstream project's `.stdd.config.yml`, define `commands.typecheck` / `commands.test` / `commands.lint`. The stdd skills / agents run commands by referring to these settings.
 
 ---
 
-## テスト方針
+## Code style
 
-STDD では **Spec → Test → Implementation** の順序で進めます（実装を先に直すと、Spec が SSoT として信用できなくなるため）。
+- **Language**:
+  - Skills, agents, rules, `AGENTS.md`, script messages, and comments in distributed scripts are in English
+  - Human-facing documents have a Japanese original and an English translation. Templates have both a Japanese and an English version
+  - Internal design notes in `docs/` are in Japanese
+  - Commit messages and code comments in this repository's own tests and tooling may be in Japanese
+- **Markdown**: headings start from `#` (H1); fence code blocks with ` ``` `
+- **JSON**: 2-space indent. `plugin.json` describes each plugin's metadata (`id` / `name` / `version` / `skills` / `description`)
+- **YAML**: 2-space indent. Keys in `.stdd.config.yml` are snake_case (e.g. `primary_branch`)
+- **File names**: IDs of skills / agents / plugins are kebab-case
+- **Spec / PLAN documents**: follow the structure under `.claude/skills/documenting-requirements/templates/`, `.claude/skills/documenting-tech-specs/templates/`, and `.claude/skills/documenting-plans/templates/`
 
-1. **Spec 作成**: `REQUIREMENTS.md`（ビジネス要件）・`TECH_DESIGN.md`（技術設計）・`TEST_PLAN.md`（テスト戦略）を先に書く。技術系の設計書（`TECH_DESIGN` / `TEST_PLAN` と common の `ARCHITECTURE` / `TABLE_DEFINITION` / `API_SPEC` / `DESIGN`）は技術 spec (tech_specs) と総称する。テーブル・API は common の `TABLE_DEFINITION.md` / `API_SPEC.md` に集約し feature から参照する。UI を持つ機能では `generating-wireframes` スキルで HTML ワイヤーフレームを生成し、REQUIREMENTS.md の「2.4 UI/UX・画面」から参照する
-2. **Test 作成**: TEST_PLAN.md のテスト戦略に基づきテストを書く（Red 状態の確認）
-3. **Implementation**: テストが Green になるよう最小限の実装を行う
+For details, see `.claude/skills/documenting-requirements/SKILL.md` (requirements), `.claude/skills/documenting-tech-specs/SKILL.md` (technical design), and `.claude/skills/documenting-plans/SKILL.md`.
 
-テスト層の責務分離:
+---
 
-| 層           | 責務                                                          |
+## Testing policy
+
+STDD proceeds in the order **Spec → Test → Implementation** (if the implementation is changed first, the Spec can no longer be trusted as the SSoT).
+
+1. **Write the Spec**: first write `REQUIREMENTS.md` (business requirements), `TECH_DESIGN.md` (technical design), and `TEST_PLAN.md` (test strategy). The technical design documents (`TECH_DESIGN` / `TEST_PLAN` and the common `ARCHITECTURE` / `TABLE_DEFINITION` / `API_SPEC` / `DESIGN`) are collectively called technical specs (tech_specs). Tables and APIs are gathered in the common `TABLE_DEFINITION.md` / `API_SPEC.md` and referred to from features. For features with a UI, generate HTML wireframes with the `generating-wireframes` skill and refer to them from "2.4 UI/UX and screens" in REQUIREMENTS.md
+2. **Write tests**: write tests based on the test strategy in TEST_PLAN.md (confirm the Red state)
+3. **Implementation**: implement the minimum that makes the tests Green
+
+Responsibilities of each test layer:
+
+| Layer | Responsibility |
 | ------------ | ------------------------------------------------------------- |
-| Unit         | 単一関数・コンポーネントの振る舞い                            |
-| Integration | 複数モジュール間の連携（DB / API / Server Action 等）         |
-| E2E          | ユーザー視点のシナリオ（Playwright を用いる場合は plugins/playwright を参照） |
+| Unit | Behavior of a single function or component |
+| Integration | Cooperation between modules (DB / API / Server Action, etc.) |
+| E2E | Scenarios from the user's point of view (if you use Playwright, see plugins/playwright) |
 
-stdd 本体（ドキュメント・テンプレート）は監査スクリプト（grep / JSON validation / schema validation）でテストを構成します。具体的な検証コマンドは本ファイルの「検証コマンド」セクションを参照してください。
-
----
-
-## セキュリティ留意事項
-
-- **シークレット**: API キー・トークン・パスワードをコミットしない（公開リポジトリなので、後から消しても漏えいは取り消せない）。`.env` 系ファイルは `.gitignore` で除外する
-- **個人情報**: 個人を特定可能な情報（氏名・メールアドレス・内部ホスト名等）を含むサンプルをコミットしない
-- **公開リポジトリで扱わない情報**: 社内プロジェクト固有の値・テストユーザー情報・本番ホスト名は持ち込まない
-- **脆弱性報告窓口**: 脆弱性は公開せず [`SECURITY.md`](SECURITY.md) に記載の GitHub Private Vulnerability Reporting 経由で報告する
+For stdd itself (documents and templates), the tests consist of audit scripts (grep / JSON validation / schema validation). For the specific commands, see the "verification commands" section of this file.
 
 ---
 
-## コミット / 変更ガイドライン
+## Security notes
 
-> 本リポジトリは read-only 配布で、外部からの Issue / Pull Request は受け付けていません（[`README.md`](README.md) 参照）。以下はメンテナ内部の変更運用ルールです。
-
-- **コミット粒度**: 1 コミット = 1 論理的変更。リファクタと機能追加は分離
-- **コミットメッセージ**: 本文に「何を」「なぜ」を記載
-- **検証**: 作業中は変更に関わる検証コマンドだけを実行し、PR を作る前に全項目を 1 回通す（このリポジトリには CI が無いため）
-- **評価結果 (eval-result)**: skill / agent を変更する際は評価スコアの記録を **強く推奨**
-- **破壊的変更**: schema / skill API / plugin interface の破壊的変更はコミット / リリースノートに明記する
+- **Secrets**: do not commit API keys, tokens, or passwords (this is a public repository, so deleting them later does not undo the leak). Exclude `.env` files with `.gitignore`
+- **Personal information**: do not commit samples that contain information that can identify a person (names, email addresses, internal host names, etc.)
+- **Information not handled in the public repository**: do not bring in values specific to internal projects, test user information, or production host names
+- **Reporting vulnerabilities**: do not disclose vulnerabilities publicly; report them through GitHub Private Vulnerability Reporting as described in [`SECURITY.md`](SECURITY.md)
 
 ---
 
-## 参考: 主要ファイルの位置
+## Commit / change guidelines
 
-| 種別                  | パス                                            |
+> This repository is distributed read-only and does not accept issues or pull requests from outside (see [`README.md`](README.md)). The following are the maintainers' internal rules for making changes.
+
+- **Commit granularity**: 1 commit = 1 logical change. Separate refactoring from feature additions
+- **Commit messages**: state "what" and "why" in the body
+- **Verification**: during the work, run only the verification commands related to the change, and run all of them once before creating a PR (because this repository has no CI)
+- **Evaluation results (eval-result)**: when changing a skill / agent, recording evaluation scores is **strongly recommended**
+- **Breaking changes**: state breaking changes to the schema / skill API / plugin interface in the commit / release notes
+
+---
+
+## Reference: locations of the main files
+
+| Type | Path |
 | --------------------- | ----------------------------------------------- |
-| 方法論ドキュメント（開発フロー図を含む） | `packages/core/docs/stdd-methodology.md` |
-| フィードバックの収集と改善のループ | `packages/core/docs/feedback-loop.md` |
-| 作業モードと適用限界 | `packages/core/docs/work-modes-and-limits.md` |
-| 規律の自動化 | `packages/core/docs/discipline-automation.md` |
-| PR 前レビュー | `packages/core/docs/review-process.md` |
-| 並行作業の規律 | `packages/core/docs/parallel-work.md` |
-| skill と agent の使い分け | `packages/core/docs/skill-and-agent.md` |
-| 設計書のラインナップと章立て | `packages/core/docs/spec-lineup.md` |
-| 仕様変更への追随 | `packages/core/docs/spec-revision.md` |
-| ID チェーンの突合 | `packages/core/docs/id-chain.md` |
-| skill / agent / hook / rule の SSoT | `packages/core/{skills,agents,hooks,rules}/`      |
-| 要件テンプレート      | `packages/core/skills/documenting-requirements/templates/`             |
-| 技術設計テンプレート  | `packages/core/skills/documenting-tech-specs/templates/tech-design.md` |
-| PLAN テンプレート     | `packages/core/skills/documenting-plans/templates/plan.md`             |
-| 設定 JSON Schema      | `packages/core/schema/.stdd.config.schema.json` |
-| ビュー生成器          | `scripts/build-adapters.mjs`（`npm run build:adapters` / `check:adapters`） |
-| Claude ビュー（生成物） | `.claude/skills/` `.claude/agents/`             |
-| Codex ビュー（生成物）  | `.agents/skills/` `.codex/agents/*.toml` `.codex/hooks.json` `.codex/config.toml` |
-| マルチエージェント対応 設計メモ | `docs/multi-agent-support.md`                 |
-| プラグイン            | `plugins/`                                      |
+| Methodology document (includes the development flow diagram) | `packages/core/docs/stdd-methodology.md` |
+| Feedback collection and the improvement loop | `packages/core/docs/feedback-loop.md` |
+| Work modes and limits of applicability | `packages/core/docs/work-modes-and-limits.md` |
+| Automating disciplines | `packages/core/docs/discipline-automation.md` |
+| Pre-PR review | `packages/core/docs/review-process.md` |
+| Discipline for parallel work | `packages/core/docs/parallel-work.md` |
+| When to use a skill or an agent | `packages/core/docs/skill-and-agent.md` |
+| Lineup and chapter structure of design documents | `packages/core/docs/spec-lineup.md` |
+| Following specification changes | `packages/core/docs/spec-revision.md` |
+| Cross-checking the ID chain | `packages/core/docs/id-chain.md` |
+| SSoT for skills / agents / hooks / rules | `packages/core/{skills,agents,hooks,rules}/` |
+| Requirements templates | `packages/core/skills/documenting-requirements/templates/` |
+| Technical design template | `packages/core/skills/documenting-tech-specs/templates/tech-design.md` |
+| PLAN template | `packages/core/skills/documenting-plans/templates/plan.md` |
+| JSON Schema for the settings | `packages/core/schema/.stdd.config.schema.json` |
+| View generator | `scripts/build-adapters.mjs` (`npm run build:adapters` / `check:adapters`) |
+| Claude view (generated) | `.claude/skills/` `.claude/agents/` |
+| Codex view (generated) | `.agents/skills/` `.codex/agents/*.toml` `.codex/hooks.json` `.codex/config.toml` |
+| Design notes on multi-agent support | `docs/multi-agent-support.md` |
+| Plugins | `plugins/` |

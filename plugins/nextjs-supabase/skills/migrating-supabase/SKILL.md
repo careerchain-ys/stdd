@@ -1,148 +1,150 @@
 ---
 name: migrating-supabase
 description: |-
-  Supabaseマイグレーション作成・実行・修正の包括ガイド。新テーブル作成、カラム追加・変更（ALTER TABLE）、RLSポリシー設計、権限設定（GRANT）、パフォーマンス最適化のベストプラクティスを提供。マイグレーション失敗時のロールバック・修正方法もカバー。「migration」「マイグレーション」「テーブル作成」「カラム追加」「ALTER TABLE」「RLS」「Row Level Security」「Supabase」「データベース」「DB設計」「権限設定」「GRANT」「RLSポリシー修正」「403エラー」に関する作業で使用。
+  Comprehensive guide to creating, running and fixing Supabase migrations. Provides best practices for creating tables, adding and changing columns (ALTER TABLE), RLS policy design, permissions (GRANT) and performance optimization. Also covers rollback and fixes when a migration fails.
+when_to_use: |-
+  When working on the database of a Supabase project: "migration", "create table", "add column", "ALTER TABLE", "RLS", "Row Level Security", "Supabase", "database design", "permissions", "GRANT", "fix RLS policy", "403 error", 「マイグレーション」「テーブル作成」「カラム追加」「データベース」「DB設計」「権限設定」「RLSポリシー修正」「403エラー」.
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob
 ---
 
 # Supabase Migration Skill
 
-対象プロジェクトにおけるSupabaseマイグレーションの作成・実行・修正ガイド。
+A guide to creating, running and fixing Supabase migrations in the target project.
 
 ## Quick Start
 
-### 新テーブル作成
+### Create a new table
 
 ```bash
 cd supabase
-# ファイル名は現在時刻の時分秒まで含める（000000 は衝突する）
+# Include the current hours, minutes and seconds in the file name (000000 collides)
 touch supabase/migrations/$(date +%Y%m%d%H%M%S)_add_table_name.sql
 ```
 
-[テーブル作成テンプレート](templates/table-creation.md)に従い、以下をすべて記述する（ポリシーか GRANT が欠けると 403 エラーになる）:
+Follow the [table creation template](templates/table-creation.md) and write all of the following (a missing policy or GRANT causes a 403 error):
 
 1. CREATE TABLE
-2. インデックス作成（RLSで使うカラム）
-3. RLS有効化
-4. authenticatedユーザー用ポリシー
-5. service_role用ポリシー
+2. Create indexes (columns used in RLS)
+3. Enable RLS
+4. Policies for authenticated users
+5. Policy for service_role
 6. GRANT ALL TO service_role
 
-### 既存テーブルの変更
+### Change an existing table
 
 ```bash
 touch supabase/migrations/$(date +%Y%m%d%H%M%S)_alter_table_name.sql
 ```
 
-→ [カラム追加・変更](#カラム追加変更alter-table) セクション参照
+→ See [Adding and changing columns](#adding-and-changing-columns-alter-table)
 
-### ローカルでテスト
+### Test locally
 
 ```bash
-# 実際のコマンドは .stdd.config.yml に従う
-<commands.db_reset>   # マイグレーション再実行（DBリセット）
-<commands.db_types>   # 型定義を再生成（全 apps[] 分）
+# The actual commands follow .stdd.config.yml
+<commands.db_reset>   # Re-run migrations (DB reset)
+<commands.db_types>   # Regenerate type definitions (for all apps[])
 ```
 
-## 主要コマンド
+## Main commands
 
-実際のコマンドは `.stdd.config.yml` の `commands.*` に従う。
+The actual commands follow `commands.*` in `.stdd.config.yml`.
 
-| 用途 | config キー |
+| Purpose | config key |
 |------|------------|
-| DBリセット（migration + seed再実行） | `commands.db_reset` |
-| TypeScript型定義生成（全 apps[] 分） | `commands.db_types` |
+| DB reset (re-run migration + seed) | `commands.db_reset` |
+| Generate TypeScript type definitions (for all apps[]) | `commands.db_types` |
 
-ローカル環境の起動・停止やフルセットアップ（起動 + 型生成）など、上記以外のプロジェクト固有コマンドは各プロジェクトの npm scripts 等を参照すること。
+For other project-specific commands, such as starting/stopping the local environment or full setup (start + type generation), refer to each project's npm scripts etc.
 
-## ファイル命名規則
+## File naming rules
 
-**時分秒まで含める**（000000はファイル名衝突の原因になる）:
+**Include hours, minutes and seconds** (000000 causes file name collisions):
 
 ```
 20251225103045_add_user_preferences.sql   -- OK
-20251225000000_add_user_preferences.sql   -- NG: 衝突する
+20251225000000_add_user_preferences.sql   -- NG: collides
 ```
 
-**プレフィックス**:
-- `add_`: テーブル・カラム追加
-- `update_`: カラム変更・型変更
-- `alter_`: テーブル構造変更
-- `create_`: インデックス・関数作成
-- `fix_`: RLSポリシー修正・バグ修正
-- `drop_`: 削除操作
+**Prefixes**:
+- `add_`: add tables/columns
+- `update_`: change columns/types
+- `alter_`: change table structure
+- `create_`: create indexes/functions
+- `fix_`: fix RLS policies/bugs
+- `drop_`: deletions
 
-## 新テーブル作成チェックリスト
+## New table checklist
 
 ```
-□ 1. CREATE TABLE（id, user_id, created_at, updated_at, deleted_at を検討）
-□ 2. RLSで使うカラムにインデックス作成
+□ 1. CREATE TABLE (consider id, user_id, created_at, updated_at, deleted_at)
+□ 2. Create indexes on columns used in RLS
 □ 3. ENABLE ROW LEVEL SECURITY
-□ 4. authenticatedユーザー用RLSポリシー作成
-□ 5. service_role用RLSポリシー作成
-□ 6. GRANT ALL ON ... TO service_role（忘れると403エラー）
-□ 7. `commands.db_reset`（.stdd.config.yml）でエラーなし
-□ 8. `commands.db_types`（.stdd.config.yml）で型が生成される
+□ 4. Create RLS policies for authenticated users
+□ 5. Create an RLS policy for service_role
+□ 6. GRANT ALL ON ... TO service_role (forgetting it causes a 403 error)
+□ 7. `commands.db_reset` (.stdd.config.yml) runs without errors
+□ 8. `commands.db_types` (.stdd.config.yml) generates the types
 ```
 
-詳細は [テーブル作成テンプレート](templates/table-creation.md) を参照。
+See the [table creation template](templates/table-creation.md) for details.
 
-## カラム追加・変更（ALTER TABLE）
+## Adding and changing columns (ALTER TABLE)
 
-プロジェクトで頻出する変更パターン:
+Change patterns that occur often in projects:
 
-### カラム追加
+### Add a column
 
 ```sql
--- NULL許容のカラム追加（既存データに影響なし）
+-- Add a nullable column (no effect on existing data)
 ALTER TABLE public.table_name ADD COLUMN new_column TEXT;
 
--- NOT NULLカラムの追加（既存行にはデフォルト値が入る）
+-- Add a NOT NULL column (existing rows get the default value)
 ALTER TABLE public.table_name ADD COLUMN new_column TEXT DEFAULT '' NOT NULL;
 ```
 
-### カラム名変更
+### Rename a column
 
 ```sql
 ALTER TABLE public.table_name RENAME COLUMN old_name TO new_name;
 ```
 
-### カラム型変更
+### Change a column type
 
 ```sql
 ALTER TABLE public.table_name ALTER COLUMN column_name TYPE VARCHAR(20);
 ```
 
-### カラム削除
+### Drop a column
 
 ```sql
 ALTER TABLE public.table_name DROP COLUMN column_name;
 ```
 
-### ALTER後のチェックリスト
+### Checklist after ALTER
 
 ```
-□ `commands.db_reset`（.stdd.config.yml）でマイグレーション成功
-□ `commands.db_types`（.stdd.config.yml）で型定義が更新される
-□ domain/models/ のEntity型を更新
-□ domain/repository/ のCRUD関数を更新
-□ 関連するServer Action・コンポーネントを確認
-□ `commands.typecheck`（.stdd.config.yml）で型チェック
+□ Migrations succeed with `commands.db_reset` (.stdd.config.yml)
+□ `commands.db_types` (.stdd.config.yml) updates the type definitions
+□ Update the Entity types in domain/models/
+□ Update the CRUD functions in domain/repository/
+□ Check related Server Actions and components
+□ Type check with `commands.typecheck` (.stdd.config.yml)
 ```
 
-## RLSポリシー設計
+## RLS policy design
 
-### 基本パターン: ユーザー所有データ
+### Basic pattern: user-owned data
 
-ユーザーが自分のデータのみアクセスするパターン（users, careers, skills等）:
+Users access only their own data (users, careers, skills, etc.):
 
 ```sql
--- SELECT: 自分のデータ + 論理削除されていないもの
+-- SELECT: own data that is not soft-deleted
 CREATE POLICY "Users can view own data" ON public.table_name
     FOR SELECT TO authenticated
     USING ((SELECT auth.uid()) = user_id AND deleted_at IS NULL);
 
--- INSERT/UPDATE/DELETE: 自分のデータのみ
+-- INSERT/UPDATE/DELETE: own data only
 CREATE POLICY "Users can insert own data" ON public.table_name
     FOR INSERT TO authenticated
     WITH CHECK ((SELECT auth.uid()) = user_id);
@@ -157,139 +159,139 @@ CREATE POLICY "Users can delete own data" ON public.table_name
     USING ((SELECT auth.uid()) = user_id AND deleted_at IS NULL);
 ```
 
-### 公開参照パターン
+### Public read pattern
 
-全ユーザーが参照できるが変更はservice_roleのみ（agents, opportunities等）:
+All users can read, but only service_role can change (agents, opportunities, etc.):
 
 ```sql
--- 認証済みユーザーは参照のみ
+-- Authenticated users can only read
 CREATE POLICY "Authenticated users can view" ON public.table_name
     FOR SELECT TO authenticated
     USING (deleted_at IS NULL);
 
--- service_roleのみフルアクセス
+-- Only service_role has full access
 CREATE POLICY "Service role can manage" ON public.table_name
     FOR ALL TO service_role
     USING (true) WITH CHECK (true);
 ```
 
-### RLSポリシー修正（DROP + CREATE）
+### Fixing an RLS policy (DROP + CREATE)
 
-既存のポリシーを変更する場合、ALTER POLICYではなく**DROP→CREATE**パターンを使う:
+To change an existing policy, use the **DROP→CREATE** pattern, not ALTER POLICY:
 
 ```sql
--- 旧ポリシーを削除
+-- Drop the old policy
 DROP POLICY IF EXISTS "Old policy name" ON public.table_name;
 
--- 新ポリシーを作成
+-- Create the new policy
 CREATE POLICY "New policy name" ON public.table_name
     FOR SELECT TO authenticated
     USING ((SELECT auth.uid()) = user_id AND deleted_at IS NULL);
 ```
 
-### RLSパフォーマンスの3原則
+### Three principles of RLS performance
 
-1. **`auth.uid()`は`(SELECT auth.uid())`でラップ** — 行ごとの関数呼び出しがキャッシュされ10〜50倍高速
-2. **RLSで使うカラムにはインデックス必須** — Seq ScanがIndex Scanになり100倍以上高速
-3. **クライアント側でもフィルタリング** — `.eq('user_id', userId)`を明示的に追加
+1. **Wrap `auth.uid()` as `(SELECT auth.uid())`** — the per-row function call is cached, 10-50 times faster
+2. **Columns used in RLS require an index** — Seq Scan becomes Index Scan, over 100 times faster
+3. **Filter on the client side too** — add `.eq('user_id', userId)` explicitly
 
-詳細は [RLSパフォーマンス最適化ガイド](guides/rls-optimization.md) を参照。
+See the [RLS performance optimization guide](guides/rls-optimization.md) for details.
 
-## service_roleとGRANT権限
+## service_role and GRANT permissions
 
-service_roleでREST API経由（Edge Function、Server Action）でアクセスする場合、**RLSポリシーとGRANT権限の両方**が必要。片方だけでは403エラーになる:
+Access with service_role through the REST API (Edge Function, Server Action) needs **both an RLS policy and GRANT permissions**. Having only one causes a 403 error:
 
 ```sql
--- 1. RLSポリシー（アクセス制御のルール）
+-- 1. RLS policy (access control rules)
 CREATE POLICY "Service role full access" ON public.table_name
     FOR ALL TO service_role USING (true) WITH CHECK (true);
 
--- 2. GRANT権限（テーブルへの操作権限そのもの）
+-- 2. GRANT permissions (the permission to operate on the table itself)
 GRANT ALL ON public.table_name TO service_role;
 ```
 
-## マイグレーション失敗時の対処
+## When a migration fails
 
-### ローカル環境での失敗
+### Failure in the local environment
 
-ローカルでは`commands.db_reset`（.stdd.config.yml）がDB全体を再作成するため、SQLを修正して再実行すればよい:
+Locally, `commands.db_reset` (.stdd.config.yml) recreates the whole DB, so fix the SQL and run it again:
 
 ```bash
-# 1. マイグレーションファイルのSQLエラーを修正
-# 2. リセットして再適用（実際のコマンドは .stdd.config.yml に従う）
+# 1. Fix the SQL error in the migration file
+# 2. Reset and reapply (the actual command follows .stdd.config.yml)
 <commands.db_reset>
 ```
 
-### 本番/STG環境で失敗した場合
+### Failure in production/STG
 
-本番に適用済みのマイグレーションは直接編集できない。**新しいマイグレーションファイル**で修正する:
+A migration already applied to production cannot be edited directly. Fix it with a **new migration file**:
 
 ```bash
-# 修正用マイグレーションを作成
+# Create a migration for the fix
 touch supabase/migrations/$(date +%Y%m%d%H%M%S)_fix_previous_migration.sql
 ```
 
 ```sql
--- 例: 誤って追加したカラムを削除
+-- Example: drop a column added by mistake
 ALTER TABLE public.table_name DROP COLUMN IF EXISTS wrong_column;
 
--- 例: 誤ったRLSポリシーを修正
+-- Example: fix a wrong RLS policy
 DROP POLICY IF EXISTS "Wrong policy" ON public.table_name;
 CREATE POLICY "Correct policy" ON public.table_name
     FOR SELECT TO authenticated
     USING ((SELECT auth.uid()) = user_id AND deleted_at IS NULL);
 ```
 
-### デバッグ方法
+### How to debug
 
 ```sql
--- RLSポリシーの確認
+-- Check RLS policies
 SELECT * FROM pg_policies WHERE tablename = 'your_table_name';
 
--- RLSが有効か確認
+-- Check whether RLS is enabled
 SELECT relname, relrowsecurity FROM pg_class WHERE relname = 'your_table_name';
 
--- GRANT権限の確認
+-- Check GRANT permissions
 SELECT grantee, privilege_type
 FROM information_schema.table_privileges
 WHERE table_name = 'your_table_name';
 ```
 
-詳細は [トラブルシューティングガイド](guides/troubleshooting.md) を参照。
+See the [troubleshooting guide](guides/troubleshooting.md) for details.
 
-## Entity・Repository更新チェックリスト
+## Entity and Repository update checklist
 
-DB変更後にアプリケーションコードも更新する:
+After a DB change, update the application code too:
 
 ```
-□ domain/models/XXX.ts でEntityを更新
-□ domain/repository/XXX.ts のcreateXXX関数を更新
-□ domain/repository/XXX.ts のupdateXXX関数を更新
-□ 関連するServer Actionを確認
-□ `commands.typecheck`（.stdd.config.yml）で型チェック
+□ Update the Entity in domain/models/XXX.ts
+□ Update the createXXX function in domain/repository/XXX.ts
+□ Update the updateXXX function in domain/repository/XXX.ts
+□ Check related Server Actions
+□ Type check with `commands.typecheck` (.stdd.config.yml)
 ```
 
-## 参照ファイル
+## Reference files
 
-| 参照先 | 読むタイミング |
+| Reference | When to read |
 |--------|--------------|
-| [テーブル作成テンプレート](templates/table-creation.md) | 新テーブル作成時 |
-| [RLSパフォーマンス最適化](guides/rls-optimization.md) | RLSポリシー設計・パフォーマンス問題時 |
-| [トラブルシューティング](guides/troubleshooting.md) | エラー発生時 |
+| [Table creation template](templates/table-creation.md) | When creating a new table |
+| [RLS performance optimization](guides/rls-optimization.md) | When designing RLS policies or facing performance problems |
+| [Troubleshooting](guides/troubleshooting.md) | When an error occurs |
 
 ## When NOT to Use This Skill
 
-- **データの参照のみ**: SQLクエリの実行（マイグレーション不要）
-- **アプリケーションコードの変更のみ**: DB変更を伴わない場合
-- **型定義の修正のみ**: `commands.db_types`（.stdd.config.yml）で自動生成される
+- **Only reading data**: running SQL queries (no migration needed)
+- **Only changing application code**: no DB change involved
+- **Only fixing type definitions**: generated automatically by `commands.db_types` (.stdd.config.yml)
 
-## よくあるミス
+## Common mistakes
 
-| ミス | 影響 | 対策 |
+| Mistake | Effect | Countermeasure |
 |------|------|------|
-| インデックス作成忘れ | RLSが遅い | RLSで使うカラムにインデックスを作る |
-| `auth.uid()`を直接使用 | パフォーマンス低下 | `(SELECT auth.uid())`でラップ |
-| service_roleのGRANT忘れ | 403エラー | RLSポリシーと**両方**設定 |
-| 時分秒が000000 | ファイル名衝突 | `$(date +%Y%m%d%H%M%S)`を使用 |
-| deleted_at条件の漏れ | 論理削除データが見える | SELECTポリシーに`deleted_at IS NULL`を追加 |
-| 本番マイグレーション直接編集 | 適用済みファイルは変更不可 | 新しいfixマイグレーションを作成 |
+| Forgetting to create an index | RLS is slow | Create indexes on columns used in RLS |
+| Using `auth.uid()` directly | Performance degradation | Wrap as `(SELECT auth.uid())` |
+| Forgetting GRANT for service_role | 403 error | Set **both** it and the RLS policy |
+| Hours, minutes and seconds are 000000 | File name collision | Use `$(date +%Y%m%d%H%M%S)` |
+| Missing deleted_at condition | Soft-deleted data is visible | Add `deleted_at IS NULL` to the SELECT policy |
+| Editing a production migration directly | Applied files cannot be changed | Create a new fix migration |

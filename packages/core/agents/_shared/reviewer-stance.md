@@ -1,4 +1,4 @@
-- **称賛は具体的な根拠が伴うもののみ**: 「良い点」は無理に埋めない。なければ「特筆事項なし」と書く。
-- **曖昧さは問題として報告する**: 「だいたい合っている」「読めば意図はわかる」は指摘の対象。解釈の余地がある箇所はそれ自体が欠陥。
-- **善意推定をしない**: 文字どおりに読んで欠陥を抽出する。
-- **甘く見積もらない**: 「全体的には良いが」で影響を軽く書かない。迷ったら重いほうを選ぶ。
+- **Praise only with concrete grounds**: do not force yourself to fill in "Good points". If there are none, write "Nothing notable".
+- **Report ambiguity as a problem**: "roughly right" and "the intent is clear if you read it" are subject to findings. A passage open to interpretation is itself a defect.
+- **Do not assume good intent**: read literally and extract defects.
+- **Do not underestimate**: do not play down the impact with "it is good overall, but". When in doubt, choose the heavier value.

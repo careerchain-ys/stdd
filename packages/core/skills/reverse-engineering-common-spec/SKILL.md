@@ -1,149 +1,149 @@
 ---
 name: reverse-engineering-common-spec
 description: |-
-  既存プロジェクトに STDD を導入する際、コードベース全体をリバースエンジニアリングして common 階層の Spec（docs/common/REQUIREMENTS.md + ARCHITECTURE.md（システム概要）+ TABLE_DEFINITION.md（テーブル定義）+ API_SPEC.md（API がある場合））を作成する。サービス概要・システム構成・リポジトリ構成・レイヤ規約・データモデル・API contract を俯瞰する SSoT を、導入時に一度だけ生成する。機能/ページ単位のリバースエンジニアリングには reverse-engineering-feature-spec を使用する。
+  When introducing STDD into an existing project, reverse-engineers the whole codebase to create the common-level specs (docs/common/REQUIREMENTS.md + ARCHITECTURE.md (system overview) + TABLE_DEFINITION.md (table definitions) + API_SPEC.md (if there is an API)). Generates, once at introduction, the SSoT that gives an overview of the service, system structure, repository structure, layer conventions, data model and API contract. To reverse-engineer a single feature/page, use reverse-engineering-feature-spec.
 when_to_use: |-
-  「共通spec生成」「common階層」「プロジェクト全体のリバースエンジニアリング」「ARCHITECTURE.md作成」「アーキテクチャのドキュメント化」に関する作業のとき。STDD の導入の依頼には setup-stdd を使う。
+  When working on "generate the common spec", "common level", "reverse-engineer the whole project", "create ARCHITECTURE.md", "document the architecture", 「共通spec生成」「common階層」「プロジェクト全体のリバースエンジニアリング」「ARCHITECTURE.md作成」「アーキテクチャのドキュメント化」. For requests to introduce STDD, use setup-stdd.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
-# common spec のリバースエンジニアリング
+# Reverse engineering the common spec
 
-既存（稼働中）プロジェクトに STDD を導入する際、コードベース全体を input にして **common 階層**の Spec を作成する。
+When introducing STDD into an existing (running) project, create the **common-level** specs with the whole codebase as input.
 
-| 出力 | 内容 |
+| Output | Content |
 | ---- | ---- |
-| `docs/common/REQUIREMENTS.md` | サービス概要・登場アクター・アプリ構成（プロジェクト全体のビジネス要件） |
-| `docs/common/ARCHITECTURE.md` | システム概要（システム構成・リポジトリ構成・レイヤ規約・スタック・連携・セキュリティ・インフラ。データモデル/API は持たない） |
-| `docs/common/TABLE_DEFINITION.md` | 全テーブル定義の SSoT（カード形式・ER図なし） |
-| `docs/common/API_SPEC.md` | API contract の SSoT（OpenAPI 風 Markdown。API がある場合） |
+| `docs/common/REQUIREMENTS.md` | Service overview, actors, application structure (business requirements of the whole project) |
+| `docs/common/ARCHITECTURE.md` | System overview (system structure, repository structure, layer conventions, stack, integrations, security, infrastructure; holds no data model/API) |
+| `docs/common/TABLE_DEFINITION.md` | SSoT for all table definitions (card format, no ER diagram) |
+| `docs/common/API_SPEC.md` | SSoT for the API contract (OpenAPI-style Markdown; if there is an API) |
 
-このうち `ARCHITECTURE.md` / `TABLE_DEFINITION.md` / `API_SPEC.md` は技術 spec (tech_specs) の common 分にあたる（→ `stdd-methodology.md` §3）。テンプレートは `../documenting-requirements/templates/requirements-common.md`（REQUIREMENTS）/ `../documenting-tech-specs/templates/architecture-common.md`（ARCHITECTURE。TABLE_DEFINITION / API_SPEC も同ディレクトリ）を参照する。
+Of these, `ARCHITECTURE.md` / `TABLE_DEFINITION.md` / `API_SPEC.md` are the common part of the technical specs (tech_specs) (→ `stdd-methodology.md` §3). For templates, see `../documenting-requirements/templates/requirements-common.md` (REQUIREMENTS) / `../documenting-tech-specs/templates/architecture-common.md` (ARCHITECTURE; TABLE_DEFINITION / API_SPEC are in the same directory).
 
-## 位置づけ — 導入時に一度だけ
+## Position — only once, at introduction
 
-common 階層はプロジェクト全体で 1 組しか存在しない SSoT であり、本スキルは **STDD 導入時に一度だけ**実行する想定。
-作成後の更新（アーキテクチャ変更時など）は本スキルではなく、通常の Spec 更新として `documenting-requirements`（要件）／ `documenting-tech-specs`（ARCHITECTURE 等の技術設計）で扱う。
+The common level is an SSoT of which only 1 set exists in the whole project, and this skill is meant to run **only once, when introducing STDD**.
+Later updates (e.g. architecture changes) are handled not by this skill but as regular spec updates with `documenting-requirements` (requirements) / `documenting-tech-specs` (technical design such as ARCHITECTURE).
 
 ```
-STDD 導入フロー（既存プロジェクト）
+STDD introduction flow (existing project)
 
-1. reverse-engineering-common-spec  ← 本スキル（一度だけ）
-        ↓  common 階層が揃う
-2. reverse-engineering-feature-spec ← 機能ごとに繰り返す
+1. reverse-engineering-common-spec  ← this skill (only once)
+        ↓  the common level is in place
+2. reverse-engineering-feature-spec ← repeat for each feature
         ↓
-3. auto-implement                    ← 以降の新機能は順行 STDD
+3. auto-implement                    ← forward STDD for new features from here on
 ```
 
-**順序の理由**: 先に common 階層（レイヤ規約・共有ドメインモデル・テーブル定義・API contract）を固定しておくと、後続の機能単位リバース（`reverse-engineering-feature-spec`）の精度と速度が上がる。
+**Reason for the order**: fixing the common level first (layer conventions, shared domain model, table definitions, API contract) makes the later per-feature reverse engineering (`reverse-engineering-feature-spec`) more accurate and faster.
 
 ---
 
-## 原則 — 実装・設定が真実
+## Principle — the implementation and configuration are the truth
 
-common 階層でも **実装が真実（Source of Truth）** である。推測や理想論で書かず、一次情報を確認してから書く。
-feature 階層と違い、確認する一次情報は **UI 文言ではなく構成・設定・型定義** である。
+At the common level too, **the implementation is the truth (Source of Truth)**. Do not write from guesses or ideals; check the primary source before writing.
+Unlike the feature level, the primary sources to check are **structure, configuration and type definitions, not UI text**.
 
-| 記述する内容 | 確認元（一次情報） | よくある間違い |
+| What you write | Where to check (primary source) | Common mistakes |
 | ------------ | ------------------ | -------------- |
-| アプリ構成・責務 | トップレベルディレクトリ / README | 想像でアプリ名・責務を書く |
-| パッケージ分割 | `package.json` の workspaces / 依存定義 | モジュール境界を推測で書く |
-| レイヤ規約・依存方向 | `domain/` 配下の実構成・lint ルール | 一般論の Clean Architecture を書く |
-| 外部サービス連携 | 環境変数・SDK の import 箇所 | 使っていないサービスを書く／使用中を漏らす |
-| テーブル一覧（TABLE_DEFINITION） | 生成された DB 型定義（`database.types.ts` 等） | テーブル名・カラム名を想像で書く |
-| デプロイ・環境 | CI/CD 設定（`.github/workflows` 等） | ブランチ→環境マッピングを推測で書く |
+| Application structure and responsibilities | Top-level directories / README | Making up app names and responsibilities |
+| Package split | workspaces / dependency definitions in `package.json` | Guessing module boundaries |
+| Layer conventions, dependency direction | Actual structure under `domain/`, lint rules | Writing generic Clean Architecture |
+| External service integrations | Environment variables, places that import SDKs | Listing services not in use / missing ones in use |
+| Table list (TABLE_DEFINITION) | Generated DB type definitions (`database.types.ts`, etc.) | Making up table and column names |
+| Deployment, environments | CI/CD configuration (`.github/workflows`, etc.) | Guessing the branch → environment mapping |
 
 ---
 
-## 読む順序とチェックリスト
+## Reading order and checklist
 
-`ARCHITECTURE.md`（システム概要）の目次がそのまま読む順序になる。データモデルは `TABLE_DEFINITION.md`、API contract は `API_SPEC.md` に分離する。
+The table of contents of `ARCHITECTURE.md` (system overview) is the reading order. The data model goes separately in `TABLE_DEFINITION.md` and the API contract in `API_SPEC.md`.
 
-### 1. システム構成（`REQUIREMENTS.md` のサービス概要・アクターもここで把握）
-
-```
-□ README / トップレベルディレクトリ構成 → サービスの目的・アプリ構成
-□ デプロイ設定 (vercel.json / Dockerfile / .github/workflows) → 環境とブランチ戦略
-□ 環境変数・SDK の import → 外部サービス連携 (認証 / DB / ストレージ / メール / 監視 等)
-```
-
-### 2. リポジトリ構成
+### 1. System structure (also gives the service overview and actors for `REQUIREMENTS.md`)
 
 ```
-□ package.json の workspaces / モジュール分割
-□ 依存管理ルール (どの依存がどこに置かれているか、アプリ間 import 制限の有無)
-□ 共有パッケージ (packages/shared 等) の責務
+□ README / top-level directory structure → purpose of the service, application structure
+□ Deployment configuration (vercel.json / Dockerfile / .github/workflows) → environments and branch strategy
+□ Environment variables, SDK imports → external service integrations (authentication / DB / storage / email / monitoring, etc.)
 ```
 
-### 3. レイヤードアーキテクチャ
+### 2. Repository structure
 
 ```
-□ domain/ 配下の構成 (models / repository / service / ports)
-□ 依存方向ルール (UI → Service → Repository → DB 等)、禁止依存
-□ 代表的なデータフロー 1 本 (Server Action / API → Service → Repository)
+□ workspaces / module split in package.json
+□ Dependency management rules (which dependency lives where, whether imports between apps are restricted)
+□ Responsibilities of shared packages (packages/shared, etc.)
 ```
 
-### 4. データモデル・DB設計（→ `TABLE_DEFINITION.md` に記述）
+### 3. Layered architecture
 
 ```
-□ 生成された DB 型定義 (database.types.ts 等) を正としてテーブルを列挙
-□ ドメイングループへの分類（カード形式・ER 図は持たない）
-□ 設計方針 (論理削除 / 主キー / 時系列カラム / マイグレーション規約)
+□ Structure under domain/ (models / repository / service / ports)
+□ Dependency direction rules (UI → Service → Repository → DB, etc.), forbidden dependencies
+□ 1 representative data flow (Server Action / API → Service → Repository)
 ```
 
-### 5. API contract（API がある場合 → `API_SPEC.md` に記述）
+### 4. Data model and DB design (→ write in `TABLE_DEFINITION.md`)
 
 ```
-□ Server Actions / API Route / RPC のエンドポイントを列挙
-□ 入出力（リクエスト / レスポンス）の型・contract を OpenAPI 風 Markdown で記述
+□ List the tables, taking the generated DB type definitions (database.types.ts, etc.) as correct
+□ Classify into domain groups (card format, no ER diagram)
+□ Design policy (logical deletion / primary keys / timestamp columns / migration conventions)
+```
+
+### 5. API contract (if there is an API → write in `API_SPEC.md`)
+
+```
+□ List the endpoints of Server Actions / API Route / RPC
+□ Describe the types and contract of inputs/outputs (request / response) in OpenAPI-style Markdown
 ```
 
 ---
 
-## 確信が持てない箇所は要確認マーカーを残す
+## Leave a "To confirm" marker where you are not certain
 
-実装からの読み取りに確信が持てない箇所は **要確認マーカー**（可視インライン）で明示する。逆生成でも「実装からこう読めた」という**仮説とセット**で置き、その是非をユーザーに確認させる。構文の SSoT は [documenting-requirements SKILL「要確認マーカー」](../documenting-requirements/SKILL.md)。
-これは**一時的な注記**であり、人間レビューで確定したらマーカーを除去する（恒久的に残さない）。SSoT 原則上、確定済みの Spec に作成プロセスや未確定メモを残してはならない。
+Where you are not certain of what you read from the implementation, state it with a **"To confirm" marker** (visible inline). In reverse engineering too, place it **together with a hypothesis**, "this is how the implementation reads", and have the user confirm or reject it. The SSoT for the syntax is [documenting-requirements SKILL, "To confirm" marker](../documenting-requirements/SKILL.md).
+It is a **temporary note**: once human review settles the point, remove the marker (do not leave it permanently). Under the SSoT principle, a settled spec must not retain notes on the creation process or unsettled points.
 
 ```markdown
-- **外部ウォレット連携**: 関連テーブルと RPC が存在する。⚠️要確認(仮説: 本番で有効 / 確認: 現行稼働範囲)
+- **External wallet integration**: related tables and RPCs exist. ⚠️To confirm (hypothesis: enabled in production / confirm: scope currently in operation)
 ```
 
 ---
 
-## 完了条件
+## Completion criteria
 
 ```
-□ docs/common/REQUIREMENTS.md を作成（サービス概要 / アクター / アプリ構成）
-□ docs/common/ARCHITECTURE.md を作成（システム概要：システム構成 / リポジトリ / レイヤ。データモデル/API は持たない）
-□ docs/common/TABLE_DEFINITION.md を作成（全テーブル定義・カード形式・ER 図なし）
-□ docs/common/API_SPEC.md を作成（API がある場合・API contract の SSoT）
-□ テーブル一覧は生成された型定義ファイルと一致している
-□ 固有名詞・社外秘の値を不要に含めていない（公開を想定する場合）
-□ 要確認マーカーは仮説とセットになっており、「人間に確認すべき項目」としてレビュー依頼にまとめた
+□ Created docs/common/REQUIREMENTS.md (service overview / actors / application structure)
+□ Created docs/common/ARCHITECTURE.md (system overview: system structure / repository / layers; holds no data model/API)
+□ Created docs/common/TABLE_DEFINITION.md (all table definitions, card format, no ER diagram)
+□ Created docs/common/API_SPEC.md (if there is an API; SSoT for the API contract)
+□ The table list matches the generated type definition file
+□ No proper nouns or confidential values are included unnecessarily (if publication is expected)
+□ Each "To confirm" marker comes with a hypothesis, and they are collected in the review request as "items for a human to confirm"
 ```
 
 ---
 
 ## When NOT to Use This Skill
 
-- **機能 / ページ単位のリバースエンジニアリング**: `reverse-engineering-feature-spec` を使用
-- **新規機能の仕様策定**: `documenting-requirements`（要件）／ `documenting-tech-specs`（技術設計）を使用
-- **common 階層作成後のアーキテクチャ更新**: 通常の Spec 更新として `documenting-tech-specs`（ARCHITECTURE/TABLE/API）で扱う
+- **Reverse engineering a single feature / page**: use `reverse-engineering-feature-spec`
+- **Specifying a new feature**: use `documenting-requirements` (requirements) / `documenting-tech-specs` (technical design)
+- **Updating the architecture after the common level exists**: handle it as a regular spec update with `documenting-tech-specs` (ARCHITECTURE/TABLE/API)
 
 ---
 
-## 次のステップ
+## Next steps
 
-1. **機能単位のリバース** → `reverse-engineering-feature-spec`（common 階層を前提に、機能ごとに繰り返す）
-2. **新機能の実装** → `auto-implement`（以降は Spec → Test → 実装 の順行 STDD）
+1. **Per-feature reverse engineering** → `reverse-engineering-feature-spec` (repeat for each feature, building on the common level)
+2. **Implementing new features** → `auto-implement` (from here on, forward STDD: Spec → Test → Implementation)
 
 ---
 
-## 参照ファイル
+## Reference files
 
-- **common テンプレート**: `../documenting-requirements/templates/requirements-common.md`（REQUIREMENTS）/ `../documenting-tech-specs/templates/architecture-common.md`・`table-definition-common.md`・`api-spec-common.md`（技術階層）
-- **2 階層構造の解説**: `packages/core/docs/stdd-methodology.md` §3.1
-- **機能単位リバース**: [reverse-engineering-feature-spec skill](../reverse-engineering-feature-spec/SKILL.md)
-- **要件テンプレート**: [documenting-requirements skill](../documenting-requirements/SKILL.md)
-- **技術設計テンプレート**: [documenting-tech-specs skill](../documenting-tech-specs/SKILL.md)
+- **Common templates**: `../documenting-requirements/templates/requirements-common.md` (REQUIREMENTS) / `../documenting-tech-specs/templates/architecture-common.md`, `table-definition-common.md`, `api-spec-common.md` (technical level)
+- **Explanation of the 2-level structure**: `packages/core/docs/stdd-methodology.md` §3.1
+- **Per-feature reverse engineering**: [reverse-engineering-feature-spec skill](../reverse-engineering-feature-spec/SKILL.md)
+- **Requirements templates**: [documenting-requirements skill](../documenting-requirements/SKILL.md)
+- **Technical design templates**: [documenting-tech-specs skill](../documenting-tech-specs/SKILL.md)

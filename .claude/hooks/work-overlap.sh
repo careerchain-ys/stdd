@@ -56,7 +56,7 @@ if [ -z "$BASE" ]; then
 fi
 git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null || fail "base $BASE not found (run git fetch or specify it with --base)"
 
-# --- 対象のパス（リポジトリ相対） ------------------------------------------------
+# --- Target paths (relative to the repository) -----------------------------------
 TARGETS_FILE=$(mktemp "${TMPDIR:-/tmp}/work-overlap.XXXXXX")
 FOUND_FILE=$(mktemp "${TMPDIR:-/tmp}/work-overlap.XXXXXX")
 trap 'rm -f "$TARGETS_FILE" "$FOUND_FILE"' EXIT
@@ -77,7 +77,7 @@ normalize() {
     printf '%s\n' "$p"
 }
 
-# git status --porcelain -z の出力からパスを取り出す（改名は新旧の両方）
+# Extract paths from the output of git status --porcelain -z (both old and new for a rename)
 status_paths() {
     local rec code
     while IFS= read -r -d '' rec; do
@@ -89,7 +89,7 @@ status_paths() {
     done
 }
 
-# $1 = 作業ツリーのパス。主ブランチからの差分と未コミットの変更のパスを出す。
+# $1 = path of the worktree. Prints the paths in the diff from the primary branch and in uncommitted changes.
 changed_paths() {
     local wt="$1" diff status
     diff=$(git -C "$wt" --no-optional-locks diff --name-only "$BASE...HEAD" 2>/dev/null) || return 1
@@ -112,7 +112,7 @@ if [ "$TARGET_COUNT" -eq 0 ]; then
     fail "no target files (before starting work, specify the files you plan to touch with --path)"
 fi
 
-# 同じパス、またはどちらかがもう一方のディレクトリの配下なら重なる
+# Paths overlap if they are the same, or if either is under the directory of the other
 overlaps() {
     local a="$1" b="$2"
     [ "$a" = "$b" ] && return 0
@@ -121,7 +121,7 @@ overlaps() {
     return 1
 }
 
-# $1 = 相手の説明、標準入力 = 相手のパス
+# $1 = description of the other work, standard input = its paths
 match_against() {
     local who="$1" theirs mine
     while IFS= read -r theirs; do
@@ -136,7 +136,7 @@ match_against() {
 
 FAILED=0
 
-# --- 1. ほかの作業ツリー ---------------------------------------------------------
+# --- 1. Other worktrees ---------------------------------------------------------
 WT_COUNT=0
 wt_path=""; wt_branch=""; wt_skip=0
 flush_worktree() {
@@ -156,7 +156,7 @@ WT_LIST=$(git worktree list --porcelain 2>/dev/null) || fail "cannot read git wo
 while IFS= read -r line; do
     case "$line" in
         "worktree "*) flush_worktree; wt_path="${line#worktree }"
-            # 比較のため実体のパスにそろえる（/tmp と /private/tmp など）
+            # Use the real path so that paths can be compared (/tmp and /private/tmp, for example)
             [ -d "$wt_path" ] && wt_path=$(cd "$wt_path" && pwd -P) ;;
         "branch "*) wt_branch="${line#branch refs/heads/}" ;;
         bare|prunable*) wt_skip=1 ;;
@@ -167,7 +167,7 @@ $WT_LIST
 EOF
 flush_worktree
 
-# --- 2. 作成中の PR ---------------------------------------------------------------
+# --- 2. Open PRs -----------------------------------------------------------------
 PR_COUNT=0
 if [ "$CHECK_PR" -eq 1 ]; then
     if ! command -v gh >/dev/null 2>&1; then
@@ -194,7 +194,7 @@ if [ "$CHECK_PR" -eq 1 ]; then
     fi
 fi
 
-# --- 結果 ------------------------------------------------------------------------
+# --- Result ----------------------------------------------------------------------
 FOUND=$(grep -c . "$FOUND_FILE")
 if [ "$FOUND" -gt 0 ]; then
     echo "Overlaps found. Before you start, agree on how to split the work with the people doing the other work:"

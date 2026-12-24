@@ -1,30 +1,30 @@
-# REQUIREMENTS.md を書く前の確認
+# Checks before writing REQUIREMENTS.md
 
-REQUIREMENTS.md の作成・更新を始める前に行う確認。章立て・EARS・SSOT 原則は [SKILL.md](../SKILL.md) に従う。
+Checks to make before you start creating or updating REQUIREMENTS.md. For the outline, EARS and the SSoT principle, follow [SKILL.md](../SKILL.md).
 
-## 1. 読むもの
+## 1. What to read
 
-- 対象機能と類似機能の `docs/` 配下の Spec、common 階層の REQUIREMENTS.md
-- ユーザーから見える挙動を把握するための、関連する既存コード
-- `AGENTS.md` / `CLAUDE.md` / `.claude/docs/coding-conventions.md`（存在する場合）
+- The Specs under `docs/` for the target feature and similar features, and the common-level REQUIREMENTS.md
+- Related existing code, to understand the behavior visible to the user
+- `AGENTS.md` / `CLAUDE.md` / `.claude/docs/coding-conventions.md` (if they exist)
 
-## 2. 追記か新規作成か
+## 2. Append or create
 
-配置（`.stdd.config.yml` の `docs.layout.requirements`）に REQUIREMENTS.md が既にあるかを確かめ、あれば読んでから決める。
+Check whether REQUIREMENTS.md already exists at its location (`docs.layout.requirements` in `.stdd.config.yml`); if it does, read it before deciding.
 
-| 判断 | 条件 | 書き方 |
+| Decision | Condition | How to write |
 | --- | --- | --- |
-| 追記 | 既存と同じ機能・ページの拡張・変更 | 既存のユースケースと同列に並べ、構成・見出しの形式を合わせる |
-| 新規作成 | まったく新しい機能・ページ | [テンプレート](../templates/requirements.md) から作る |
-| 迷う | どちらとも取れる | ユーザーに確かめる |
+| Append | An extension or change of the same feature or page as the existing one | Place it alongside the existing use cases and match the structure and heading format |
+| Create | A completely new feature or page | Create it from the [template](../templates/requirements.md) |
+| Unsure | It could be either | Ask the user |
 
-## 3. 書かないもの
+## 3. What not to write
 
-- 技術的な詳細（テーブル名、実装ファイル、画面項目定義）とテスト戦略。技術設計（documenting-tech-specs）で書く。
-- ファイル構成・実装の順序。PLAN（documenting-plans）で書く。
-- 入力の issue の番号・対応の経緯。issue を入力にしても、Spec には現在の仕様だけを書く（SSOT 原則）。
+- Technical details (table names, implementation files, screen items) and test strategy. Write them in the technical design (documenting-tech-specs).
+- File structure and implementation order. Write them in the PLAN (documenting-plans).
+- The number of the input issue or the background of the work. Even when an issue is the input, write only the current specification in the Spec (SSoT principle).
 
-## 4. 書き終えたら
+## 4. After writing
 
-- SKILL.md の Self-check とチェックリストを通す。
-- auto-implement から使っているときは、`requirements-reviewer` のレビューに進む（[phases.md](../../auto-implement/references/phases.md) Phase 1a）。
+- Go through the Self-check and the checklist in SKILL.md.
+- When used from auto-implement, move on to the review by `requirements-reviewer` ([phases.md](../../auto-implement/references/phases.md) Phase 1a).

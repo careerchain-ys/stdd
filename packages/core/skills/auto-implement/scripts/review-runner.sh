@@ -35,7 +35,7 @@ fi
 
 KEY=CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS
 
-# settings ファイルの env にある値を取り出す（"KEY": "1" / "KEY": 1 の両方）
+# Extract a value in the env of a settings file (both "KEY": "1" and "KEY": 1)
 settings_value() {
     [ -f "$1" ] || return 1
     local v

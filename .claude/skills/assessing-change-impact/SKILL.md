@@ -1,121 +1,121 @@
 ---
 name: assessing-change-impact
 description: |-
-  変更が差分の外で壊しうるものを、マージの前に確かめる。呼び出し元の一覧ではなく、grep では見えない壊れ方（ライブラリの実装、実行のタイミング、データの形）を探し、変更の安全性が依存している事実を 1〜2 個に絞って、実際にコードを動かして確かめる。確かめたスクリプトは可能ならテストとして残す。
+  Checks, before merging, what a change could break outside the diff. Instead of listing callers, it looks for breakage that grep cannot show (library implementation, execution timing, data shape), narrows the facts that the safety of the change depends on to 1 or 2, and confirms them by actually running code. Keeps the confirming script as a test where possible.
 when_to_use: |-
-  「何が壊れうるか」「影響範囲を見て」「この差分は安全か」と尋ねられたとき。既存機能の改修で影響範囲を見積もるとき、PR の前に小さいが信用しきれない差分を見るとき。文書どうしの影響（要件→設計→テスト設計）は verifying-consistency を使う。
+  When asked "what could break", "check the impact", "is this diff safe", 「何が壊れうるか」「影響範囲を見て」「この差分は安全か」. When estimating the impact of modifying an existing feature, or when looking before a PR at a diff that is small but hard to trust. For impact between documents (requirements → design → test design), use verifying-consistency.
 allowed-tools: Read, Grep, Glob, Bash
 ---
 
-# 変更が壊しうるものを確かめる
+# Check what a change could break
 
-変更が**差分の外で**何を壊しうるかを、マージの前に確かめる。メインのセッションで使う。
+Check, before merging, what a change could break **outside the diff**. Use this in the main session.
 
-- **呼び出し元を並べるのが目的ではない。** それは grep で一瞬で出る。探すのは grep では見えない壊れ方である。
-- **それらしい説明には価値がない。** 説明は、正しくても間違っていても同じように説得力がある。説明を書く代わりに、
-  変更の安全性が依存している事実を 1〜2 個見つけ、**実際にコードを動かして確かめる**。
+- **The goal is not to list callers.** grep gives that in an instant. Look for breakage that grep cannot show.
+- **A plausible explanation has no value.** An explanation is equally persuasive whether it is right or wrong. Instead of writing one,
+  find the 1 or 2 facts that the safety of the change depends on, and **confirm them by actually running code**.
 
-## 1. 確信の段階
+## 1. Confidence levels
 
-安全性の根拠になる事実ごとに、手間に見合う所まで下の段に進め、どこで止まったかを書く。
+For each fact that supports safety, move down the levels as far as the effort is worth, and write where you stopped.
 
-| 段 | 内容 |
+| Level | Meaning |
 | --- | --- |
-| 1 | そう述べただけ。単独では根拠にならない |
-| 2 | 該当する行を示した（`ファイル:行`、またはライブラリの実装の該当箇所） |
-| 3 | 失敗の経路を順にたどり、そこへ届かないことを示した |
-| 4 | 実際のコードを呼ぶスクリプトかテストを実行した（間違っていれば失敗する形で） |
-| 5 | 動いているアプリで再現した |
+| 1 | Only stated. Not grounds on its own |
+| 2 | Showed the relevant line (`file:line`, or the relevant part of the library implementation) |
+| 3 | Traced the failure path in order and showed that it is not reached |
+| 4 | Ran a script or test that calls the real code (in a form that fails if you are wrong) |
+| 5 | Reproduced it in the running app |
 
-多くの場合、段 4 は小さなスクリプト 1 本で済む。アプリと同じライブラリを読み込み、気になっている関数そのものを呼ぶ。
+In most cases, level 4 takes one small script: load the same library as the app and call the very function you are concerned about.
 
-## 2. 手順
+## 2. Procedure
 
-### 2.1 変更を読む
+### 2.1 Read the change
 
-差分と、追加・変更・削除したシンボル、そして**振る舞いがどう変わったか**を読む。差分に書かれていない変化
-（既定値、呼ばれる順序、例外の型、返す値の形）も含める。PR とコミットの説明は `gh pr view`・`git log` で読む。
+Read the diff, the symbols added, changed or deleted, and **how the behavior changed**. Include changes not written in the diff
+(default values, call order, exception types, the shape of return values). Read the PR and commit descriptions with `gh pr view` and `git log`.
 
-### 2.2 Spec 側の影響を確かめる
+### 2.2 Check the impact on the Spec side
 
-変更したファイルが紐づく要件・設計・テスト設計の ID を逆引きする（方法論 §6.3）。
+Look up in reverse the requirement, design and test design IDs linked to the changed files (methodology §6.3).
 
 ```bash
 bash .claude/hooks/trace-audit.sh --changed $(git diff --name-only origin/<primary_branch>...HEAD)
 ```
 
-- どの ID にも紐づかない変更は、追跡不能変更として扱う（`rules/stdd-spec-first.md`）。
-- 変更が仕様の振る舞いを変えるなら、ここで止めて Spec → テスト → 実装の順に戻る（方法論 §5.2）。
-- 文書どうしの影響（要件の変更がどの設計・テスト設計に及ぶか）は、この skill では追わない。
-  `verifying-consistency` と、ID の突合・変更の伝播の仕組みに任せる。
+- Treat a change linked to no ID as an untraceable change (`rules/stdd-spec-first.md`).
+- If the change alters the specified behavior, stop here and go back to the order Spec → test → implementation (methodology §5.2).
+- This skill does not follow impact between documents (which designs and test designs a requirement change reaches).
+  Leave that to `verifying-consistency` and the mechanisms for ID cross-checking and change propagation.
 
-### 2.3 安全性が依存している事実を見つける
+### 2.3 Find the facts that safety depends on
 
-危うく見える変更の多くは、ある 1 つの事実のおかげで安全である（例: 「この呼び出しが消すのは期限切れの
-キャッシュだけで、ほかには何もしない」）。その事実を見つける。それが成り立てば、危うい場合の大半が一度に片付く。
-可能性を長く並べるより、ここに時間を使う。
+Many changes that look risky are safe thanks to one fact (e.g. "the only thing this call deletes is expired
+cache entries, and it does nothing else"). Find that fact. If it holds, most of the risky cases are settled at once.
+Spend your time here rather than on a long list of possibilities.
 
-### 2.4 grep が届かない所を見る
+### 2.4 Look where grep does not reach
 
-- **ライブラリ**: 呼んでいるライブラリの実装を読む。固定しているバージョンと、手元で当てたパッチを確かめる。
-- **実行のタイミング**: 非同期の処理の順序、後片付け（破棄・アンマウント・終了時の処理）、再試行。
-- **データの形**: API が返す JSON、DB の列、通信の形式、同じデータを読む別の言語のコード、機能フラグ、数段先の利用者。
+- **Libraries**: read the implementation of the library being called. Check the pinned version and any locally applied patches.
+- **Execution timing**: the order of asynchronous processing, cleanup (disposal, unmounting, processing at exit), retries.
+- **Data shape**: JSON returned by APIs, DB columns, wire formats, code in another language that reads the same data, feature flags, consumers several steps away.
 
-調べる範囲が広いとき（データの形を読む箇所がリポジトリ全体に散っている、複数のサービスにまたがる）だけ、
-探索を subagent に任せ、結論と `ファイル:行` だけを返させる。判断と確かめる作業はメインのセッションで行う。
+Only when the search area is wide (places that read the data shape are scattered across the repository, or it spans multiple services),
+delegate the exploration to a subagent and have it return only conclusions and `file:line`. Do the judging and confirming in the main session.
 
-### 2.5 リスクを正直に書く
+### 2.5 Write the risks honestly
 
-リスクごとに、発生条件（どの入力・状態・権限で起きるか）・頻度・影響（気づけるか・戻せるか・誰かの判断を誤らせるか）・
-影響先（ユースケースの ID、画面、API の操作、ファイル）を書く。確信の段階（§1）は根拠の強さ、この 4 項目は
-リスクの重さで、両方を並べて書く。
+For each risk, write the trigger (under which input, state or permission it occurs), frequency, impact (can someone notice it, can it be undone, does it mislead someone's judgment) and
+affected parties (use case IDs, screens, API operations, files). The confidence level (§1) is the strength of the grounds and these four items are
+the weight of the risk; write both side by side.
 
-- 確かめて問題が無かったものは、リスクと分けて並べる。
-- 実在する `ファイル:行` を示す。検索して何も出なかったことも結果として書く。呼び出し元や API を推測で作らない。
+- List what you checked and found no problem separately from the risks.
+- Show a `file:line` that exists. Also write as a result that a search returned nothing. Do not make up callers or APIs by guessing.
 
-### 2.6 事実を確かめ、テストとして残す
+### 2.6 Confirm the facts and keep them as tests
 
-事実を確かめるスクリプトかテストを書き、実行し、出力を貼る。
+Write a script or test that confirms the fact, run it, and paste the output.
 
-- **仕様の振る舞いに関わる事実**は、使い捨てにせずテストとして残す。対応するユースケースの ID をテストの名前に付け、
-  TEST_PLAN.md の該当する行に足す（Spec → テスト → 実装の順を崩さない）。
-- **実装の内側の事実**（ライブラリの挙動など）は、壊れたときに気づけるならテストとして残し、そうでなければ
-  スクリプトと出力を報告に貼るだけでよい。
-- テストの実行は対象を絞る（`commands.test` に対象を渡す）。全件の実行は QA の工程・pre-push・CI に任せる。
+- **Facts related to specified behavior**: do not throw the check away; keep it as a test. Put the corresponding use case ID in the test name and
+  add it to the relevant row of TEST_PLAN.md (without breaking the order Spec → test → implementation).
+- **Facts internal to the implementation** (library behavior and so on): keep them as a test if that lets someone notice when they break; otherwise
+  pasting the script and output into the report is enough.
+- Narrow down the tests you run (pass the target to `commands.test`). Leave running the full suite to the QA phase, pre-push and CI.
 
-### 2.7 大きな変更
+### 2.7 Large changes
 
-変更が大きい・広いときは、独立したレビュー（別のセッションや別のモデルに同じ問いを投げ、答えを突き合わせる）を
-勧める。必須にはしない。
+When the change is large or wide, recommend an independent review (put the same question to another session or another model and compare the answers).
+Do not make it mandatory.
 
-## 3. 返すもの
+## 3. What to return
 
 ```markdown
-## 何が変わったか
-<変わったこと。差分から読み取りにくい変化を含める>
+## What changed
+<What changed. Include changes that are hard to read from the diff>
 
-## 安全性の根拠になる事実
-- <事実>（段 <1〜5>）: <確かめた方法と結果。確かめられなければ「未証明」と書く>
+## Facts that support safety
+- <fact> (level <1-5>): <how you confirmed it and the result. Write "unproven" if you could not confirm it>
 
-## Spec への影響
-<trace-audit.sh --changed の結果。紐づく ID、追跡不能変更の有無、仕様の振る舞いが変わるか>
+## Impact on the Spec
+<Result of trace-audit.sh --changed. Linked IDs, whether there are untraceable changes, whether the specified behavior changes>
 
-## リスク
-| 壊れ方 | 箇所 | 発生条件 | 頻度 | 影響 | 影響先 | 確かめ方 |
+## Risks
+| How it breaks | Location | Trigger | Frequency | Impact | Affected parties | How to confirm |
 
-## 確かめて問題が無かったもの
-- <対象>: <理由>
+## Checked and found no problem
+- <target>: <reason>
 
-## マージの前に
-<最も安く実際の不具合を捕まえるテストか再現手順。書いたスクリプトとテストに残したものを含める>
+## Before merging
+<The test or reproduction steps that catch a real defect most cheaply. Include the scripts you wrote and what you kept as tests>
 ```
 
-公開の場所（PR の本文・コメント）に貼る前に、秘密の値と個人を特定できる情報を除く。
+Before pasting this in a public place (PR body, comments), remove secret values and personally identifiable information.
 
-## やらないこと
+## What not to do
 
-- 呼び出し元の一覧だけを返して終えない。
-- 確かめていない事実を、確かめたように書かない（段を書く）。
-- この skill の中で Spec を書き換えない。仕様の振る舞いが変わると分かったら、Spec の更新から始め直す。
+- Do not finish by returning only a list of callers.
+- Do not write an unconfirmed fact as if you had confirmed it (write the level).
+- Do not rewrite the Spec within this skill. If you find that the specified behavior changes, start over from updating the Spec.
 
-出典: [pstack](https://github.com/cursor/plugins/tree/main/pstack) の `blast-radius`（MIT）の考え方を、STDD の工程に合わせて書き直した。
+Source: the ideas of `blast-radius` (MIT) in [pstack](https://github.com/cursor/plugins/tree/main/pstack), rewritten to fit the STDD phases.

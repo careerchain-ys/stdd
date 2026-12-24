@@ -1,109 +1,109 @@
 ---
 name: revising-specs
 description: |-
-  要件・設計書・実装がそろっている機能に変更を入れる。要件の変更と、実装中に見つかった設計の欠陥の 2 つを入口に、変更がどの文書に属するかと変更の種類を決め、直す文書を文書間の依存関係（docs.lineup と docs.layout）から決めて依存の順に直す。ID と変更前の語で影響を探し、直し終えたら同じ検索で古い記述の残りが無いことを確かめる。レビューの強さは変更の重さで 3 段階から選ぶ。
+  Changes a feature that already has requirements, design documents and an implementation. Starts from one of 2 entry points, a requirement change or a design defect found during implementation; decides which document the change belongs to and the kind of change; determines the documents to revise from the dependencies between documents (docs.lineup and docs.layout); and revises them in dependency order. Searches for the impact by ID and by the words used before the change, and after revising confirms with the same search that no old text remains. Chooses the review strength from 3 levels by the weight of the change.
 when_to_use: |-
-  「要件が変わったので直して」「受入基準を足して実装まで」「実装中に設計の矛盾が見つかった」など、作成済みの機能を改修するとき。新しい機能は auto-implement、文書の新規作成は documenting-requirements / documenting-tech-specs を使う。
+  When revising a feature that has already been built: "the requirements changed, so update it", "add an acceptance criterion and take it through implementation", "found a contradiction in the design during implementation", 「要件が変わったので直して」「受入基準を足して実装まで」「実装中に設計の矛盾が見つかった」. For new features use auto-implement; for creating new documents use documenting-requirements / documenting-tech-specs.
 allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Agent, Skill, AskUserQuestion
 ---
 
-# 作成済みの機能の改修
+# Revising a feature that has already been built
 
-要件・設計書・実装がそろっている機能に変更を入れる。メインのセッションで使う。規律の正本は
-`packages/core/docs/spec-revision.md`（導入先には配られないので、要点はこの skill に書く）。
+Change a feature that already has requirements, design documents and an implementation. Use this in the main session. The source of truth for the discipline is
+`packages/core/docs/spec-revision.md` (it is not distributed to target projects, so the essentials are written in this skill).
 
-- 新規作成は「指定された文書だけを作る」。改修は **「直すべき文書を漏らさない」** を優先する。
-  下の文書は上の文書に忠実に書かれているので、上の 1 文が古いまま残ると、すべての検査が通ったまま古い記述に従った実装になる。
-- **直す文書を人に列挙させない。** 依存関係から候補を出し、1 件ずつ直すか決める。
-- 順序は新規作成と同じ（Spec → テスト → 実装）。
+- Creating new documents means "create only the documents specified". Revising puts **"do not miss any document that should be revised"** first.
+  Lower documents are written faithfully to the upper ones, so if a single sentence above stays outdated, the implementation follows the old text while every check still passes.
+- **Do not have a person list the documents to revise.** Produce candidates from the dependencies, and decide one by one whether to revise each.
+- The order is the same as for new work (Spec → tests → implementation).
 
-同梱のスクリプトは `<skill_dir>/scripts/spec-propagation.sh`（`<skill_dir>` はこの skill のディレクトリ）。
+The bundled script is `<skill_dir>/scripts/spec-propagation.sh` (`<skill_dir>` is this skill's directory).
 
-## 1. 入力と現状を確かめる
+## 1. Check the input and the current state
 
-1. **対象の機能**（`feature_path`）と**変更の内容**を確かめる。実装中に見つかった欠陥なら、その欠陥の説明でよい。
-   書き込みを入れた画像で渡されたら、書き込みの無い部分は変えない。
-2. **対象の機能の文書をすべて読む。** `spec-propagation.sh order` で設定にある文書を出し、対象の機能の要件・設計書・テスト設計・
-   関係する common の文書・実装を読む。いまの状態を読まずに改修を始めない。
-3. **破壊的な変更なら、着手の前にユーザーの承認を取る。** テーブルの列・型・制約の変更、API の互換を壊す変更、レスポンスコードの
-   意味の変更は、影響範囲を添えて確かめる。すでに動いている実装とデータがある。
+1. **Check the target feature** (`feature_path`) and **what changes**. For a defect found during implementation, a description of the defect is enough.
+   If you are given an annotated image, do not change the parts without annotations.
+2. **Read all documents of the target feature.** List the documents in the settings with `spec-propagation.sh order`, and read the target feature's requirements, design documents, test designs,
+   the related common documents and the implementation. Do not start revising without reading the current state.
+3. **For a breaking change, get the user's approval before starting.** For changes to table columns, types or constraints, changes that break API compatibility, and changes to the meaning of a response code,
+   ask with the scope of impact attached. There is already a running implementation and data.
 
-## 2. 変更がどの文書に属するかを決める
+## 2. Decide which document the change belongs to
 
-| 入口 | 決めること |
+| Entry point | What to decide |
 | --- | --- |
-| 要件が変わった | 起点は要件。§3 の変更の種類を決める |
-| 実装中に欠陥が見つかった | 欠陥がどの文書に属するか（見つかった場所ではなく、その事実を持つべき文書） |
+| The requirements changed | The starting point is the requirements. Decide the kind of change in §3 |
+| A defect was found during implementation | Which document the defect belongs to (not where it was found, but the document that should hold that fact) |
 
-実装中に見つかった欠陥は次のように振り分ける。
+Sort a defect found during implementation as follows.
 
-- 要件の記述が誤っている → 要件が変わった入口に合流する。
-- 要件は正しく、設計書やテスト設計がそれを正しく表していない → その文書を起点にする。要件は変えない。
-- 文書はすべて正しく、実装だけが違う → 文書は変えない。欠陥を捕まえるテストを足して Red を確かめ、実装を直す（§6 へ）。
+- The requirements are written wrongly → join the "requirements changed" entry point.
+- The requirements are correct, and a design document or test design does not express them correctly → start from that document. Do not change the requirements.
+- All documents are correct and only the implementation differs → do not change the documents. Add a test that catches the defect, confirm Red, and fix the implementation (go to §6).
 
-決められないときはユーザーに確かめる。実装に合わせて文書を書き換えない。
+If you cannot decide, ask the user. Do not rewrite documents to match the implementation.
 
-## 3. 変更の種類と直す文書を決める
+## 3. Decide the kind of change and the documents to revise
 
-1. **変更の種類を決める。** 種類ごとに動くことが多い文書とレビューの強さの目安は
-   [`references/change-kinds.md`](references/change-kinds.md) にある（`docs.lineup` の `single` / `layered` の両方）。
-2. **依存関係から候補を出す。**
-
-   ```bash
-   bash <skill_dir>/scripts/spec-propagation.sh targets <起点の文書のキー> --feature <feature_path>
-   ```
-
-   起点の文書から依存の向きにたどれる文書が、直す順に出る（キーは `docs.layout` のキー。例: `requirements`・`api_design`）。
-3. **ID と変更前の語で探す。** 変わる ID（`UC`・`BR`・受入基準・レスポンスコード・行の ID）と、変更前の説明文の語の両方を渡す。
-   意味が反対になる変更では、ID が残って説明文が古くなるので、語での検索を省かない。
+1. **Decide the kind of change.** The documents that often change for each kind, and a guide to the review strength, are in
+   [`references/change-kinds.md`](references/change-kinds.md) (for both `single` and `layered` in `docs.lineup`).
+2. **Produce candidates from the dependencies.**
 
    ```bash
-   bash <skill_dir>/scripts/spec-propagation.sh search <ID> "<変更前の語>" ...
+   bash <skill_dir>/scripts/spec-propagation.sh targets <key of the starting document> --feature <feature_path>
    ```
 
-   ほかの機能の文書も探す（`--feature` を付けない）。テストや実装の中も探すときは `--also <パス>` で足す。
-4. **候補を 1 件ずつ「直す / 変わらない」に分ける。** 依存関係は ID の参照しか表さないので、2 の候補に 3 の検索結果と
-   変更の種類の目安を重ねて決める。変わらないと決めた文書には根拠を残す（§7 の報告に書く）。
-   - ID を引いているはずの文書で検索が 0 件なら、その事実は文書に落ちていない。黙って埋めず、報告に書く。
+   The documents reachable from the starting document along the dependencies are printed in the order to revise them (keys are those of `docs.layout`, e.g. `requirements`, `api_design`).
+3. **Search by ID and by the words used before the change.** Pass both the IDs that change (`UC`, `BR`, acceptance criteria, response codes, row IDs) and words from the description before the change.
+   When a change reverses the meaning, the ID remains and the description becomes outdated, so do not skip the search by words.
 
-## 4. レビューの強さを選ぶ
+   ```bash
+   bash <skill_dir>/scripts/spec-propagation.sh search <ID> "<words before the change>" ...
+   ```
 
-| 段階 | 形 | 当てはまる変更 |
+   Search the documents of other features too (do not add `--feature`). To also search tests and implementation, add them with `--also <path>`.
+4. **Sort the candidates one by one into "revise / does not change".** Dependencies express only ID references, so decide by combining the candidates from 2 with the search results from 3 and
+   the guide for the kind of change. For documents you decide do not change, keep the rationale (write it in the report in §7).
+   - If a document that should cite the ID has 0 hits, that fact has not made it into the document. Do not fill it in silently; write it in the report.
+
+## 4. Choose the review strength
+
+| Level | Form | Changes it applies to |
 | --- | --- | --- |
-| 自動検査だけ | reviewer を起動しない | **意味を変えない追随**に限る（文言・体裁、ID の参照の差し替え、上の変更に合わせた要約の書き換え） |
-| まとめて 1 回（既定） | すべての文書を直し終えてから、触った文書の reviewer を 1 回ずつ並列に起動する | 意味が変わる設計書・テスト設計の変更 |
-| 文書ごと | 書いた直後にその文書の reviewer を起動し、指摘を直してから下へ進む | 要件の意味が変わる変更と、破壊的な変更 |
+| Automated checks only | Do not launch reviewers | Limited to **follow-up that does not change meaning** (wording and formatting, replacing ID references, rewriting a summary to match a change above) |
+| Once, together (default) | After revising all documents, launch the reviewer of each document you touched once, in parallel | Changes to design documents or test designs that change meaning |
+| Per document | Right after writing a document, launch its reviewer, fix the findings, then move down | Changes that change the meaning of the requirements, and breaking changes |
 
-- 判断の基準は行数ではなく、意味が変わるかどうか。1 行でも意味が変わるなら、自動検査だけで通さない。
-- どの段階にしたかは差分を見て決め、判断と根拠を §7 の報告に書く。書けないなら軽い段階を選ばない。
-- reviewer の割り当て・起動の仕方・指摘の処置（4 項目から`fix`・`file`・`may-defer`を導く）は `auto-implement` の `references/phases.md`（「reviewer の使い方」と Phase 1a・1b）と同じ。
+- The criterion is whether the meaning changes, not the number of lines. If the meaning changes even in 1 line, do not pass it with automated checks only.
+- Decide the level by looking at the diff, and write the decision and rationale in the report in §7. If you cannot write it, do not choose a lighter level.
+- Reviewer assignment, how to launch them, and the disposition of findings (deriving `fix`, `file` or `may-defer` from the 4 items) are the same as in `references/phases.md` of `auto-implement` ("How to use reviewers" and Phases 1a and 1b).
 
-## 5. 依存の順に直す
+## 5. Revise in dependency order
 
-1. **変わった決定を 1 つの文にまとめ、直す文書すべてに同じ文で反映する。** 文書ごとに言い換えない。
-   複数の担当（並行するセッションや subagent）に分けるときは、同じ文を同時にすべての担当に渡す。
-2. **§3 の順に直す。** 要件は `documenting-requirements`、技術 spec は `documenting-tech-specs` の書き方に従う。
-   - 行や ID を削除しても番号を詰めない（欠番にする）。
-   - 件数・一覧・しきい値は正本の文書だけに書き、ほかの文書は ID やリンクで参照する。ほかの文書の作成状況や件数を断定しない。
-3. **古い記述の残りが無いことを確かめる。** §3 の 3 と同じ語で探し、0 件になることを確かめる。
+1. **Put the changed decision into a single sentence and reflect it with the same sentence in every document you revise.** Do not paraphrase per document.
+   When splitting the work among several workers (parallel sessions or subagents), give the same sentence to all of them at the same time.
+2. **Revise in the order from §3.** Follow `documenting-requirements` for requirements and `documenting-tech-specs` for technical specs.
+   - When you delete a row or ID, do not renumber (leave the number unused).
+   - Write counts, lists and thresholds only in the document that is their source of truth; other documents refer to it by ID or link. Do not assert the creation status or counts of other documents.
+3. **Confirm that no old text remains.** Search with the same words as in step 3 of §3 and confirm there are 0 hits.
 
    ```bash
-   bash <skill_dir>/scripts/spec-propagation.sh search --expect-none <ID> "<変更前の語>" ...
+   bash <skill_dir>/scripts/spec-propagation.sh search --expect-none <ID> "<words before the change>" ...
    ```
 
-4. **検査を通す。** `trace-audit.sh`（ID の抜け）、`documenting-requirements` の `scripts/state-claims.sh <直した文書>`（転記）。
+4. **Pass the checks.** `trace-audit.sh` (ID gaps) and `scripts/state-claims.sh <revised documents>` of `documenting-requirements` (copied facts).
 
-## 6. テストと実装
+## 6. Tests and implementation
 
-文書を直し終えたら、`auto-implement` を `impl-only` で使い、テスト（Red）→ 実装（Green）→ PR 前レビュー（`reviewing-changes`）→ PR へ進める。
-実装中に新しい欠陥が見つかったら、1 件ずつ止めて差し戻さず、見つかったものをまとめてから §2 に戻る。
+After revising the documents, use `auto-implement` with `impl-only` to proceed through tests (Red) → implementation (Green) → pre-PR review (`reviewing-changes`) → PR.
+If new defects are found during implementation, do not stop and send them back one by one; collect what you find and then return to §2.
 
-## 7. 報告
+## 7. Report
 
-完了の報告（PR の本文を含む）に次を書く。
+Write the following in the completion report (including the PR body).
 
-- 起点の文書と変更の種類
-- 直した文書と、それぞれのレビューの強さ（軽い段階にしたものはその根拠）
-- 候補のうち直さなかった文書と、変わらないと判断した根拠
-- 検索に使った ID と語、残りの確認の結果（0 件）。ID を引いているはずなのに 0 件だった文書
-- 破壊的な変更の有無と、ユーザーの承認
+- The starting document and the kind of change
+- The documents revised and the review strength of each (with the rationale for those given a lighter level)
+- The candidates not revised, and the rationale for judging that they do not change
+- The IDs and words used in the search, and the result of the check for leftovers (0 hits). Documents that should cite the ID but had 0 hits
+- Whether there was a breaking change, and the user's approval

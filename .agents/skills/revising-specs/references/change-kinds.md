@@ -1,37 +1,37 @@
-# 変更の種類と、動くことが多い文書
+# Kinds of change and the documents that often change
 
-`revising-specs` の §3 で使う目安。直す文書の候補は `spec-propagation.sh targets` が依存関係から出す。
-この表は、候補のうちどれが動くことが多いかと、レビューの強さの目安を示す。表に当てはまらない変更でも、候補を 1 件ずつ確かめる手順は変わらない。
+A guide used in §3 of `revising-specs`. `spec-propagation.sh targets` produces the candidate documents to revise from the dependencies.
+These tables show which of the candidates often change and a guide to the review strength. Even for a change that fits no row, the step of checking the candidates one by one stays the same.
 
-文書の分担・行の ID はテンプレート（`documenting-tech-specs` の `templates/`）と `references/doc-structure.json` が正本である。
+The source of truth for the division of responsibility between documents and for row IDs is the templates (`templates/` of `documenting-tech-specs`) and `references/doc-structure.json`.
 
-## 1. 要件が起点の変更
+## 1. Changes that start from the requirements
 
-| 変更の種類 | `single` で動くことが多い文書 | `layered` で動くことが多い文書 | レビューの強さの目安 |
+| Kind of change | Documents that often change in `single` | Documents that often change in `layered` | Guide to review strength |
 | --- | --- | --- | --- |
-| 文言・体裁（意味を変えない） | 要件だけ | 要件だけ | 自動検査だけ |
-| 受入基準の意味の変更 | `TECH_DESIGN.md` の該当箇所、`TEST_PLAN.md` の担保 | 検索で当たった側の設計書（`API_DESIGN.md` / `SCREEN_DESIGN.md`）、層別のテスト設計、`TEST_DESIGN.md` の担保の行 | 要件は文書ごと、下はまとめて 1 回 |
-| 受入基準の追加 | 同上に加えて `TEST_PLAN.md` の行を足す | 同上に加えて `TEST_DESIGN.md` の行を足し、担保する層を決める | 要件は文書ごと、下はまとめて 1 回 |
-| ユースケースの振る舞いの変更（手順・主体・Priority） | `TECH_DESIGN.md`、`TEST_PLAN.md`（Priority が変わるとテストレベルが変わる） | 検索で当たった側の設計書、`TEST_DESIGN.md` の E2E のシナリオ手順と担保のレベル | 要件は文書ごと、下はまとめて 1 回 |
-| ユースケースの追加 | すべての文書 | 層は内容で決める。画面を持たないユースケースなら画面の 2 本を作らない。API の操作が増えるなら common の `API_SPEC.md` も | 要件は文書ごと、下はまとめて 1 回 |
-| 受入基準・ユースケースの削除 | ID を参照している箇所の除去 | ID を参照している箇所の除去（設計書の対応ユースケース、テスト設計の担保の行） | 要件は文書ごと。参照の除去だけなら下は自動検査だけ |
-| 業務ルール（`BR`）の追加・変更 | `TECH_DESIGN.md` のロジック設計 | `API_DESIGN.md` の業務ルールの実現方法と `API_TEST_DESIGN.md`。画面でも同じ判定をするなら `SCREEN_DESIGN.md` のバリデーション | 要件は文書ごと、下はまとめて 1 回 |
+| Wording / formatting (meaning unchanged) | Requirements only | Requirements only | Automated checks only |
+| Change in the meaning of an acceptance criterion | The relevant part of `TECH_DESIGN.md`, coverage in `TEST_PLAN.md` | The design documents with search hits (`API_DESIGN.md` / `SCREEN_DESIGN.md`), the per-layer test designs, the coverage rows of `TEST_DESIGN.md` | Per document for the requirements, once together for the rest |
+| Adding an acceptance criterion | Same as above, plus add rows to `TEST_PLAN.md` | Same as above, plus add rows to `TEST_DESIGN.md` and decide which layer covers it | Per document for the requirements, once together for the rest |
+| Change in the behavior of a use case (steps, actor, Priority) | `TECH_DESIGN.md`, `TEST_PLAN.md` (a Priority change changes the test level) | The design documents with search hits, the E2E scenario steps and coverage levels in `TEST_DESIGN.md` | Per document for the requirements, once together for the rest |
+| Adding a use case | All documents | Decide the layers by the content. For a use case without screens, do not create the 2 screen documents. If API operations are added, also `API_SPEC.md` in common | Per document for the requirements, once together for the rest |
+| Deleting an acceptance criterion or use case | Remove the places that refer to the ID | Remove the places that refer to the ID (the "Use cases" row in the design documents, coverage rows in the test designs) | Per document for the requirements. If only references are removed, automated checks only for the rest |
+| Adding or changing a business rule (`BR`) | Logic design in `TECH_DESIGN.md` | How the business rule is realized in `API_DESIGN.md`, and `API_TEST_DESIGN.md`. If the screen makes the same check, validation in `SCREEN_DESIGN.md` | Per document for the requirements, once together for the rest |
 
-- 削除した ID は欠番にし、番号を詰めない。詰めると既存の参照とテストの名前が別の要求を指す。
-- 削除する ID をほかの受入基準や業務ルールが前提にしていないかを、`spec-propagation.sh search` で確かめてから消す。
-- 受入基準を削除しても実装やテストに ID が残っていることがある。`--also` でテストと実装のディレクトリも探す。
+- Leave the number of a deleted ID unused and do not renumber. Renumbering makes existing references and test names point to a different requirement.
+- Before deleting an ID, check with `spec-propagation.sh search` that no other acceptance criterion or business rule assumes it.
+- Even after an acceptance criterion is deleted, its ID may remain in the implementation or tests. Search the test and implementation directories too with `--also`.
 
-## 2. 技術 spec が起点の変更
+## 2. Changes that start from a technical spec
 
-| 変更の種類 | 起点 | 動くことが多い文書 | レビューの強さの目安 |
+| Kind of change | Starting point | Documents that often change | Guide to review strength |
 | --- | --- | --- | --- |
-| レスポンスコードの追加（`layered`） | `API_DESIGN.md` | 発生条件 → その操作を呼ぶ**すべての** `SCREEN_DESIGN.md` のレスポンス処理 → 層別のテスト設計 | まとめて 1 回 |
-| レスポンスコードの意味の変更（`layered`） | `API_DESIGN.md` | 既定は、新しいコードを足して古いコードを使わなくする（呼び出し側の追随が要らない）。意味そのものを変えるなら破壊的な変更として扱い、呼ぶ画面をすべて直す | 文書ごと（意味を変えるとき） |
-| レスポンスコードの削除（`layered`） | `API_DESIGN.md` | 画面とテスト設計からの参照を除き、参照が 0 件になってから削除する。番号は再利用しない | まとめて 1 回 |
-| 画面の表示・文言・項目・遷移だけ | `SCREEN_DESIGN.md`（`single` は `TECH_DESIGN.md` の画面項目） | `SCREEN_TEST_DESIGN.md`（`single` は `TEST_PLAN.md`）。API とテーブルは動かない | まとめて 1 回 |
-| テーブル・API の形の変更 | common の `TABLE_DEFINITION.md` / `API_SPEC.md` | その形を使う設計書（`single` は `TECH_DESIGN.md`、`layered` は `API_DESIGN.md` と、API の形を受ける `SCREEN_DESIGN.md`） | 互換を壊すなら文書ごと（着手前にユーザーの承認） |
-| common の横断ルールの変更（common の要件・`ARCHITECTURE.md`・`DESIGN.md`） | common の文書 | そのルールに触れているすべての機能の文書。ID で探し、ID を持たない規律は対象の語で探し、層に閉じる規律はその層の文書を順に見る | まとめて 1 回 |
+| Adding a response code (`layered`) | `API_DESIGN.md` | Condition → response handling in **every** `SCREEN_DESIGN.md` that calls the operation → per-layer test designs | Once together |
+| Changing the meaning of a response code (`layered`) | `API_DESIGN.md` | By default, add a new code and stop using the old one (callers do not need to follow). If you change the meaning itself, treat it as a breaking change and revise every screen that calls it | Per document (when the meaning changes) |
+| Deleting a response code (`layered`) | `API_DESIGN.md` | Remove the references from screens and test designs, and delete the code after there are 0 references. Do not reuse the number | Once together |
+| Only the display, text, items or transitions of a screen | `SCREEN_DESIGN.md` (in `single`, the screen items of `TECH_DESIGN.md`) | `SCREEN_TEST_DESIGN.md` (in `single`, `TEST_PLAN.md`). APIs and tables do not change | Once together |
+| Changing the shape of a table or API | `TABLE_DEFINITION.md` / `API_SPEC.md` in common | The design documents that use the shape (`TECH_DESIGN.md` in `single`; in `layered`, `API_DESIGN.md` and the `SCREEN_DESIGN.md` that receives the API shape) | Per document if it breaks compatibility (user's approval before starting) |
+| Changing a cross-cutting rule in common (common requirements, `ARCHITECTURE.md`, `DESIGN.md`) | The common document | The documents of every feature that touches the rule. Search by ID; for a discipline without an ID, search by its words; for a discipline confined to a layer, go through the documents of that layer in order | Once together |
 
-- 横断ルールの変更で、同じ作業で直しきれない機能の文書は、`recording-dev-feedback` の控えに残して後で起票する。
-- 認可・可視性に触れる変更は、API と画面の両方の設計書を候補にし、同じ規則を述べているすべての文書を reviewer にまとめて渡す。
-  片方の層だけを渡すと、層の間の食い違いが見つからない。
+- When a cross-cutting rule changes, keep the feature documents you cannot finish revising in the same work in the `recording-dev-feedback` notes, and file them later.
+- For a change that touches authorization or visibility, make the design documents of both the API and the screens candidates, and give the reviewer all documents that state the same rule together.
+  If you give only one layer, inconsistencies between layers are not found.

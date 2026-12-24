@@ -1,21 +1,21 @@
-# Kaizen コード例集
+# Kaizen code examples
 
-SKILL.md本体の4つの柱に対応する詳細なコード例。
+Detailed code examples for the 4 pillars in SKILL.md.
 
-## 目次
+## Contents
 
-- [継続的改善のコード例](#継続的改善のコード例)
-- [Poka-Yokeのコード例](#poka-yokeのコード例)
-- [JIT/YAGNIのコード例](#jityagniのコード例)
+- [Continuous improvement examples](#continuous-improvement-examples)
+- [Poka-Yoke examples](#poka-yoke-examples)
+- [JIT/YAGNI examples](#jityagni-examples)
 
 ---
 
-## 継続的改善のコード例
+## Continuous improvement examples
 
-### 段階的リファクタリング
+### Incremental refactoring
 
 ```typescript
-// Iteration 1: まず動くものを作る
+// Iteration 1: make it work first
 const calculateTotal = (items: Item[]) => {
   let total = 0;
   for (let i = 0; i < items.length; i++) {
@@ -24,14 +24,14 @@ const calculateTotal = (items: Item[]) => {
   return total;
 };
 
-// Iteration 2: 明確にする（リファクタ）
+// Iteration 2: make it clear (refactor)
 const calculateTotal = (items: Item[]): number => {
   return items.reduce((total, item) => {
     return total + (item.price * item.quantity);
   }, 0);
 };
 
-// Iteration 3: 堅牢にする（バリデーション追加）
+// Iteration 3: make it robust (add validation)
 const calculateTotal = (items: Item[]): number => {
   if (!items?.length) return 0;
 
@@ -44,9 +44,9 @@ const calculateTotal = (items: Item[]): number => {
 };
 ```
 
-各ステップが完結しており、テスト可能。一度にすべてやろうとしない。
+Each step is complete and testable. Do not try to do everything at once.
 
-### 悪い例: 一度にすべてやろうとする
+### Bad example: trying to do everything at once
 
 ```typescript
 const calculateTotal = (items: Item[]): number => {
@@ -56,50 +56,50 @@ const calculateTotal = (items: Item[]): number => {
     if (item.quantity < 0) throw new Error('Negative quantity');
     return item.quantity > 0;
   });
-  // キャッシュも、ロギングも、通貨変換も一度に…
+  // Caching, logging, and currency conversion all at once...
   return validItems.reduce(...);
 };
 ```
 
 ---
 
-## Poka-Yokeのコード例
+## Poka-Yoke examples
 
-### 型システムによるエラー防止
+### Preventing errors with the type system
 
 ```typescript
-// 悪い例: stringで状態管理
+// Bad: managing state with a string
 type OrderBad = {
-  status: string; // "pending", "PENDING", "pnding" 何でも入る
+  status: string; // "pending", "PENDING", "pnding": anything goes
   total: number;
 };
 
-// 良い例: Union Typeで制約
+// Good: constrain with a union type
 type OrderStatus = 'pending' | 'processing' | 'shipped' | 'delivered';
 type Order = {
   status: OrderStatus;
   total: number;
 };
 
-// より良い例: 状態に応じたデータを強制
+// Better: enforce the data that each state needs
 type Order =
   | { status: 'pending'; createdAt: Date }
   | { status: 'processing'; startedAt: Date; estimatedCompletion: Date }
   | { status: 'shipped'; trackingNumber: string; shippedAt: Date }
   | { status: 'delivered'; deliveredAt: Date; signature: string };
-// shipped状態ではtrackingNumberが必須になる
+// trackingNumber becomes required in the shipped state
 ```
 
-### バリデーションの境界防御
+### Validating at the boundary
 
 ```typescript
-// 悪い例: バリデーション前に使用
+// Bad: used before validation
 const processPayment = (amount: number) => {
-  const fee = amount * 0.03; // バリデーション前に使っている
+  const fee = amount * 0.03; // used before validation
   if (amount <= 0) throw new Error('Invalid amount');
 };
 
-// 良い例: 境界でバリデーション、以降は安全
+// Good: validate at the boundary; safe from there on
 const processPayment = (amount: number) => {
   if (amount <= 0) {
     throw new Error('Payment amount must be positive');
@@ -108,7 +108,7 @@ const processPayment = (amount: number) => {
 };
 ```
 
-### ガード節（Early Return）
+### Guard clauses (early return)
 
 ```typescript
 const processUser = (user: User | null) => {
@@ -127,21 +127,21 @@ const processUser = (user: User | null) => {
     return;
   }
 
-  // ここに到達 = userは有効かつアクティブであることが保証される
+  // Reaching here guarantees that user is valid and active
   sendEmail(user.email, 'Welcome!');
 };
 ```
 
-### 設定のエラー防止
+### Preventing configuration errors
 
 ```typescript
-// 悪い例: optionalで起動時にチェックしない
+// Bad: optional, and not checked at startup
 type ConfigBad = {
   apiKey?: string;
   timeout?: number;
 };
 
-// 良い例: 必須にして起動時に検証
+// Good: required, and validated at startup
 type Config = {
   apiKey: string;
   timeout: number;
@@ -155,18 +155,18 @@ const loadConfig = (): Config => {
   return { apiKey, timeout: 5000 };
 };
 
-// アプリ起動時に失敗する（リクエスト中ではなく）
+// Fails at app startup (not during a request)
 const config = loadConfig();
 ```
 
 ---
 
-## JIT/YAGNIのコード例
+## JIT/YAGNI examples
 
-### 過剰設計の例
+### Over-engineering
 
 ```typescript
-// 悪い例: 「将来必要かもしれない」で過剰設計
+// Bad: over-engineered because "we might need it someday"
 interface LogTransport {
   write(level: LogLevel, message: string, meta?: LogMetadata): Promise<void>;
 }
@@ -176,30 +176,30 @@ class RemoteTransport implements LogTransport { /* ... */ }
 class Logger {
   private transports: LogTransport[] = [];
   private queue: LogEntry[] = [];
-  // 200行のコード…
+  // 200 lines of code...
 }
 
-// 良い例: 今必要なものだけ
+// Good: only what is needed now
 const logError = (error: Error) => {
   console.error(error.message);
 };
 ```
 
-### 段階的な複雑化
+### Adding complexity step by step
 
 ```typescript
-// Step 1: シンプルに始める
+// Step 1: start simple
 const formatCurrency = (amount: number): string => {
   return `$${amount.toFixed(2)}`;
 };
 
-// Step 2: 要件が増えたら対応（複数通貨）
+// Step 2: respond when requirements grow (multiple currencies)
 const formatCurrency = (amount: number, currency: string): string => {
   const symbols = { USD: '$', EUR: '€', GBP: '£' };
   return `${symbols[currency]}${amount.toFixed(2)}`;
 };
 
-// Step 3: さらに要件が増えたら（ロケール対応）
+// Step 3: when requirements grow further (locale support)
 const formatCurrency = (amount: number, locale: string): string => {
   return new Intl.NumberFormat(locale, {
     style: 'currency',
@@ -208,10 +208,10 @@ const formatCurrency = (amount: number, locale: string): string => {
 };
 ```
 
-### 早すぎる抽象化
+### Premature abstraction
 
 ```typescript
-// 悪い例: 使用箇所1つで汎用フレームワーク構築
+// Bad: building a generic framework for 1 place of use
 abstract class BaseCRUDService<T> {
   abstract getAll(): Promise<T[]>;
   abstract getById(id: string): Promise<T>;
@@ -219,9 +219,9 @@ abstract class BaseCRUDService<T> {
   abstract update(id: string, data: Partial<T>): Promise<T>;
   abstract delete(id: string): Promise<void>;
 }
-class GenericRepository<T> { /* 300行 */ }
+class GenericRepository<T> { /* 300 lines */ }
 
-// 良い例: 今必要な関数だけ
+// Good: only the functions needed now
 const getUsers = async (): Promise<User[]> => {
   return db.query('SELECT * FROM users');
 };
@@ -229,5 +229,5 @@ const getUsers = async (): Promise<User[]> => {
 const getUserById = async (id: string): Promise<User | null> => {
   return db.query('SELECT * FROM users WHERE id = $1', [id]);
 };
-// 3箇所以上で同じパターンが出てきたら抽象化を検討する
+// Consider abstracting once the same pattern appears in 3 or more places
 ```

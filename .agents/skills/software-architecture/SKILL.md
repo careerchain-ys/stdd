@@ -1,37 +1,37 @@
 ---
 name: software-architecture
 description: |-
-  Clean Architecture・DDD ベースのソフトウェア設計ガイドライン。Library-First アプローチ、命名規則、アンチパターン回避を提供する。
+  Software design guidelines based on Clean Architecture and DDD. Provides the Library-First approach, naming conventions, and anti-pattern avoidance.
 when_to_use: |-
-  「アーキテクチャ」「設計」「Clean Architecture」「DDD」「ドメイン駆動設計」「リファクタリング」「コード品質」「命名規則」「責務分離」に関する作業のとき。
+  Work related to "architecture", "software design", "Clean Architecture", "DDD", "domain-driven design", "refactoring", "code quality", "naming conventions", "separation of concerns", 「アーキテクチャ」「設計」「ドメイン駆動設計」「リファクタリング」「コード品質」「命名規則」「責務分離」.
 allowed-tools: Read, Edit, Grep, Glob
 ---
 
-# ソフトウェアアーキテクチャ
+# Software architecture
 
-## Domain層の実装パターン
+## Implementation patterns for the domain layer
 
-> **本セクションのコード例は Next.js + Supabase + TypeScript スタックでの一例**。Clean Architecture /
-> DDD のレイヤ責務（Entity / Repository / Service の分離、Interface によるモック差し替え）は
-> スタック非依存の普遍的な原則であり、構文・生成ファイル名・ハンドラ種別は採用スタックに読み替えること。
-> 実際のレイヤ規約は common `ARCHITECTURE.md` を SSoT とする。
+> **The code in this section is one example, on the Next.js + Supabase + TypeScript stack.** The layer responsibilities of Clean Architecture /
+> DDD (separating Entity / Repository / Service, swapping in mocks through an interface) are
+> universal, stack-independent principles; adapt the syntax, generated file names, and handler types to your stack.
+> The SSoT for the actual layer conventions is the common `ARCHITECTURE.md`.
 
-データフローの一例（4層構造）:
+Example data flow (4 layers):
 
 ```
-DB型（database.types.ts） → Entity型（models/） → Service（service/） → Server Actions（app/*/actions.ts）
-                              ↓
-                         Repository（repository/）
+DB types (database.types.ts) → Entity types (models/) → Service (service/) → Server Actions (app/*/actions.ts)
+                                        ↓
+                              Repository (repository/)
 ```
 
-### 1. Entity層（models/）
+### 1. Entity layer (models/)
 
-**型定義とクラスの併用パターン**: 型で構造定義、クラスでビジネスロジックを実装する。
+**Combining a type definition and a class**: define the structure with a type and implement business logic in a class.
 
 ```typescript
 // domain/models/opportunity/index.ts
 
-// 構造定義（Type）
+// Structure (type)
 export type OpportunityEntity = {
   id: string;
   title: string;
@@ -40,7 +40,7 @@ export type OpportunityEntity = {
   deleted_at: string | null;
 };
 
-// ロジック実装（Class）
+// Logic (class)
 export class Opportunity {
   public readonly id: string;
   public readonly salaryMin: number;
@@ -60,22 +60,22 @@ export class Opportunity {
     return this.deletedAt !== null;
   }
 
-  // Entity型 → UI型への変換
+  // Convert the Entity type to the UI type
   toJob(): Job {
     return {
       id: this.id,
-      salary: `${this.salaryMin.toLocaleString()}円〜`,
+      salary: `From JPY ${this.salaryMin.toLocaleString()}`,
       highPay: this.isHighPay(),
     };
   }
 }
 ```
 
-**判断基準**: ビジネスルールが含まれる場合はClass、単純なデータ構造ならTypeのみで十分。
+**Criterion**: use a class if business rules are involved; for a simple data structure, a type alone is enough.
 
-### 2. Repository層（repository/）
+### 2. Repository layer (repository/)
 
-**Interface + 実装クラスパターン**: テスト時のモック差し替えを可能にする。
+**Interface + implementation class**: makes it possible to swap in mocks in tests.
 
 ```typescript
 // domain/repository/saved-agent/index.ts
@@ -104,7 +104,7 @@ export class SavedAgentRepository implements ISavedAgentRepository {
       .single();
 
     if (error?.code === '23505') {
-      throw new Error('既に保存済みです');
+      throw new Error('Already saved');
     }
     if (error) throw error;
     return SavedAgent.fromDatabase(data);
@@ -112,18 +112,18 @@ export class SavedAgentRepository implements ISavedAgentRepository {
 }
 ```
 
-**パフォーマンス最適化の定石**:
+**Standard performance optimizations**:
 
-| 手法       | 実装例                                                       |
-| ---------- | ------------------------------------------------------------ |
-| N+1回避    | 一括取得後にMapで結合: `new Map(agents.map(a => [a.id, a]))` |
-| 計数最適化 | `.select('*', { count: 'exact', head: true })`               |
-| 並列化     | `Promise.all([countQuery, dataQuery])`                       |
-| 論理削除   | `.is('deleted_at', null)` を常に付与                         |
+| Technique           | Example                                                                        |
+| ------------------- | ------------------------------------------------------------------------------ |
+| Avoid N+1           | Fetch in bulk, then join with a Map: `new Map(agents.map(a => [a.id, a]))` |
+| Optimize counting   | `.select('*', { count: 'exact', head: true })` |
+| Parallelize         | `Promise.all([countQuery, dataQuery])` |
+| Soft delete         | Always add `.is('deleted_at', null)` |
 
-### 3. Service層（service/）
+### 3. Service layer (service/)
 
-**Repository間の連携とビジネスロジックの集約場所**。
+**The place for coordination between Repositories and for business logic.**
 
 ```typescript
 // domain/service/saved-agent/index.ts
@@ -153,19 +153,19 @@ export class SavedAgentService {
 }
 ```
 
-**Service層の役割判断**:
+**Deciding what the Service layer does**:
 
-- ビジネスロジックがない場合: Repositoryを直接呼んでもよい（不要な委譲層は作らない）
-- 複数Repositoryの連携が必要な場合: Serviceで集約する
-- 型変換（Entity → UI型）: Entity自身の`toXxx()`メソッド、またはServiceで実装
+- No business logic: you may call the Repository directly (do not create an unnecessary delegation layer)
+- Several Repositories need to work together: bring them together in a Service
+- Type conversion (Entity → UI type): implement it in the Entity's own `toXxx()` method or in a Service
 
-### 4. アプリケーション層 / ハンドラ（例: Server Actions）
+### 4. Application layer / handlers (e.g. Server Actions)
 
-UI からのエントリーポイントとなるハンドラ層。**フレームワークの推奨に従う**（例: Next.js なら
-API ルートより Server Actions を優先）。戻り値は `{ success, error?, data? }` のような統一形式にする。
+The handler layer that serves as the entry point from the UI. **Follow the framework's recommendation** (e.g. in Next.js,
+prefer Server Actions over API routes). Use a uniform return format such as `{ success, error?, data? }`.
 
 ```typescript
-// 例: Next.js Server Actions での一例
+// Example with Next.js Server Actions
 // app/feature/actions.ts
 'use server';
 
@@ -173,11 +173,11 @@ export async function approveCertification(id: string) {
   try {
     const certification = await certificationRepository.getById(id);
     if (!certification) {
-      return { success: false, error: '証明書が見つかりません' };
+      return { success: false, error: 'Certification not found' };
     }
 
     if (!certification.canApprove()) {
-      return { success: false, error: '承認できない状態です' };
+      return { success: false, error: 'Cannot be approved in its current state' };
     }
 
     const approved = certification.approve();
@@ -187,84 +187,84 @@ export async function approveCertification(id: string) {
     return { success: true };
   } catch (error) {
     console.error('Approval error:', error);
-    return { success: false, error: '承認処理中にエラーが発生しました' };
+    return { success: false, error: 'An error occurred during approval' };
   }
 }
 ```
 
-## コードスタイルルール
+## Code style rules
 
-### 基本原則
+### Basic principles
 
-- **Early return**: ネストを減らすため、ガード節で早期リターンする
-- **Arrow functions**: function宣言よりアロー関数を優先
-- **関数の長さ**: 50行を超えたら分割を検討
-- **ファイルの長さ**: 200行を超えたら分割を検討
-- **ネストの深さ**: 最大3レベル
+- **Early return**: return early with guard clauses to reduce nesting
+- **Arrow functions**: prefer arrow functions over function declarations
+- **Function length**: consider splitting above 50 lines
+- **File length**: consider splitting above 200 lines
+- **Nesting depth**: at most 3 levels
 
-### Library-Firstアプローチ
+### Library-First approach
 
-カスタムコードは保守・テストのコストを伴うため、既存のライブラリで解決できるならそちらを優先する。
+Custom code carries maintenance and testing costs, so if an existing library solves the problem, prefer it.
 
-**カスタムコードが正当化される場合**:
+**When custom code is justified**:
 
-- ドメイン固有のビジネスロジック
-- パフォーマンスクリティカルな処理
-- 既存ライブラリが要件を満たさない場合
+- Domain-specific business logic
+- Performance-critical processing
+- Existing libraries do not meet the requirements
 
-### 命名規則
+### Naming conventions
 
-| 対象              | ルール                             | 例                            |
+| Target            | Rule                               | Example                       |
 | ----------------- | ---------------------------------- | ----------------------------- |
-| Entity型          | `XxxEntity`                        | `UserEntity`, `ProjectEntity` |
+| Entity type       | `XxxEntity`                        | `UserEntity`, `ProjectEntity` |
 | Repository        | `IXxxRepository` / `XxxRepository` | `IProjectRepository`          |
 | Service           | `XxxService`                       | `OpportunityService`          |
-| ハンドラ関数（例: Server Action） | camelCase + 動詞                   | `createProject`, `updateUser` |
-| ファイル/フォルダ | kebab-case                         | `saved-agent/index.ts`        |
+| Handler function (e.g. Server Action) | camelCase + verb | `createProject`, `updateUser` |
+| File / folder     | kebab-case                         | `saved-agent/index.ts`        |
 
-**避けるべき名前**: `utils`, `helpers`, `common`, `shared`, `misc`
-→ ドメイン固有の名前を使う: `SalaryFormatter`, `CertificationValidator`
+**Names to avoid**: `utils`, `helpers`, `common`, `shared`, `misc`
+→ Use domain-specific names: `SalaryFormatter`, `CertificationValidator`
 
-### アンチパターン
+### Anti-patterns
 
-| アンチパターン               | 代わりに                                     |
+| Anti-pattern                 | Instead                                      |
 | ---------------------------- | -------------------------------------------- |
-| `utils.ts`に雑多な関数を集約 | ドメインごとにモジュール分割                 |
-| Repositoryにビジネスロジック | Service層に分離                              |
-| UIコンポーネント内でDB操作   | アプリケーション層/ハンドラ経由（例: Server Actions）|
-| 使用箇所1つで抽象化          | Rule of Three: 3箇所以上で重複してから抽象化 |
-| `as`型キャスト               | 型注釈、`satisfies`、明示的マッピング関数    |
-| `!`非nullアサーション        | `assert()`で明示チェック                     |
+| Collecting miscellaneous functions in `utils.ts` | Split into modules by domain |
+| Business logic in a Repository | Move it to the Service layer |
+| DB operations inside a UI component | Go through the application layer / handlers (e.g. Server Actions) |
+| Abstracting with 1 place of use | Rule of Three: abstract once it is duplicated in 3 or more places |
+| `as` type casts | Type annotations, `satisfies`, explicit mapping functions |
+| `!` non-null assertions | Explicit check with `assert()` |
 
-> コーディング規約の詳細は `.claude/docs/coding-conventions.md`（存在する場合）を参照
+> For detailed coding conventions, see `.claude/docs/coding-conventions.md` (if it exists)
 
-## 設計判断のガイドライン
+## Guidelines for design decisions
 
-### サーバー処理 vs クライアント処理（例: Next.js のサーバー/クライアントコンポーネント）
+### Server-side vs client-side processing (e.g. Next.js server/client components)
 
-> 以下はサーバー/クライアント分割を持つフレームワーク（例: Next.js の React Server Components）での一例。
-> 採用フレームワークの描画モデルに読み替えること。
+> The following is one example for a framework with a server/client split (e.g. React Server Components in Next.js).
+> Adapt it to the rendering model of your framework.
 
-| 基準             | サーバー側             | クライアント側               |
+| Criterion        | Server side            | Client side                  |
 | ---------------- | ---------------------- | ---------------------------- |
-| データ取得       | DB直接アクセス可能     | ハンドラ経由（例: Server Actions） |
-| インタラクション | なし                   | フォーム、モーダル、状態管理 |
-| SEO              | 対応                   | 非対応                       |
+| Data fetching    | Can access the DB directly | Through handlers (e.g. Server Actions) |
+| Interaction      | None                   | Forms, modals, state management |
+| SEO              | Supported              | Not supported                |
 
-**原則（例: Next.js）**: デフォルトはサーバーコンポーネント。`'use client'`はインタラクションが必要な場合のみ。
+**Principle (e.g. Next.js)**: server components by default. Use `'use client'` only when interaction is needed.
 
-### 責務の配置判断
+### Deciding where a responsibility belongs
 
 ```
-Q1. 単純なCRUD操作？ → Repository
-Q2. 複数Entity間のロジック？ → Service
-Q3. Entity自身の状態チェック/変換？ → Entity（Model）のメソッド
-Q4. UI操作のエントリーポイント？ → アプリケーション層/ハンドラ（例: Server Action）
-Q5. 表示のための計算/整形？ → コンポーネント or Entity.toXxx()
+Q1. Simple CRUD operation? → Repository
+Q2. Logic across several Entities? → Service
+Q3. Checking or converting the Entity's own state? → Method of the Entity (Model)
+Q4. Entry point for a UI operation? → Application layer / handler (e.g. Server Action)
+Q5. Calculation or formatting for display? → Component or Entity.toXxx()
 ```
 
 ## When NOT to Use This Skill
 
-- **UI実装のみ**: `implementing-ui` skill を使用（`.stdd.config.yml` の `plugins` に列挙時。例: `plugins/nextjs-supabase/skills/implementing-ui/`）
-- **DBマイグレーション**: `migrating-supabase` skill を使用（同上。例: `plugins/nextjs-supabase/skills/migrating-supabase/`）
-- **テスト作成**: E2E プラグインの skill を使用（同上。例: `plugins/playwright/skills/e2e-testing/`）
+- **UI implementation only**: use the `implementing-ui` skill (when listed in `plugins` of `.stdd.config.yml`; e.g. `plugins/nextjs-supabase/skills/implementing-ui/`)
+- **DB migrations**: use the `migrating-supabase` skill (same condition; e.g. `plugins/nextjs-supabase/skills/migrating-supabase/`)
+- **Writing tests**: use the skill of the E2E plugin (same condition; e.g. `plugins/playwright/skills/e2e-testing/`)

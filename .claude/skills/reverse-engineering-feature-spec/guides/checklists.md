@@ -1,64 +1,64 @@
-# フェーズ別チェックリスト
+# Checklists by phase
 
-[SKILL.md](../SKILL.md) の各フェーズを終えるときに、該当する節で抜けが無いかを確かめる。
+When finishing each phase of [SKILL.md](../SKILL.md), check the matching section for gaps.
 
-## コードリーディング完了時
-
-```
-□ ページ/画面コンポーネントを読んだ
-□ クライアント/UI コンポーネントを読んだ
-□ バリデーション定義（例: Zod スキーマ）を読んだ
-□ ハンドラ/ビジネスロジック層（例: Server Actions）を読んだ
-□ ドメイン層（例: models, repository, service）を読んだ
-□ 生成された DB 型定義（例: Supabase の database.types.ts）で関連テーブルを確認した
-□ seedデータを確認した
-```
-
-## REQUIREMENTS.md作成時
+## After code reading
 
 ```
-□ ボタンラベル・リンクテキストは実装のビュー/テンプレート（例: JSX）から転記した
-□ フォーム項目名は実装のラベル要素（例: <label> / aria-label）から転記した
-□ エラーメッセージはバリデーション定義のメッセージ（例: Zod の message）から転記した
-□ 画面遷移はルーティング/リダイレクト（例: router.push / redirect）の実際のパスを記載した
-□ すべてのユースケースにPriority（P0/P1/P2）＋振る舞い（手順）＋受入基準（EARS）を付与した
-□ 実装から読み取れない項目（ビジネス目標・Priority など）に要確認マーカーを置いた
+□ Read the page/screen components
+□ Read the client/UI components
+□ Read the validation definitions (e.g. Zod schema)
+□ Read the handler/business logic layer (e.g. Server Actions)
+□ Read the domain layer (e.g. models, repository, service)
+□ Checked the related tables in the generated DB type definitions (e.g. Supabase database.types.ts)
+□ Checked the seed data
 ```
 
-## UIキャプチャ → Figma作成時
-
-[Figmaキャプチャガイド「チェックリスト」](figma-capture.md) を使う（キャプチャ計画・取得・Figma 作成・REQUIREMENTS.md 記載・スクリーンショット削除の各段階）。
-
-## TECH_DESIGN.md作成時
+## When creating REQUIREMENTS.md
 
 ```
-□ 型定義はドメインモデル（例: domain/models 配下）から正確にコピーした
-□ バリデーションルールはバリデーション定義（例: Zod スキーマ schema.ts）から正確に転記した
-□ ロジック設計（入力→検証→ロジック→永続化→出力）を実装から書き起こした
-□ データモデル/ER/API は common の TABLE_DEFINITION.md / API_SPEC.md を参照（TECH_DESIGN に重複して持っていない）
-□ 画面 feature の場合、画面項目定義セクションを記載した
-□ 実装例・コード例が含まれていないことを確認した（型定義・I/Fは除く）
+□ Copied button labels and link text from the implementation's view/template (e.g. JSX)
+□ Copied form field names from the implementation's label elements (e.g. <label> / aria-label)
+□ Copied error messages from the messages in the validation definitions (e.g. Zod message)
+□ Wrote the actual paths of the routing/redirects (e.g. router.push / redirect) for screen transitions
+□ Gave every use case a Priority (P0/P1/P2) + behavior (steps) + acceptance criteria (EARS)
+□ Placed "To confirm" markers on items that cannot be read from the implementation (business goals, Priority, etc.)
 ```
 
-## TEST_PLAN.md作成時
+## When capturing the UI → creating Figma
+
+Use [Figma capture guide "Checklists"](figma-capture.md) (covers each stage: capture plan, capture, Figma creation, REQUIREMENTS.md entries, screenshot deletion).
+
+## When creating TECH_DESIGN.md
 
 ```
-□ テスト戦略を記載した（ユースケース別テストマッピング）
+□ Copied type definitions accurately from the domain model (e.g. under domain/models)
+□ Copied validation rules accurately from the validation definitions (e.g. Zod schema schema.ts)
+□ Wrote out the logic design (input → validation → logic → persistence → output) from the implementation
+□ Refers to the common TABLE_DEFINITION.md / API_SPEC.md for the data model/ER/API (no duplicates in TECH_DESIGN)
+□ For a feature with screens, wrote the Screen items section
+□ Checked that there are no implementation or code examples (except type definitions and I/F)
 ```
 
-## テスト作成時
+## When creating TEST_PLAN.md
 
 ```
-□ E2EテストのLocatorは実装のビュー/テンプレート（例: JSX）のテキストから取得した
-□ テストデータはseedファイルの内容を確認した
-□ TEST_PLAN.mdのテスト戦略に記載されたテストケースを網羅した
-□ テスト実行して全件パスした
+□ Wrote the test strategy (test mapping by use case)
 ```
 
-## 最終確認
+## When writing tests
 
 ```
-□ /verifying-consistency を実行した
-□ 検出された不整合をすべて修正した（Specを実装に合わせる方向で）
-□ TypeScript型チェック（`.stdd.config.yml` の `commands.typecheck`）がクリーン
+□ Took E2E test locators from the text of the implementation's view/template (e.g. JSX)
+□ Checked the contents of the seed files for test data
+□ Covered all test cases in the test strategy of TEST_PLAN.md
+□ Ran the tests and all passed
+```
+
+## Final check
+
+```
+□ Ran /verifying-consistency
+□ Fixed all mismatches found (by aligning the spec with the implementation)
+□ The TypeScript type check (`commands.typecheck` in `.stdd.config.yml`) is clean
 ```
