@@ -6,7 +6,7 @@
 
 ## Template structure
 
-```markdown
+````markdown
 # PLAN: [Feature name] - [Date]
 
 ## Implementation scope
@@ -147,7 +147,7 @@ Current limitations and Out of Scope items.
 
 - (Example) Password reset: not implemented (Out of Scope)
 - (Example) Session invalidation: immediate invalidation is not possible because of the JWT strategy (up to 24 hours)
-```
+````
 
 ## Key points
 

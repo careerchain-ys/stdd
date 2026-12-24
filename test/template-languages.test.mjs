@@ -98,6 +98,11 @@ for (const ja of sources) {
   });
 }
 
+test("文書の雛形を囲む markdown の囲みは 4 つのバッククォートで開く（中の ``` で途中で閉じないように）", () => {
+  const broken = localized.filter((f) => f.endsWith(".md") && /^```markdown$/m.test(fs.readFileSync(f, "utf8")));
+  assert.deepEqual(broken.map(rel), []);
+});
+
 test("構造の食い違いを検出する", () => {
   const ja = "# 見出し\n\n| a | b |\n| --- | --- |\n\n## 1. 章\n";
   assert.equal(firstDiff(shapeOf("x.md", ja), shapeOf("x.md", "# Title\n\n| a | b |\n| --- | --- |\n\n## 1. Chapter\n")), null);
