@@ -28,7 +28,7 @@
 
 - [ ] step 0: `.stdd.config.yml` 点検（common 階層前提）
 - [ ] step 1: プロダクトコンセプトのヒアリング（下記「プロダクトコンセプト」へ転記）
-- [ ] step 2: アプリ骨組み生成（stack 固有。`apps[].path` / `commands.*` 疎通確認）
+- [ ] step 2: アプリ骨組み生成（stack 固有。`apps[].path` / `commands.*` 疎通確認 → `setting-up-ci` で CI を設定）
 - [ ] step 3: common 階層を前方設計（`docs/common/REQUIREMENTS.md` + `ARCHITECTURE.md`。仮説）
 - [ ] step 4: 最初の feature を順行 spec 化（[機能名]）
 - [ ] step 5: フォーマット策定 → テンプレ特化（下記「決定ログ」へ）

@@ -1,4 +1,4 @@
-<!-- translation-of: guide-for-existing-project.md sha256:cb9b7f4384dd56872d871f94cc9b88642d45a7e00f1690e58785de3dbf63e12a -->
+<!-- translation-of: guide-for-existing-project.md sha256:563dfb766a7b8a686873bb5fab44f52b59a8775275b7389abea99d886da96a13 -->
 > This is a translation. The Japanese original is [guide-for-existing-project.md](./guide-for-existing-project.md).
 
 # STDD introduction guide (existing projects)
@@ -104,6 +104,7 @@ The `tailoring-spec-format` skill drives the work from decision to application (
 
 ### step 6: Move to forward operation
 
+- Before moving, set up CI with `setting-up-ci` so that later PRs go through the checks (→ [`discipline-automation.en.md`](discipline-automation.en.md) §3.4).
 - Once the specs of the existing features are all in place, carry out later new features and changes with `auto-implement` (Spec → Test → Implementation).
 - The introduction (reverse) phase ends here.
 

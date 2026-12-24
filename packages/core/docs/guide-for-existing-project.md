@@ -101,6 +101,7 @@ step 1・2 の実物を見ながら、このプロジェクト固有の spec フ
 
 ### step 6: 順行運用へ
 
+- 移行の前に `setting-up-ci` で CI を設定し、以降の PR が検査を通るようにする（→ [`discipline-automation.md`](discipline-automation.md) §3.4）。
 - 既存機能の spec が一通り揃ったら、以降の新機能・変更は `auto-implement`（Spec → Test → 実装）で進める。
 - ここで導入（遡行）フェーズは終了。
 

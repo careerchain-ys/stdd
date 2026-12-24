@@ -154,6 +154,8 @@ If not, branch 3 ways depending on **whether the user specified a technology sta
 □ commands.test / typecheck / build / db_* actually work
 ```
 
+Once they work, set up CI with [`setting-up-ci`](../setting-up-ci/SKILL.md), so that every feature PR from step 4 onward goes through the checks.
+
 > If a skeleton is already in place, skip step 2 and go to step 3.
 
 ---

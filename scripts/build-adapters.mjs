@@ -160,7 +160,7 @@ async function planCodexView() {
   return { outputs, managedDirs };
 }
 
-/** Codex 側に配線する hook スクリプト（packages/core/hooks 配下）。pre-push-check.sh は Claude 専用のため含めない。 */
+/** Codex 側に置く hook スクリプト（packages/core/hooks 配下）。pre-push-check.sh は Claude 専用のため含めない。 */
 const CODEX_HOOK_SCRIPTS = [
   "spec-first-check.sh",
   "work-mode-prompt.sh",
@@ -168,6 +168,8 @@ const CODEX_HOOK_SCRIPTS = [
   "worktree-lock-guard.sh",
   "test-scope-guard.sh",
   "review-gate.sh",
+  // フックとしては配線しない。CI の検査（setting-up-ci の ci-check.sh）が呼ぶ
+  "trace-audit.sh",
 ];
 
 /** Codex の hooks.json の 1 コマンド分。 */

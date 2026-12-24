@@ -1,4 +1,4 @@
-<!-- translation-of: guide-for-new-project.md sha256:a5c7658f257648870b78a176232ec8fdc5d5ad696a5d5d3f5068afc3a01ff7e6 -->
+<!-- translation-of: guide-for-new-project.md sha256:a1b8be95f9697304b2b08303edc591188c4c00b9d8c3551a9d77ba561450c34f -->
 > This is a translation. The Japanese original is [guide-for-new-project.md](./guide-for-new-project.md).
 
 # STDD bootstrap guide (new projects)
@@ -71,6 +71,7 @@ Key points:
   - **Another stack specified** → drive generically with that framework's official scaffold CLI as the SSoT.
   - **Not specified** → make a concrete proposal of a stack that suits the concept. For a straightforward web app, put the bundled `nextjs-supabase` forward as the default candidate and top recommendation; if another stack suits it better, recommend that one with reasons.
 - After generating the skeleton, check `apps[].path` / `commands.*` against reality (do `commands.test` / `typecheck` actually work?). Depending on the stack, `commands.typecheck` is not necessarily `tsc` (e.g. `mypy` / `rubocop` / may be omitted).
+- Once the commands work, set up CI with `setting-up-ci` so that later PRs go through the checks (→ [`discipline-automation.en.md`](discipline-automation.en.md) §3.4).
 
 ### step 3: Forward design of the common level ★
 

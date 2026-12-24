@@ -68,6 +68,7 @@ STDD の定常運用は **Spec → Test → 実装** の一方向。新規プロ
   - **それ以外の stack を指定** → そのフレームワーク公式の scaffold CLI を SSoT に汎用駆動。
   - **未指定** → コンセプトに適合する stack を踏み込んで提案。素直な Web アプリなら同梱 `nextjs-supabase` をデフォルト候補として一押しし、別 stack が適すれば理由つきで推奨する。
 - 骨組み生成後、`apps[].path` / `commands.*` を実体に合わせて確認（実際に `commands.test` / `typecheck` が動くか）。stack により `commands.typecheck` は `tsc` とは限らない（例: `mypy` / `rubocop` / 省略可）。
+- コマンドが動いたら `setting-up-ci` で CI を設定し、以降の PR が検査を通るようにする（→ [`discipline-automation.md`](discipline-automation.md) §3.4）。
 
 ### step 3: common 階層の前方設計 ★
 

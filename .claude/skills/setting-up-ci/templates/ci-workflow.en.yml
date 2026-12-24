@@ -1,0 +1,33 @@
+# Runs the STDD checks on every PR. What is checked is decided by commands in .stdd.config.yml.
+# Replace <...> to fit the target project.
+name: stdd
+
+on:
+  # Do not use pull_request_target (code from outside PRs would run with permission to read the secrets)
+  pull_request:
+  push:
+    branches: [<project.primary_branch>]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stdd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Make this name a required check. Do not narrow it with if or paths (a skipped job counts as passed, and one that never starts stays pending)
+  stdd-check:
+    name: stdd-check
+    runs-on: ubuntu-latest
+    timeout-minutes: <about 3 times the local run time>
+    steps:
+      - uses: actions/checkout@<commit SHA> # <version>
+        with:
+          persist-credentials: false
+      # <Set up the language: read the version from a file of the project (.nvmrc / .python-version, etc.)>
+      # <Install dependencies: a command that follows the lockfile (npm ci, etc.)>
+      # <Services the tests need: start and initialize the DB. Use test values only, and pass no production secrets>
+      - name: STDD checks
+        # When only Codex is installed: .agents/skills/setting-up-ci/scripts/ci-check.sh
+        run: bash .claude/skills/setting-up-ci/scripts/ci-check.sh
