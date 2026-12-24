@@ -45,7 +45,7 @@ To add stdd to a downstream project, create `.stdd.config.yml` following the Qui
 
 ## Build, test, and lint commands
 
-Check the installer command with `npm test -w @careerchain/stdd` (includes the build). Check everything else with the **verification commands** below.
+Check the installer command with `npm test -w @careerchain/stdd` (includes the build). Check everything else with the **verification commands** below. `npm run verify` (after `npm ci`) runs all of them at once, except the audit for prohibited words and the validation of a `.stdd.config.yml`. Tests added as `test/*.test.sh` or `test/*.test.mjs` are picked up automatically.
 
 | Purpose | Command |
 | ----------------------------- | ------------------------------------------------------------------------------ |
@@ -132,7 +132,7 @@ For stdd itself (documents and templates), the tests consist of audit scripts (g
 
 - **Commit granularity**: 1 commit = 1 logical change. Separate refactoring from feature additions
 - **Commit messages**: state "what" and "why" in the body
-- **Verification**: during the work, run only the verification commands related to the change, and run all of them once before creating a PR (because this repository has no CI)
+- **Verification**: during the work, run only the verification commands related to the change, and run all of them once with `npm run verify` on macOS before creating a PR. CI (`.github/workflows/verify.yml`) runs the same script for every PR, but on Ubuntu, so it does not catch failures specific to the bash 3.2 and BSD tools of macOS
 - **Evaluation results (eval-result)**: when changing a skill / agent, recording evaluation scores is **strongly recommended**
 - **Breaking changes**: state breaking changes to the schema / skill API / plugin interface in the commit / release notes
 
