@@ -147,6 +147,6 @@ After creating the table:
 □ There are SELECT/INSERT/UPDATE/DELETE policies
 □ There is a service_role policy
 □ There is a GRANT ALL TO service_role
-□ npm run reset finishes without errors
-□ npm run generate-types generates the types
+□ `commands.db_reset` (.stdd.config.yml) finishes without errors
+□ `commands.db_types` (.stdd.config.yml) generates the types
 ```

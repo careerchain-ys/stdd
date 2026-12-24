@@ -60,7 +60,7 @@ Copy the user's single response **as is** (do not summarize or expand it). Whate
 
 Record the spec format policies decided specifically for this project.
 
-- Required spec files: [REQUIREMENTS / TECH_DESIGN / ...]
+- Required spec files: [REQUIREMENTS / API_DESIGN / SCREEN_DESIGN / ... (TECH_DESIGN / TEST_PLAN with `single`)]
 - Project-specific sections added to common ARCHITECTURE: [authentication and authorization / RLS / ...]
 - docs.layout path convention: [docs/<app>/<feature>/...]
 - Priority criteria: [definition of P0/P1/P2 in this project]

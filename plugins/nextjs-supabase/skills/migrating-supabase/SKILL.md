@@ -16,7 +16,7 @@ A guide to creating, running and fixing Supabase migrations in the target projec
 ### Create a new table
 
 ```bash
-cd supabase
+# Run in the directory that contains supabase/.
 # Include the current hours, minutes and seconds in the file name (000000 collides)
 touch supabase/migrations/$(date +%Y%m%d%H%M%S)_add_table_name.sql
 ```

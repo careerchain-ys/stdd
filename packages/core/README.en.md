@@ -1,4 +1,4 @@
-<!-- translation-of: README.md sha256:0a7304b0b3d586959f27e3c1e4e86d4f79e1b10fc0efa4c33bc239201e2cf4d5 -->
+<!-- translation-of: README.md sha256:06da193bbc682112c1a7fc0c744570aeec9fd9b796b86c1aaf62e1d7f0a7ea5c -->
 > This is a translation. The Japanese original is [README.md](./README.md).
 
 # @stdd/core
@@ -14,11 +14,13 @@ Know-how for specific stacks (Next.js + Supabase, Playwright, devcontainer + wor
 
 ```
 packages/core/
-├── docs/
-│   └── stdd-methodology.md       # What STDD is / development flow (includes Mermaid diagrams)
-├── schema/
-│   └── .stdd.config.schema.json  # JSON Schema for .stdd.config.yml (Draft 2020-12)
-└── README.md                     # This file
+├── docs/     # Methodology and operation documents (start with stdd-methodology.md)
+├── skills/   # Skills, and the spec / PLAN templates
+├── agents/   # Definitions of the specialized agents
+├── hooks/    # Hooks and audit scripts
+├── rules/    # Rules that always apply (spec-first)
+├── schema/   # JSON Schema for .stdd.config.yml (Draft 2020-12)
+└── README.md # This file
 ```
 
 > The spec / PLAN templates are collected in `.claude/skills/documenting-requirements/templates/` (REQUIREMENTS),
@@ -92,7 +94,7 @@ Add a `yaml-language-server` directive at the top of `.stdd.config.yml` to get c
 ```
 
 (B) fetches the schema from GitHub each time instead of vendoring this package directly.
-For production use, we recommend replacing `main` with a release tag (e.g. `v0.1.0`) to pin the version.
+For production use, we recommend replacing `main` with a release tag (e.g. `v2.0.0`) to pin the version.
 
 > **Note**: The organization name in the URL above (`careerchain-ys`) is only the **name of the organization that hosts the public repository**. Using stdd involves no concepts or dependencies specific to that organization. The `$id` URL is resolved, as the identifier of the JSON Schema, from `yaml-language-server` references in downstream projects, so it is kept as is for compatibility. If the GitHub org / repo is renamed in the future, the URL will be updated in a separate phase.
 
@@ -120,12 +122,9 @@ npx -y ajv-cli@5 validate --spec=draft2020 \
 ## What this package does not include
 
 - Generated files for each agent (`.claude/` `.agents/` `.codex/`) → `scripts/build-adapters.mjs` generates them from `packages/core/{skills,agents,hooks,rules}`, and they are committed at the repository root (not included in this package)
-- Plugins (`@stdd/plugin-nextjs-supabase`, `@stdd/plugin-playwright`, `@stdd/plugin-worktree`)
-- The renderer for config-driven authoring (`packages/shared-rendering/`)
-- **Declaration of where test files go** (`e2e/tests/...`, `<app>/components/*.test.tsx`, etc. are currently written directly in the templates). Whether to introduce `tests.layout` into the schema will be reevaluated in Phase 1-B
-- Sample projects (`examples/`)
-
-These will be added step by step in separate issues / PRs from Phase 1-B onward.
+- Plugins → `plugins/` (nextjs-supabase / playwright / worktree)
+- The installer command → `packages/stdd` (`@careerchain/stdd`)
+- **Declaration of where test files go** (`e2e/tests/...`, `<app>/components/*.test.tsx`, etc. are written directly in the templates)
 
 ---
 

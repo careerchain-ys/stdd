@@ -1,4 +1,4 @@
-<!-- translation-of: guide-for-existing-project.md sha256:fff5e4dcc15bc1d44a424ac61ce1b9a688a3dba34665341fac65a5f1e484c1e7 -->
+<!-- translation-of: guide-for-existing-project.md sha256:cb9b7f4384dd56872d871f94cc9b88642d45a7e00f1690e58785de3dbf63e12a -->
 > This is a translation. The Japanese original is [guide-for-existing-project.md](./guide-for-existing-project.md).
 
 # STDD introduction guide (existing projects)
@@ -85,7 +85,7 @@ The `tailoring-spec-format` skill drives the work from decision to application (
 **Tailoring checklist**:
 
 ```
-□ Decide which spec files are required / optional (feature, required: REQUIREMENTS [requirements spec] / TECH_DESIGN, TEST_PLAN [technical specs]; optional: wireframes. common: REQUIREMENTS and ARCHITECTURE / TABLE_DEFINITION / API_SPEC / DESIGN [technical specs; DESIGN is optional]. "Technical specs (tech_specs)" is the collective name for the technical design documents. Screen item definitions are a section of TECH_DESIGN)
+□ Decide which spec files are required / optional (feature, required: REQUIREMENTS [requirements spec] and the technical specs chosen with `docs.lineup` [`layered` (the default for new installs): API_DESIGN, SCREEN_DESIGN, their test designs and TEST_DESIGN; `single`: TECH_DESIGN, TEST_PLAN]; optional: wireframes. common: REQUIREMENTS and ARCHITECTURE / TABLE_DEFINITION / API_SPEC / DESIGN [technical specs; DESIGN is optional]. "Technical specs (tech_specs)" is the collective name for the technical design documents. Screen item definitions are a section of SCREEN_DESIGN (TECH_DESIGN with `single`))
 □ Decide whether to add project-specific sections to the common ARCHITECTURE (system overview) (authentication and authorization / RLS / notifications / permission boundaries, etc.). The data model goes separately in TABLE_DEFINITION and the API contract in API_SPEC
 □ Settle the path convention of docs.layout (single/multiple apps, how to divide feature_path)
 □ Put the Priority (P0/P1/P2) criteria into words to match the business priorities of this project

@@ -51,7 +51,7 @@
 
 このプロジェクト固有に決めた spec フォーマットの方針を記録する。
 
-- 必須 spec ファイル: [REQUIREMENTS / TECH_DESIGN / ...]
+- 必須 spec ファイル: [REQUIREMENTS / API_DESIGN / SCREEN_DESIGN / ...（`single` は TECH_DESIGN / TEST_PLAN）]
 - common ARCHITECTURE に追加した固有セクション: [認証・認可 / RLS / ...]
 - docs.layout パス規約: [docs/<app>/<feature>/...]
 - Priority 基準: [このプロジェクトでの P0/P1/P2 の定義]

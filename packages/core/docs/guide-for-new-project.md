@@ -76,7 +76,7 @@ STDD の定常運用は **Spec → Test → 実装** の一方向。新規プロ
 
 ### step 4: 最初の feature
 
-- P0 のコア機能を 1 つ選び、順行で spec 化（REQUIREMENTS → 必要なら wireframe → TECH_DESIGN）。
+- P0 のコア機能を 1 つ選び、順行で spec 化（REQUIREMENTS → 必要なら wireframe → 技術 spec。`layered` は API_DESIGN / SCREEN_DESIGN と各テスト設計、`single` は TECH_DESIGN / TEST_PLAN）。
 - ここで作った spec が step 5 のフォーマット策定の素材になる。**まず 1 本通してから一般化**する（Rule of Three）。
 - **Spec 粒度（どの画面・機能を 1 Spec にまとめるか）は必ず確認**。
 

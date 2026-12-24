@@ -36,7 +36,7 @@ Understand the current state.
 
 ```
 □ docs/common/REQUIREMENTS.md / ARCHITECTURE.md (structure of the common level)
-□ The actual representative feature spec (REQUIREMENTS.md / TECH_DESIGN.md / TEST_PLAN.md)
+□ The actual representative feature spec (REQUIREMENTS.md and the technical specs of the lineup in `docs.lineup`)
 □ The current .stdd.config.yml (docs.layout / apps / commands)
 □ The templates in use (`.claude/skills/documenting-requirements/templates/`, `.claude/skills/documenting-tech-specs/templates/`, or copies on the project side)
 □ (step 7 only) Inconsistencies, excesses and gaps across all feature specs in operation
@@ -52,7 +52,7 @@ For each item, present **current state → options → recommendation** and have
 | **Project-specific common sections** | Cross-cutting topics to add to common ARCHITECTURE (authentication and authorization / RLS and permissions / notifications / audit logs, etc.) | `docs/common/ARCHITECTURE.md` |
 | **docs.layout path convention** | Single/multiple apps, how to divide `feature_path`, where common lives | `docs.layout` in `.stdd.config.yml` |
 | **Priority criteria** | Concrete definitions of P0/P1/P2 in this project (what counts as Critical) | Template notes + decision log |
-| **Division of responsibility among test layers** | Where to draw the line between E2E/Integration/Unit (match the existing test assets) | Test strategy section of the TEST_PLAN template |
+| **Division of responsibility among test layers** | Where to draw the line between E2E/Integration/Unit (match the existing test assets) | Test strategy section of the TEST_DESIGN template (TEST_PLAN with `single`) |
 | **Naming and terms** | Project-specific vocabulary (actor names, domain terms), replacing template placeholders with actual values | Templates, common spec |
 
 ### 3. Record the decisions

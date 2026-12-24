@@ -11,7 +11,7 @@ Schemas, types, OpenAPI, decision table data, the properties of property-based t
 
 ## Relation to design documents
 
-- Design documents do not copy the content of contract code. They show its location with a `**SSoT**: \`<path>\`` line and write only the policy and intent.
+- Design documents do not copy the content of contract code. They show its location with a `` **SSoT**: `<path>` `` line and write only the policy and intent.
 - Generate the listings of table definitions and API specifications from the contract code and commit them. Detect drift from the code in the project's CI.
 - `trace-audit.sh` reports it as a gap when the file named on a `**SSoT**:` line does not exist.
 
