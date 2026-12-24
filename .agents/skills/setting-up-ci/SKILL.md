@@ -20,14 +20,29 @@ Hooks only work on local agents, so the checks before a merge belong in CI. `scr
 - Language versions, the lockfile, and the services and environment variables the tests need.
 - Whether `git ls-files` lists `ci-check.sh` and `hooks/trace-audit.sh`. CI only sees committed files, so if they are ignored, ask the user to commit them.
 
-Run the checks once locally and fix the configuration if a command does not work.
+Run the checks in a clean copy that holds only the files CI will see, and fix the configuration if a command does not work. The working folder hides
+missing files, such as generated types that Git ignores.
 
 ```bash
-bash <skill_dir>/scripts/ci-check.sh
+copy=$(mktemp -d)
+git ls-files -co --exclude-standard -z | rsync -a --from0 --files-from=- ./ "$copy/"
+# In $copy: install the dependencies from the lockfile, then run
+bash <path of this skill in the copy>/scripts/ci-check.sh
 ```
+
+Use the same language version as CI. If a check needs a generated file, put the command that generates it in front of the check in `commands`.
 
 If the code itself already fails, report it and ask the user whether to fix it first. Do not weaken a command to get a pass, because
 CI would then show success for something that is broken.
+
+### When there are no tests
+
+`ci-check.sh` fails without `commands.test`. Do not fill it with a command that always passes, because CI would then show tests that do not exist.
+Ask the user to choose:
+
+- **Add one small test first** (recommended): pick behavior that breaks silently and that the type check and the build do not catch. If the test fails on
+  the current code, find out whether the code or the test is wrong before changing either.
+- **Set up CI later**: write the tests of the first feature with STDD, then come back to this skill.
 
 ## 2. Draft and agree
 
