@@ -1,79 +1,82 @@
+<!-- translation-of: README.ja.md sha256:9be36c154de84db8bb5821a4b57ffcad2aece82c3c3edf2fe56245042e8c14ac -->
+English | [日本語](https://github.com/careerchain-ys/stdd/blob/main/packages/stdd/README.ja.md)
+
 # @careerchain/stdd
 
-STDD (Spec and Test Driven Development) を**既存・新規どちらのプロジェクトにも 1 コマンドで導入**する CLI です。
+A CLI that **introduces STDD (Spec and Test Driven Development) into an existing or new project with one command**.
 
-選んだエージェントのビュー（Claude=`.claude/`、Codex=`.agents/skills`・`.codex/`・`AGENTS.md`）と
-`.stdd.config.yml`・`docs/` を現在のディレクトリに配置します。各ビューは stdd 本体の単一 SSoT（`packages/core`）から生成されたものです。
+It places the views for the selected agents (Claude = `.claude/`, Codex = `.agents/skills`, `.codex/` and `AGENTS.md`),
+`.stdd.config.yml` and `docs/` in the current directory. Each view is generated from the single SSoT of STDD itself (`packages/core`).
 
-## 使い方
+## Usage
 
 ```bash
-cd my-project        # 既存プロジェクト、または新規の空ディレクトリ
-npx @careerchain/stdd init   # STDD 一式を導入（既定 both。--agent claude|codex|both）
-claude               # Claude Code（または codex）を起動
+cd my-project        # An existing project, or a new empty directory
+npx @careerchain/stdd init   # Install the STDD set (default both. --agent claude|codex|both)
+claude               # Start Claude Code (or codex)
 ```
 
-起動後、Claude Code / Codex に「**STDD を導入して**」と伝えると、`setup-stdd` スキルが新規 / 既存を自動判定し、
-適切な駆動スキル（新規=`starting-new-with-stdd` / 既存=`introducing-stdd`）へ委譲します。
+After it starts, tell Claude Code / Codex "**Set up STDD**". The `setup-stdd` skill determines automatically whether the project is new or existing
+and delegates to the matching driver skill (new = `starting-new-with-stdd` / existing = `introducing-stdd`).
 
-## コマンド
+## Commands
 
 ```bash
 npx @careerchain/stdd init [options]
 ```
 
-> グローバルにインストール（`npm i -g @careerchain/stdd`）した場合は `stdd init` として実行できます。
+> If you installed it globally (`npm i -g @careerchain/stdd`), you can run it as `stdd init`.
 
-| option | 説明 |
+| option | Description |
 | --- | --- |
-| `--agent <claude\|codex\|both>` | 導入するエージェントビュー（既定: both） |
-| `--name <name>` | `.stdd.config.yml` の `project.name`（既定: ディレクトリ名） |
-| `--lang <ja\|en>` | テンプレートと、AI が書く成果物（Spec・PLAN・PR など）の言語。省略時は既存の `.stdd.config.yml` の `project.language`、無ければ `ja` |
-| `--force` | tailoring 済み（編集された）STDD ファイルも最新へ上書きする（除外の記録は上書きしない） |
-| `--exclude <kind>:<name>` | skill / agent / フックを導入しない。除外の記録に足し、再実行でも復活させない（`kind` は `skill` / `agent` / `hook`。複数回指定できる） |
-| `--include <kind>:<name>` | 除外の記録から外し、導入し直す |
-| `--yes`, `-y` | 対話プロンプトをスキップし既定値で進める |
-| `--help`, `-h` | ヘルプを表示 |
-| `--version`, `-v` | バージョンを表示 |
+| `--agent <claude\|codex\|both>` | Agent views to install (default: both) |
+| `--name <name>` | `project.name` in `.stdd.config.yml` (default: the directory name) |
+| `--lang <ja\|en>` | Language of the templates and of the artifacts the AI writes (Spec, PLAN, PR, etc.). If omitted, `project.language` in the existing `.stdd.config.yml`; if there is none, `ja` |
+| `--force` | Also overwrite tailored (edited) STDD files with the latest version (does not overwrite the exclusion record) |
+| `--exclude <kind>:<name>` | Do not install a skill / agent / hook. Adds it to the exclusion record, so running again does not restore it (`kind` is `skill` / `agent` / `hook`. Can be given more than once) |
+| `--include <kind>:<name>` | Remove from the exclusion record and install again |
+| `--yes`, `-y` | Skip the interactive prompts and proceed with the defaults |
+| `--help`, `-h` | Show help |
+| `--version`, `-v` | Show the version |
 
-## 挙動
+## Behavior
 
-各エージェントのビューを**ディレクトリ単位ではなくファイル単位で非破壊マージ**します。既存設定や
-ユーザー自作ファイルを汚染しません。
+The view of each agent is **merged non-destructively, file by file rather than directory by directory**. Existing settings and
+files you wrote are not polluted.
 
-Claude ビュー（`--agent claude|both`）:
+Claude view (`--agent claude|both`):
 
-- **`.claude/`（skill / agent / hook / rules）**: STDD が配布するファイルだけを作成・更新します。
-  - ユーザー自作ファイル（STDD パスと衝突しない）はそのまま保持。
-  - STDD パスにユーザーが置いた同名ファイルは**上書きせず skip**（手動確認を促す）。
-  - ユーザーが編集（tailoring）した STDD ファイルは**保持**（最新化したい場合のみ `--force`）。
-  - 配布から外れた旧 STDD ファイル（未編集）は掃除します。
-- **`.claude/settings.json`**: **deep-merge**。`permissions.allow` / `enabledMcpjsonServers` /
-  `hooks` は union、スカラー競合はユーザー値を優先し、STDD の不足設定のみ追記します。
-  メインの会話の既定のモデル（`model: opus`）も、`model` が未設定のときだけ追記します。
-- **`.mcp.json`**: 無ければ生成、既存は保持。
+- **`.claude/` (skills / agents / hooks / rules)**: creates and updates only the files that STDD distributes.
+  - Files you wrote (that do not collide with STDD paths) are kept as they are.
+  - A file you placed at an STDD path under the same name is **skipped, not overwritten** (you are prompted to check it manually).
+  - STDD files you edited (tailored) are **kept** (use `--force` only if you want the latest version).
+  - Old STDD files that are no longer distributed (and not edited) are cleaned up.
+- **`.claude/settings.json`**: **deep-merged**. `permissions.allow` / `enabledMcpjsonServers` /
+  `hooks` are merged as a union, your value wins when scalars conflict, and only missing STDD settings are added.
+  The default model of the main conversation (`model: opus`) is also added only when `model` is not set.
+- **`.mcp.json`**: generated if missing; an existing one is kept.
 
-Codex ビュー（`--agent codex|both`）:
+Codex view (`--agent codex|both`):
 
-- **`.agents/skills`（同一 SKILL.md 標準）・`.codex/agents`（TOML）・`.codex/hooks` + `.codex/hooks.json`**:
-  Claude ビューと同じ非破壊マージ（衝突 skip・tailoring 保持・orphan 掃除）。
-- **`AGENTS.md`**: spec-first ルールをマーカーブロック（`STDD:BEGIN/END`）で**非破壊注入**。既存本文は保持し、ブロックのみ更新（冪等）。
-- **`.codex/config.toml`（MCP）**: 無ければ生成、既存は保持。
+- **`.agents/skills` (same SKILL.md standard), `.codex/agents` (TOML), `.codex/hooks` + `.codex/hooks.json`**:
+  the same non-destructive merge as the Claude view (collisions skipped, tailoring kept, orphans cleaned up).
+- **`AGENTS.md`**: the spec-first rule is **injected non-destructively** in a marker block (`STDD:BEGIN/END`). The existing text is kept and only the block is updated (idempotent).
+- **`.codex/config.toml` (MCP)**: generated if missing; an existing one is kept.
 
-共通:
+Common:
 
-- **`.stdd.config.yml`**: 無ければ生成、既存は保持（`--lang` を付けたときだけ `project.language` の行を書き換える）。
-- **`docs/`**: 無ければ作成。
+- **`.stdd.config.yml`**: generated if missing; an existing one is kept (the `project.language` line is rewritten only when `--lang` is given).
+- **`docs/`**: created if missing.
 
-### 言語を後から切り替える
+### Switching the language later
 
-`stdd init --lang en`（または `ja`）を実行し直すと、編集していないテンプレートが選んだ言語の版に替わります。
-編集済みのテンプレートは保持して報告します。作成済みの Spec は訳しません。会話の言語はこの設定に依らず、話しかけた言語になります。
+Run `stdd init --lang en` (or `ja`) again, and the templates you have not edited are replaced with the version in the selected language.
+Edited templates are kept and reported. Specs you have already written are not translated. The language of the conversation does not depend on this setting; it is the language you speak to the agent in.
 
-### 削除した配布物を復活させない（除外の記録）
+### Keeping deleted files from coming back (exclusion record)
 
-不要な skill / agent を削除したり、フックの登録を外したりしたあとで `stdd init` を再実行しても、
-それらは復活しません。導入しないものを `.stdd/exclusions.json` に記録し、両ビューに適用します。
+If you delete skills / agents you do not need, or remove the registration of a hook, and then run `stdd init` again,
+they do not come back. What not to install is recorded in `.stdd/exclusions.json` and applied to both views.
 
 ```json
 {
@@ -83,28 +86,28 @@ Codex ビュー（`--agent codex|both`）:
 }
 ```
 
-- **自動で記録する**: manifest に記録のある skill / agent のファイルがすべて消えていたら、利用者が削除したものとみなして記録します。
-  `.claude/settings.json` から STDD のフックの登録を外した場合も同じです（前回登録したフックの名前を manifest の `settingsHooks` に残しています）。
-  ビューごと消した場合（記録したものが 1 つも残っていない場合）は導入し直しとみなし、記録しません。
-  skill の一部のファイルだけが消えている場合は削除とはみなさず、作り直します。
-- **明示して記録する**: `stdd init --exclude skill:kaizen` のように指定します。初回の導入から使えます。
-  記録した skill / agent の未編集のファイルは削除し、編集済みのファイルは残して報告します。
-- **フックの除外**は登録だけを外します（Claude の `.claude/settings.json`、Codex の `.codex/hooks.json`）。
-  スクリプトの実体は、ほかの手順から呼ばれることがあるので残します。
-- **戻す**ときは `stdd init --include skill:kaizen` を実行します。記録ファイルを直接編集してもかまいません。
-- 記録ファイルはリポジトリにコミットしてください。チームの全員が同じ構成で再導入できます。
+- **Recorded automatically**: if all files of a skill / agent recorded in the manifest are gone, it is taken as deleted by you and recorded.
+  The same applies when you remove the registration of an STDD hook from `.claude/settings.json` (the names of the hooks registered last time are kept in `settingsHooks` in the manifest).
+  If you deleted the whole view (none of the recorded items remain), it is treated as a fresh installation and nothing is recorded.
+  If only some files of a skill are gone, it is not treated as a deletion, and the files are created again.
+- **Recorded explicitly**: specify it as in `stdd init --exclude skill:kaizen`. This works from the first installation.
+  Unedited files of the recorded skill / agent are deleted, and edited files are kept and reported.
+- **Excluding a hook** removes only its registration (`.claude/settings.json` for Claude, `.codex/hooks.json` for Codex).
+  The script itself is kept, because other procedures may call it.
+- **To restore**, run `stdd init --include skill:kaizen`. You may also edit the record file directly.
+- Commit the record file to the repository. Everyone on the team can then reinstall with the same configuration.
 
-フックの登録は名前（`hooks/<name>.sh`）の単位で合わせます。利用者が書き換えた登録（`timeout` の変更など）は残し、
-STDD の登録を重ねて足しません。配布から外れたフックの登録は外します。
+Hook registrations are matched by name (`hooks/<name>.sh`). Registrations you changed (such as a different `timeout`) are kept, and
+the STDD registration is not added on top. Registrations of hooks that are no longer distributed are removed.
 
-### STDD 由来の明示
+### Marking what came from STDD
 
-導入物は以下で「STDD 由来」と判別できます。
+You can identify installed files as "from STDD" by the following.
 
-- **manifest**: Claude=`.claude/.stdd/manifest.json`、Codex=`.stdd/codex-manifest.json`。導入した全ファイルの相対パス・`sha256`・`source: "stdd"`
-  を記録（更新時の差分・編集検出・将来のアンインストールに利用）。
-- **frontmatter マーカー**: Claude ビューの各 skill / agent 先頭に `source: stdd` を付与。
+- **manifest**: Claude = `.claude/.stdd/manifest.json`, Codex = `.stdd/codex-manifest.json`. Records the relative path, `sha256` and `source: "stdd"`
+  of every installed file (used for diffs on update, edit detection, and a future uninstall).
+- **frontmatter marker**: `source: stdd` is added at the top of each skill / agent in the Claude view.
 
-## ライセンス
+## License
 
 Apache License 2.0

@@ -5,12 +5,14 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import {
+  displayLanguage,
   install,
   InstallError,
   type FileAction,
   type MergeSummary,
   type AgentTarget,
 } from "./install.js";
+import { MESSAGES, type Messages } from "./messages.js";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const assetsRoot = path.join(packageRoot, "assets");
@@ -35,32 +37,23 @@ function readVersion(): string {
   }
 }
 
-function printHelp(): void {
-  console.log(`
-  stdd v${VERSION}  STDD (Spec and Test Driven Development) インストーラ
-
-  使い方:
-    npx @careerchain/stdd init [options]    現在のディレクトリに STDD を導入する（新規・既存どちらも可）
-
-  options:
-    --agent <claude|codex|both>  導入するエージェントビュー（既定: both）
-    --name <name>   .stdd.config.yml の project.name（既定: ディレクトリ名）
-    --lang <ja|en>  テンプレートと成果物の言語（既定: 既存の設定の project.language、無ければ ja）
-    --force         tailoring 済み（編集された）STDD ファイルも最新へ上書きする
-    --exclude <kind>:<name>  skill / agent / hook を導入しない（記録して、再実行でも復活させない）
-    --include <kind>:<name>  除外の記録から外して導入し直す（kind は skill / agent / hook）
-    --yes, -y       対話プロンプトをスキップし既定値で進める
-    --help, -h      このヘルプを表示
-    --version, -v   バージョンを表示
-
-  導入後の流れ:
-    1. claude または codex を起動
-    2. 「STDD を導入して」と伝える
-       → 新規 / 既存を自動判定し、適切なスキルが起動します
-`);
+/** 引数と既存の設定から、表示の言語を決める。 */
+function messagesFor(args: string[]): Messages {
+  let language: string | undefined;
+  args.forEach((arg, i) => {
+    if (arg === "--lang") language = args[i + 1];
+    else if (arg.startsWith("--lang=")) language = arg.slice("--lang=".length);
+  });
+  let config: string | undefined;
+  try {
+    config = fs.readFileSync(path.join(process.cwd(), ".stdd.config.yml"), "utf8");
+  } catch {
+    // 設定が無い（初めての導入）か読めない。指定か既定で決める
+  }
+  return MESSAGES[displayLanguage(language, config)];
 }
 
-function parseAgents(value: string | undefined): AgentTarget[] {
+function parseAgents(value: string | undefined, t: Messages): AgentTarget[] {
   switch ((value ?? "both").toLowerCase()) {
     case "claude":
       return ["claude"];
@@ -70,12 +63,12 @@ function parseAgents(value: string | undefined): AgentTarget[] {
     case "all":
       return ["claude", "codex"];
     default:
-      console.warn(`  注意: 未知の --agent 値 "${value}"。both として扱います。`);
+      console.warn(`  ${t.unknownAgent(value)}`);
       return ["claude", "codex"];
   }
 }
 
-function parseInitFlags(args: string[]): InitFlags {
+function parseInitFlags(args: string[], t: Messages): InitFlags {
   const flags: InitFlags = {
     force: false,
     yes: false,
@@ -91,15 +84,15 @@ function parseInitFlags(args: string[]): InitFlags {
     else if (arg === "--yes" || arg === "-y") flags.yes = true;
     else if (arg === "--name") flags.name = args[++i];
     else if (arg.startsWith("--name=")) flags.name = arg.slice("--name=".length);
-    else if (arg === "--agent") flags.agents = parseAgents(args[++i]);
-    else if (arg.startsWith("--agent=")) flags.agents = parseAgents(arg.slice("--agent=".length));
+    else if (arg === "--agent") flags.agents = parseAgents(args[++i], t);
+    else if (arg.startsWith("--agent=")) flags.agents = parseAgents(arg.slice("--agent=".length), t);
     else if (arg === "--lang") flags.language = args[++i] ?? "";
     else if (arg.startsWith("--lang=")) flags.language = arg.slice("--lang=".length);
     else if (arg === "--exclude") flags.exclude.push(args[++i] ?? "");
     else if (arg.startsWith("--exclude=")) flags.exclude.push(arg.slice("--exclude=".length));
     else if (arg === "--include") flags.include.push(args[++i] ?? "");
     else if (arg.startsWith("--include=")) flags.include.push(arg.slice("--include=".length));
-    else console.warn(`  注意: 未対応のオプションを無視します: ${arg}`);
+    else console.warn(`  ${t.unknownOption(arg)}`);
   }
   return flags;
 }
@@ -111,51 +104,45 @@ function deriveProjectName(cwd: string, override: string | undefined): string {
   return cleaned.length > 0 ? cleaned : "my-stdd-project";
 }
 
-const ACTION_LABEL: Record<FileAction, string> = {
-  created: "作成",
-  overwritten: "更新",
-  merged: "マージ（既存に追記）",
-  kept: "維持（既存を保持）",
-  skipped: "スキップ（既存を保持）",
-};
-
-function actionLabel(a: FileAction | undefined): string {
-  return a ? ACTION_LABEL[a] : "-";
+function actionLabel(a: FileAction | undefined, t: Messages): string {
+  return a ? t.action[a] : "-";
 }
 
-function summaryLabel(c: MergeSummary): string {
-  const parts: string[] = [];
-  if (c.created.length) parts.push(`新規 ${c.created.length}`);
-  if (c.updated.length) parts.push(`更新 ${c.updated.length}`);
-  if (c.removed.length) parts.push(`削除 ${c.removed.length}`);
-  if (c.skippedConflict.length) parts.push(`衝突回避 ${c.skippedConflict.length}`);
-  if (c.skippedModified.length) parts.push(`保持 ${c.skippedModified.length}`);
-  return parts.length ? parts.join(" / ") : "変更なし";
+function summaryLabel(c: MergeSummary, t: Messages): string {
+  const parts = [
+    [t.count.created, c.created],
+    [t.count.updated, c.updated],
+    [t.count.removed, c.removed],
+    [t.count.conflict, c.skippedConflict],
+    [t.count.modified, c.skippedModified],
+  ] as const;
+  const shown = parts.filter(([, files]) => files.length > 0).map(([label, files]) => `${label} ${files.length}`);
+  return shown.length ? shown.join(" / ") : t.count.none;
 }
 
 /** skippedConflict / skippedModified を、パス接頭辞付きで警告表示する。 */
-function printSkips(c: MergeSummary, prefix: string): void {
+function printSkips(c: MergeSummary, prefix: string, t: Messages): void {
   if (c.skippedConflict.length > 0) {
     console.log("");
-    console.log("  ⚠ 既存ファイルと衝突したため STDD 版を入れていません（手動確認を推奨）:");
+    console.log(`  ⚠ ${t.conflicts}`);
     c.skippedConflict.forEach((p) => console.log(`      - ${prefix}${p}`));
   }
   if (c.skippedModified.length > 0) {
     console.log("");
-    console.log("  ℹ 編集済み（tailoring）の STDD ファイルは保持しました（最新化は --force）:");
+    console.log(`  ℹ ${t.kept}`);
     c.skippedModified.forEach((p) => console.log(`      - ${prefix}${p}`));
   }
 }
 
-async function runInit(args: string[]): Promise<void> {
-  const flags = parseInitFlags(args);
+async function runInit(args: string[], t: Messages): Promise<void> {
+  const flags = parseInitFlags(args, t);
   const cwd = process.cwd();
   const projectName = deriveProjectName(cwd, flags.name);
 
   console.log("");
-  console.log(`  stdd v${VERSION}  現在のディレクトリに STDD を導入します`);
-  console.log(`  対象: ${cwd}`);
-  console.log(`  エージェント: ${flags.agents.join(" + ")}`);
+  console.log(`  ${t.header(VERSION)}`);
+  console.log(`  ${t.target}: ${cwd}`);
+  console.log(`  ${t.agents}: ${flags.agents.join(" + ")}`);
   console.log("");
 
   // .claude/ 等はファイル単位で非破壊マージするため、既存があっても全削除はしない。
@@ -177,99 +164,100 @@ async function runInit(args: string[]): Promise<void> {
     });
   } catch (err) {
     if (err instanceof InstallError) {
-      console.error(`\n  エラー: ${err.message}\n`);
+      console.error(`\n  ${t.error}: ${err.text[t.lang]}\n`);
       process.exit(1);
     }
     throw err;
   }
 
   console.log("");
-  console.log("  ✔ STDD を導入しました");
+  console.log(`  ✔ ${t.installed}`);
   if (result.claude) {
-    console.log(`    .claude/ (Claude)       : ${summaryLabel(result.claude)}  # 由来 .claude/.stdd/manifest.json`);
-    console.log(`    .claude/settings.json   : ${actionLabel(result.settings)}`);
-    console.log(`    .mcp.json               : ${actionLabel(result.mcp)}  # Playwright MCP`);
+    console.log(`    .claude/ (Claude)       : ${summaryLabel(result.claude, t)}  # ${t.from} .claude/.stdd/manifest.json`);
+    console.log(`    .claude/settings.json   : ${actionLabel(result.settings, t)}`);
+    console.log(`    .mcp.json               : ${actionLabel(result.mcp, t)}  # Playwright MCP`);
   }
   if (result.codex) {
-    console.log(`    .agents/ + .codex/ (Codex) : ${summaryLabel(result.codex)}  # 由来 .stdd/codex-manifest.json`);
-    console.log(`    AGENTS.md               : ${actionLabel(result.agentsMd)}  # spec-first ルール注入`);
-    console.log(`    .codex/config.toml      : ${actionLabel(result.codexConfig)}  # Playwright MCP`);
+    console.log(`    .agents/ + .codex/ (Codex) : ${summaryLabel(result.codex, t)}  # ${t.from} .stdd/codex-manifest.json`);
+    console.log(`    AGENTS.md               : ${actionLabel(result.agentsMd, t)}  # ${t.ruleInjection}`);
+    console.log(`    .codex/config.toml      : ${actionLabel(result.codexConfig, t)}  # Playwright MCP`);
   }
-  console.log(`    .stdd.config.yml        : ${actionLabel(result.config)}`);
-  console.log(`    docs/                   : ${actionLabel(result.docs)}`);
+  console.log(`    .stdd.config.yml        : ${actionLabel(result.config, t)}`);
+  console.log(`    docs/                   : ${actionLabel(result.docs, t)}`);
 
-  console.log(`    成果物の言語            : ${result.language}  # project.language（変更: stdd init --lang <ja|en>）`);
+  console.log(`    ${t.artifactLanguage.padEnd(t.lang === "ja" ? 17 : 23)} : ${result.language}  # project.language (${t.changeLanguage}: stdd init --lang <ja|en>)`);
 
   if (result.untranslated.length > 0) {
     console.log("");
-    console.log(`  ℹ ${result.language} 版がまだ無いため、日本語版を置いたファイル:`);
+    console.log(`  ℹ ${t.untranslated(result.language)}`);
     result.untranslated.forEach((p) => console.log(`      - ${p}`));
   }
 
-  if (result.claude) printSkips(result.claude, ".claude/");
-  if (result.codex) printSkips(result.codex, "");
+  if (result.claude) printSkips(result.claude, ".claude/", t);
+  if (result.codex) printSkips(result.codex, "", t);
 
   if (result.models) {
     console.log("");
     if (result.models.applied.length > 0) {
-      console.log(`  agent のモデルと effort（.stdd.config.yml の models.agents・models.effort。Claude のみ）: ${result.models.applied.join(", ")}`);
+      console.log(`  ${t.modelsApplied}: ${result.models.applied.join(", ")}`);
     }
     if (result.models.unknown.length > 0) {
-      console.log(`  ⚠ models.agents・models.effort に配布物に無い agent があります（無視しました）: ${result.models.unknown.join(", ")}`);
+      console.log(`  ⚠ ${t.modelsUnknown}: ${result.models.unknown.join(", ")}`);
     }
   }
   if (result.exclusions.detected.length > 0) {
     console.log("");
-    console.log(`  ℹ 削除された配布物を検出したので、復活させずに ${result.exclusions.file} へ記録しました:`);
+    console.log(`  ℹ ${t.deletedDetected(result.exclusions.file)}`);
     result.exclusions.detected.forEach((k) => console.log(`      - ${k}`));
-    console.log("    戻すときは: stdd init --include <kind>:<name>");
+    console.log(`    ${t.restore}: stdd init --include <kind>:<name>`);
   }
   if (result.exclusions.recorded.length > 0) {
     console.log("");
-    console.log(`  除外の記録（${result.exclusions.file}）: ${result.exclusions.recorded.join(", ")}`);
+    console.log(`  ${t.exclusions(result.exclusions.file)}: ${result.exclusions.recorded.join(", ")}`);
   }
 
   console.log("");
-  console.log("  次の手順:");
+  console.log(`  ${t.nextSteps}`);
   const steps: string[] = [];
   if (result.config === "created") {
-    steps.push(".stdd.config.yml の apps[].path / commands.* を実環境に合わせて調整");
+    steps.push(t.steps.config);
   }
-  if (result.claude) steps.push("claude を起動");
+  if (result.claude) steps.push(t.steps.claude);
   if (result.codex) {
-    steps.push("codex を起動");
-    steps.push("Codex で spec-first フックを有効化: /hooks で .codex/hooks.json を trust する");
+    steps.push(t.steps.codex);
+    steps.push(t.steps.codexHooks);
   }
-  steps.push("「STDD を導入して」と伝える  # 新規/既存を自動判定して進めます");
+  steps.push(t.steps.start);
   steps.forEach((s, i) => console.log(`    ${i + 1}. ${s}`));
   console.log("");
-  console.log("  ドキュメント: https://github.com/careerchain-ys/stdd");
+  console.log(`  ${t.docs}`);
   console.log("");
 }
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const [command, ...rest] = argv;
+  const t = messagesFor(argv);
 
   if (command === "--version" || command === "-v") {
     console.log(VERSION);
     return;
   }
-  if (command === undefined || command === "--help" || command === "-h" || command === "help") {
-    printHelp();
+  if (command === undefined || command.startsWith("--lang") || command === "--help" || command === "-h" || command === "help") {
+    console.log(t.help(VERSION));
     return;
   }
   if (command === "init") {
     if (rest.includes("--help") || rest.includes("-h")) {
-      printHelp();
+      console.log(t.help(VERSION));
       return;
     }
-    await runInit(rest);
+    await runInit(rest, t);
     return;
   }
 
-  console.error(`  エラー: 不明なコマンド "${command}"`);
-  printHelp();
+  console.error(`  ${t.error}: ${t.unknownCommand(command)}`);
+  console.log(t.help(VERSION));
   process.exit(1);
 }
 

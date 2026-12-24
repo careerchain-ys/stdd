@@ -2,10 +2,19 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 
+/** 利用者に見せる文。表示の言語は、導入に使う言語に合わせて cli が選ぶ。 */
+export interface LocalizedText {
+  ja: string;
+  en: string;
+}
+
+/** 導入を止める誤り。message は日本語の文で、表示には text を使う。 */
 export class InstallError extends Error {
-  constructor(message: string) {
-    super(message);
+  readonly text: LocalizedText;
+  constructor(text: LocalizedText) {
+    super(text.ja);
     this.name = "InstallError";
+    this.text = text;
   }
 }
 
@@ -280,7 +289,7 @@ export async function install(opts: InstallOptions): Promise<InstallResult> {
 
   const next = keysToExclusions(state.set);
   if (exclusionsToKeys(next).length > 0 || (await pathExists(exclusionsAbs))) {
-    await writeExclusions(exclusionsAbs, next);
+    await writeExclusions(exclusionsAbs, next, language);
   }
   result.exclusions = {
     recorded: exclusionsToKeys(next),
@@ -300,9 +309,10 @@ export function parseExclusionKey(raw: string): string {
   const kind = value.slice(0, sep) as ExclusionKind;
   const name = value.slice(sep + 1);
   if (sep <= 0 || !EXCLUSION_KINDS.includes(kind) || !EXCLUSION_NAME.test(name)) {
-    throw new InstallError(
-      `除外の指定は skill:<名前> / agent:<名前> / hook:<名前> の形で書いてください: "${raw}"`,
-    );
+    throw new InstallError({
+      ja: `除外の指定は skill:<名前> / agent:<名前> / hook:<名前> の形で書いてください: "${raw}"`,
+      en: `Write exclusions as skill:<name> / agent:<name> / hook:<name>: "${raw}"`,
+    });
   }
   return `${kind}:${name}`;
 }
@@ -341,21 +351,29 @@ async function readExclusions(abs: string): Promise<Exclusions> {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new InstallError(`除外の記録を JSON として読めません: ${abs}`);
+    throw new InstallError({
+      ja: `除外の記録を JSON として読めません: ${abs}`,
+      en: `Cannot read the exclusion record as JSON: ${abs}`,
+    });
   }
   const pick = (key: keyof Exclusions, kind: ExclusionKind): string[] => {
     const v = parsed[key];
     if (v === undefined) return [];
-    if (!Array.isArray(v)) throw new InstallError(`除外の記録の "${key}" は名前の配列にしてください: ${abs}`);
+    if (!Array.isArray(v)) throw new InstallError({
+      ja: `除外の記録の "${key}" は名前の配列にしてください: ${abs}`,
+      en: `"${key}" in the exclusion record must be an array of names: ${abs}`,
+    });
     return v.map((name) => parseExclusionKey(`${kind}:${String(name)}`).slice(kind.length + 1));
   };
   return { skills: pick("skills", "skill"), agents: pick("agents", "agent"), hooks: pick("hooks", "hook") };
 }
 
-async function writeExclusions(abs: string, ex: Exclusions): Promise<void> {
+async function writeExclusions(abs: string, ex: Exclusions, language: Language): Promise<void> {
   const body = {
     _note:
-      "stdd init が復活させない skill / agent / フックの記録。削除を検出すると自動で追記される。戻すときは stdd init --include <kind>:<name>",
+      language === "en"
+        ? "Skills / agents / hooks that stdd init does not restore. Deletions are detected and added automatically. To restore one: stdd init --include <kind>:<name>"
+        : "stdd init が復活させない skill / agent / フックの記録。削除を検出すると自動で追記される。戻すときは stdd init --include <kind>:<name>",
     ...ex,
   };
   await writeFileEnsured(abs, Buffer.from(`${JSON.stringify(body, null, 2)}\n`));
@@ -477,19 +495,31 @@ function isLanguage(value: string): value is Language {
   return (LANGUAGES as readonly string[]).includes(value);
 }
 
+/** 表示に使う言語。 */
+export function displayLanguage(requested: string | undefined, configText: string | undefined): Language {
+  // 誤りを伝える文の言語を選ぶための緩い判定。対応していない値でも止めない
+  if (requested !== undefined && isLanguage(requested)) return requested;
+  const configured = configText === undefined ? undefined : parseProjectLanguage(configText);
+  return configured !== undefined && isLanguage(configured) ? configured : DEFAULT_LANGUAGE;
+}
+
 /** 指定 → 既存の設定 → 既定の順に言語を決める。対応していない値は、黙って既定にせずエラーにする。 */
 function resolveLanguage(requested: string | undefined, configText: string | undefined): Language {
   const choices = LANGUAGES.join(" / ");
   if (requested !== undefined) {
-    if (!isLanguage(requested)) throw new InstallError(`言語は ${choices} で指定してください: "${requested}"`);
+    if (!isLanguage(requested)) throw new InstallError({
+      ja: `言語は ${choices} で指定してください: "${requested}"`,
+      en: `Specify the language as ${choices}: "${requested}"`,
+    });
     return requested;
   }
   const configured = configText === undefined ? undefined : parseProjectLanguage(configText);
   if (configured === undefined) return DEFAULT_LANGUAGE;
   if (!isLanguage(configured)) {
-    throw new InstallError(
-      `${CONFIG_FILE} の project.language は ${choices} で書いてください: "${configured}"（--lang で書き換えられます）`,
-    );
+    throw new InstallError({
+      ja: `${CONFIG_FILE} の project.language は ${choices} で書いてください: "${configured}"（--lang で書き換えられます）`,
+      en: `project.language in ${CONFIG_FILE} must be ${choices}: "${configured}" (you can rewrite it with --lang)`,
+    });
   }
   return configured;
 }
@@ -532,9 +562,10 @@ export function setProjectLanguage(yaml: string, language: Language): string {
   const lines = yaml.split("\n");
   const { header, indent, line } = locateProjectLanguage(lines);
   if (header === -1) {
-    throw new InstallError(
-      `${CONFIG_FILE} に project: のブロックが見つからないため、言語を書き換えられません。project.language を "${language}" にしてから実行し直してください`,
-    );
+    throw new InstallError({
+      ja: `${CONFIG_FILE} に project: のブロックが見つからないため、言語を書き換えられません。project.language を "${language}" にしてから実行し直してください`,
+      en: `Cannot change the language because ${CONFIG_FILE} has no project: block. Set project.language to "${language}" and run again`,
+    });
   }
   const eol = lines[header].endsWith("\r") ? "\r" : "";
   if (line === -1) {
@@ -582,25 +613,33 @@ async function assertAssets(assetsRoot: string, agents: AgentTarget[], language:
   const claudeSrc = path.join(assetsRoot, CLAUDE_DIR);
   const tplSrc = path.join(assetsRoot, CONFIG_TEMPLATES[language]);
   if (!(await isDir(claudeSrc))) {
-    throw new InstallError(
-      `配布アセットが見つかりません: ${claudeSrc}\n（パッケージのビルド時に 'npm run sync-assets' が実行されていない可能性があります）`,
-    );
+    throw new InstallError({
+      ja: `配布アセットが見つかりません: ${claudeSrc}\n（パッケージのビルド時に 'npm run sync-assets' が実行されていない可能性があります）`,
+      en: `Distribution assets not found: ${claudeSrc}\n('npm run sync-assets' may not have run when the package was built)`,
+    });
   }
   if (!(await isFile(tplSrc))) {
-    throw new InstallError(`設定テンプレートが見つかりません: ${tplSrc}`);
+    throw new InstallError({
+      ja: `設定テンプレートが見つかりません: ${tplSrc}`,
+      en: `Configuration template not found: ${tplSrc}`,
+    });
   }
   const mcpSrc = path.join(assetsRoot, MCP_TEMPLATE);
   if (!(await isFile(mcpSrc))) {
-    throw new InstallError(`MCP 設定テンプレートが見つかりません: ${mcpSrc}`);
+    throw new InstallError({
+      ja: `MCP 設定テンプレートが見つかりません: ${mcpSrc}`,
+      en: `MCP configuration template not found: ${mcpSrc}`,
+    });
   }
   if (agents.includes("codex")) {
     if (
       !(await isDir(path.join(assetsRoot, AGENTS_DIR))) ||
       !(await isDir(path.join(assetsRoot, CODEX_DIR)))
     ) {
-      throw new InstallError(
-        `Codex ビューの配布アセットが見つかりません: ${path.join(assetsRoot, AGENTS_DIR)} / ${path.join(assetsRoot, CODEX_DIR)}\n（'npm run build:adapters && npm run sync-assets' で生成されます）`,
-      );
+      throw new InstallError({
+        ja: `Codex ビューの配布アセットが見つかりません: ${path.join(assetsRoot, AGENTS_DIR)} / ${path.join(assetsRoot, CODEX_DIR)}\n（'npm run build:adapters && npm run sync-assets' で生成されます）`,
+        en: `Distribution assets for the Codex view not found: ${path.join(assetsRoot, AGENTS_DIR)} / ${path.join(assetsRoot, CODEX_DIR)}\n(generate them with 'npm run build:adapters && npm run sync-assets')`,
+      });
     }
   }
 }
@@ -686,7 +725,7 @@ async function readModelOverrides(targetDir: string): Promise<AgentOverrides> {
  * 値が別名でなければ InstallError（モデルの ID を書いた誤りを導入時に止める）。
  */
 export function parseAgentModelOverrides(yaml: string): Record<string, string> {
-  return parseModelsMap(yaml, "agents", MODEL_ALIASES, "モデルの別名");
+  return parseModelsMap(yaml, "agents", MODEL_ALIASES, { ja: "モデルの別名", en: "a model alias" });
 }
 
 /**
@@ -694,7 +733,7 @@ export function parseAgentModelOverrides(yaml: string): Record<string, string> {
  * 値が段階でなければ InstallError。
  */
 export function parseAgentEffortOverrides(yaml: string): Record<string, string> {
-  return parseModelsMap(yaml, "effort", EFFORT_LEVELS, "effort の段階");
+  return parseModelsMap(yaml, "effort", EFFORT_LEVELS, { ja: "effort の段階", en: "an effort level" });
 }
 
 /**
@@ -705,7 +744,7 @@ function parseModelsMap(
   yaml: string,
   section: string,
   allowed: readonly string[],
-  label: string,
+  label: LocalizedText,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   const lines = yaml.split(/\r?\n/);
@@ -736,12 +775,16 @@ function parseModelsMap(
     const name = strip(m[1]);
     const value = strip(m[2]);
     if (!EXCLUSION_NAME.test(name)) {
-      throw new InstallError(`${CONFIG_FILE} の models.${section} の名前が不正です: ${name}`);
+      throw new InstallError({
+        ja: `${CONFIG_FILE} の models.${section} の名前が不正です: ${name}`,
+        en: `Invalid name in models.${section} of ${CONFIG_FILE}: ${name}`,
+      });
     }
     if (!allowed.includes(value)) {
-      throw new InstallError(
-        `${CONFIG_FILE} の models.${section}.${name} は${label}（${allowed.join(" / ")}）で書いてください: ${value}`,
-      );
+      throw new InstallError({
+        ja: `${CONFIG_FILE} の models.${section}.${name} は${label.ja}（${allowed.join(" / ")}）で書いてください: ${value}`,
+        en: `models.${section}.${name} in ${CONFIG_FILE} must be ${label.en} (${allowed.join(" / ")}): ${value}`,
+      });
     }
     out[name] = value;
   }
@@ -1080,7 +1123,7 @@ async function injectAgentsMd(assetsRoot: string, targetDir: string): Promise<Fi
   const rule = (await fs.readFile(ruleAbs, "utf8")).trim();
   const block =
     `${AGENTS_MARK_BEGIN}\n` +
-    `<!-- このブロックは STDD が管理します。手動編集は次回 stdd init で上書きされます。 -->\n\n` +
+    `<!-- STDD manages this block. Manual edits are overwritten by the next stdd init. -->\n\n` +
     `${rule}\n\n` +
     `${AGENTS_MARK_END}`;
 

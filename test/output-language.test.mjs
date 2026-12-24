@@ -1,4 +1,4 @@
-// 出力言語のルール（会話はユーザーの言語、成果物は project.language）の検査。方針は docs/i18n-plan.md §2.1。
+// 出力言語のルール（会話はユーザーの言語、成果物は project.language）の検査。方針は docs/config-driven-authoring.md §13。
 //   node --test test/output-language.test.mjs
 // このディレクトリ（test/）は配布対象外。
 import test from "node:test";

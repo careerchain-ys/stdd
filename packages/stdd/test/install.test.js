@@ -321,7 +321,7 @@ test("AGENTS.md の注入ブロックは導入先に存在しないパスを案�
     "注入ブロックが導入先に存在しない packages/core を案内している",
   );
   // 管理主体と再導入時の扱いは明示する。
-  assert.match(agentsMd, /STDD が管理します/);
+  assert.match(agentsMd, /STDD manages this block/);
   assert.match(agentsMd, /stdd init/);
 });
 
@@ -725,7 +725,7 @@ test("setAgentEffort: effort の行を書き換え、無ければ frontmatter �
   assert.equal(setAgentEffort("---\nname: a\neffort: low\n---\n", "max"), "---\nname: a\neffort: max\n---\n");
 });
 
-// ---- 言語の選択（docs/i18n-plan.md §2.2・§2.3） ----------------------------
+// ---- 言語の選択（docs/config-driven-authoring.md §13 §2.2・§2.3） ----------------------------
 
 const TPL_REL = "skills/auto-implement/templates/plan.md";
 
@@ -875,4 +875,63 @@ test("init --help はヘルプを表示するだけで、導入を実行しな�
     assert.match(r.stdout, /--lang <ja\|en>/);
     assert.deepEqual(await fs.readdir(cwd), [], args.join(" "));
   }
+});
+
+// ---- 表示の言語（導入に使う言語に合わせる。docs/config-driven-authoring.md §13） ----
+
+const JAPANESE = /[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/;
+const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "cli.js");
+const runCli = (cwd, ...args) => {
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8" });
+  return { status: r.status, out: r.stdout + r.stderr };
+};
+const emptyDir = () => fs.mkdtemp(path.join(os.tmpdir(), "stdd-cli-"));
+
+test("init の表示は、--lang en なら英語、指定なしなら日本語", async () => {
+  const en = await emptyDir();
+  const first = runCli(en, "init", "--lang", "en", "--name", "demo");
+  assert.equal(first.status, 0, first.out);
+  assert.match(first.out, /STDD installed/);
+  assert.doesNotMatch(first.out, JAPANESE);
+  // 2 回目からは設定の project.language で決まる。削除の検出・編集済み・不明な引数の表示も英語
+  await fs.rm(path.join(en, ".claude", "skills", "kaizen"), { recursive: true });
+  await fs.rm(path.join(en, ".agents", "skills", "kaizen"), { recursive: true });
+  await fs.appendFile(path.join(en, ".claude", "skills", "create-pr", "SKILL.md"), "edited\n");
+  const again = runCli(en, "init", "--unknown", "--agent", "other");
+  assert.equal(again.status, 0, again.out);
+  assert.match(again.out, /skill:kaizen/);
+  assert.match(again.out, /create-pr/);
+  assert.doesNotMatch(again.out, JAPANESE);
+  for (const f of [".stdd/exclusions.json", ".claude/settings.json"]) assert.doesNotMatch(await fs.readFile(path.join(en, f), "utf8"), JAPANESE, f);
+
+  const ja = runCli(await emptyDir(), "init", "--name", "demo");
+  assert.equal(ja.status, 0, ja.out);
+  assert.match(ja.out, /STDD を導入しました/);
+});
+
+test("エラーとヘルプも、導入に使う言語で表示する", async () => {
+  const en = await emptyDir();
+  await fs.writeFile(path.join(en, ".stdd.config.yml"), 'version: 1\nproject:\n  name: "x"\n  language: "en"\n');
+  for (const args of [["init", "--exclude", "kaizen"], ["init", "--lang", "fr"], ["nope"], ["--help"], ["init", "--help"]]) {
+    const { out } = runCli(en, ...args);
+    assert.doesNotMatch(out, JAPANESE, args.join(" "));
+  }
+  assert.match(runCli(en, "init", "--exclude", "kaizen").out, /Error: .*skill:<name>/);
+  await fs.appendFile(path.join(en, ".stdd.config.yml"), "models:\n  agents:\n    qa-engineer: gpt\n");
+  const bad = runCli(en, "init");
+  assert.equal(bad.status, 1);
+  assert.match(bad.out, /model alias/);
+  assert.doesNotMatch(bad.out, JAPANESE);
+
+  const none = await emptyDir();
+  assert.match(runCli(none, "--help").out, /使い方/);
+  assert.match(runCli(none, "--help").out, /--help --lang en/); // 英語話者への案内
+  assert.doesNotMatch(runCli(none, "--help", "--lang", "en").out, JAPANESE);
+});
+
+test("InstallError は日英の両方の文を持つ", async () => {
+  const src = await fs.readFile(path.join(path.dirname(CLI), "..", "src", "install.ts"), "utf8");
+  const calls = src.match(/new InstallError\(/g).length;
+  const pairs = src.match(/new InstallError\(\{\s*ja:[\s\S]*?\ben:/g).length;
+  assert.equal(pairs, calls);
 });
