@@ -55,6 +55,8 @@ bash .claude/hooks/trace-audit.sh --changed $(git diff --name-only origin/<prima
 
 - **Conversation**: reply in the language the user speaks to you in. Do not follow the language this rule or the skills are written in
   (they are in English whatever the project's language is).
+  This also holds for the closing report after you have written artifacts in another language: reply in the language of the user's
+  latest message, not in the language of the files.
 - **Artifacts** (Spec / PLAN / PR / issue / review and measurement reports): write them in `project.language` of `.stdd.config.yml` (`ja` / `en`;
   `ja` when omitted). Follow the setting even when it differs from the conversation language (the reader is not necessarily the person you are talking to).
 - The headings, example sentences and report formats shown in the skills are English text. When `project.language` is another language, translate them before use:
