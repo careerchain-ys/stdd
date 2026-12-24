@@ -1,0 +1,86 @@
+# Issue form for development feedback (a GitHub issue form).
+#
+# The entry point for people who file from the web. To use it, place it at `.github/ISSUE_TEMPLATE/dev-feedback.yml`
+# (stdd init does not distribute .github, so only projects that need it add it).
+# AI agents do not use the form; they file with `dev-feedback.sh file`.
+#
+# The form's `labels:` can only attach fixed values, so priority and category labels are not attached.
+# Add the priority and category labels after filing, or check for missing ones in the list from `dev-feedback.sh audit`.
+# If you changed the label names in `feedback.labels` of `.stdd.config.yml`, change `labels:` below to match.
+name: Development feedback
+description: File a process problem that came up during development (errors in the feature's spec and implementation bugs are out of scope)
+labels: ["dev-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **File only what would happen again in the next piece of work or in another feature.**
+        For an error in the feature's spec, fix the spec. For an implementation bug, fix the PR in question.
+
+        First search the `dev-feedback` label to see whether the same thing has already been filed.
+        If it has, do not open a new issue. Comment on that issue in the following form (starting at the beginning of the line).
+
+        `Recurrence — YYYY-MM-DD (branch / PR): one line`
+
+        Do not file something whose cost stays the same no matter when it is fixed. Close this form without submitting.
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: Decide by whether the cost of postponing it grows over time (not by the amount of work)
+      options:
+        - High (before starting the next unit of work; fixing it later costs far more)
+        - Medium (before the number of features grows; the cost grows in proportion to the number of features)
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: category
+    attributes:
+      label: Category
+      description: The kind of place to change. Select all that apply
+      options:
+        - label: spec-format (templates, document conventions)
+        - label: skill
+        - label: agent
+        - label: automation (hooks, check scripts, CI)
+        - label: flow (development flow)
+        - label: coding-rules (coding conventions)
+        - label: other (the place to change is not decided)
+
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Only what you know (branch / PR number)
+
+  - type: input
+    id: target
+    attributes:
+      label: Candidate target
+      description: Path of the file to change. If undecided, write "TBD"
+
+  - type: textarea
+    id: phenomenon
+    attributes:
+      label: What happened
+      description: Describe it concretely enough to reproduce (files, agent names, actual exchanges)
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: What will happen next if this is left as it is
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What to add or change in the target, down to the direction of the wording
+    validations:
+      required: true

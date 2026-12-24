@@ -86,6 +86,18 @@ test("種別ごとに数え、all は references/ を含む", async () => {
   assert.ok(m.totals.all > m.totals.skill + m.totals.agent);
 });
 
+test("英語版のテンプレート（.en.md）は総量に入れない（導入先で読まれるのは片方だけ）", async () => {
+  const root = await makeRoot();
+  const before = await measure(root);
+  const dir = path.join(root, "packages", "core", "skills", "a", "templates");
+  await fs.mkdir(dir);
+  await fs.writeFile(path.join(dir, "t.md"), "雛形\n");
+  await fs.writeFile(path.join(dir, "t.en.md"), "A template\n");
+  const after = await measure(root);
+  assert.equal(after.totals.all, before.totals.all + charCount("雛形\n"));
+  assert.equal(after.counts.all, before.counts.all + 1);
+});
+
 test("基準値どおりなら合格", async () => {
   const root = await makeRoot();
   await freshBaseline(root);

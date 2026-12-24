@@ -12,7 +12,11 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const skillDir = path.join(repoRoot, "packages/core/skills/documenting-tech-specs");
 const structure = JSON.parse(fs.readFileSync(path.join(skillDir, "references/doc-structure.json"), "utf8"));
-const LANG = "ja"; // テンプレートの本文の言語
+const LANG = "ja"; // 原文の言語
+
+/** その言語のテンプレートのパス（日本語が原文、ほかは `<名前>.<言語>.md`）。 */
+const templatePath = (doc, lang) =>
+  path.resolve(skillDir, lang === LANG ? doc.template : doc.template.replace(/\.md$/, `.${lang}.md`));
 
 /** テンプレートの ````markdown ～ ```` の中身（文書として書き写す部分）。 */
 function templateBody(text) {
@@ -86,19 +90,21 @@ test("すべての名前がすべての言語で定義されている", () => {
 });
 
 test("feature 階層のテンプレートがすべて構造定義に載っている", () => {
-  const listed = new Set(docs.map(([, d]) => path.resolve(skillDir, d.template)));
+  const listed = new Set(docs.flatMap(([, d]) => structure.languages.map((lang) => templatePath(d, lang))));
   const featureTemplates = fs.readdirSync(path.join(skillDir, "templates"))
-    .filter((f) => f.endsWith(".md") && !f.endsWith("-common.md"))
+    .filter((f) => f.endsWith(".md") && !/-common(\.\w+)?\.md$/.test(f))
     .map((f) => path.join(skillDir, "templates", f));
   assert.ok(featureTemplates.length > 0);
   assert.deepEqual(featureTemplates.filter((f) => !listed.has(f)), []);
 });
 
 for (const [name, doc] of docs) {
-  test(`${name}: テンプレートの章・表・版が構造定義と一致する`, () => {
-    const text = fs.readFileSync(path.resolve(skillDir, doc.template), "utf8");
-    assert.deepEqual(checkTemplate(doc, text, LANG, structure.common), []);
-  });
+  for (const lang of structure.languages) {
+    test(`${name}（${lang}）: テンプレートの章・表・版が構造定義と一致する`, () => {
+      const text = fs.readFileSync(templatePath(doc, lang), "utf8");
+      assert.deepEqual(checkTemplate(doc, text, lang, structure.common), []);
+    });
+  }
 }
 
 test("食い違うテンプレートを不合格にする", () => {

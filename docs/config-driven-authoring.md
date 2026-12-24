@@ -135,7 +135,7 @@ skill / agent / rule の定義は、エージェントが読み込むたびに�
 | `agent` | `packages/core/agents/<name>.md` 全体（共通の部品を差し込んだ後。§10） | agent の起動時（システムプロンプトに載る） |
 | `agent-description` | agent の `description` | 全セッションで常に |
 | `rule` | `packages/core/rules/*.md` | 全セッションで常に |
-| `all` | skills / agents / rules 配下の `.md` の合計（`references/`・`templates/` を含む） | — |
+| `all` | skills / agents / rules 配下の `.md` の合計（`references/`・`templates/` を含む。英語版の `.en.md` は、導入先に置かれるのが日英の片方だけなので除く） | — |
 
 ### 7.2 ルール
 
@@ -315,3 +315,22 @@ IMPORTANT・MUST・CRITICAL のような強調の言葉を書かない。
 ```bash
 node --test test/harness-wording.test.mjs
 ```
+
+## 12. テンプレートは日英の 2 版を対で持つ
+
+導入先は `project.language` でテンプレートの言語を選ぶ。片方だけを直すと、言語によって違う規則で文書が作られる。
+
+- skill の `templates/` と `examples/` の下のファイルは、日本語版 `<名前>.<拡張子>` を原文とし、英語版 `<名前>.en.<拡張子>` を並べる。
+  `stdd init` は選ばれた言語の版だけを、接尾辞の無い名前で置く。
+- 日本語版を変えたら、同じ変更を英語版にも入れる。見出しの番号・表の列数・ID の並びは両版で同じにする。
+- 本文から別のテンプレートを指すときは、英語版の中でも接尾辞の無い名前で書く（導入先では接尾辞が外れるため）。
+- Spec の章名・列名・行の見出しは `doc-structure.json` の `en` の名前に合わせる。
+
+### 12.1 検証
+
+```bash
+node --test test/template-languages.test.mjs
+node --test test/doc-structure.test.mjs
+```
+
+検査は構造・ID・訳し残しを見る。文の意味が一致しているかは見ないので、レビューで確かめる。

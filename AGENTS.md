@@ -54,7 +54,7 @@ stdd 本体はドキュメント・テンプレート・skill / agent 定義と�
 | プラグインメタデータの構文検証 | `for f in plugins/*/plugin.json; do python3 -m json.tool "$f" > /dev/null && echo "OK $f"; done` |
 | 禁止語監査                    | リポジトリの公開状態に応じて、旧名称・固有名詞が残っていないかを `grep -rI` で確認                                          |
 | トレーサビリティ監査スクリプトの検証 | `bash test/trace-audit.test.sh`（`packages/core/hooks/trace-audit.sh` の順方向 gap 検知・逆方向影響範囲の振る舞いテスト）        |
-| 設計書の表の突合の検証 | `bash test/trace-tables.test.sh`（layered の設計書一式を 1 か所ずつ壊し、レスポンスコード・行の ID・受入基準の突合が不合格にすることと、テンプレートの例文を読めることを確かめる） |
+| 設計書の表の突合の検証 | `bash test/trace-tables.test.sh`（layered の設計書一式を 1 か所ずつ壊し、レスポンスコード・行の ID・受入基準の突合が不合格にすることと、日英のテンプレートの例文を読めることを確かめる） |
 | フィードバックの仕組みのスクリプトの検証 | `bash test/dev-feedback.test.sh` / `bash test/pr-telemetry.test.sh` / `bash test/collect.test.sh`（偽の `gh` と `jq` で、起票・再発・見送り・テレメトリの投稿と集計の振る舞いを確かめる） |
 | PR 前レビューの台帳とゲートの検証 | `bash test/review-gate.test.sh`（担当の決定・処置の導出・ゲートの 3 条件と、`gh pr create` の直前のフック） |
 | 並行作業の重なりの検出の検証 | `bash test/work-overlap.test.sh`（ほかの作業ツリー・作成中の PR との重なりの検出を確かめる） |
@@ -66,7 +66,8 @@ stdd 本体はドキュメント・テンプレート・skill / agent 定義と�
 | skill / agent の強調の言葉の検査 | `node --test test/harness-wording.test.mjs`（「必ず」「絶対に」や `IMPORTANT` などを書いていないか。対象は `packages/core`・`plugins/`・本ファイル。規約は `docs/config-driven-authoring.md` §11） |
 | skill / agent の文字数の検査 | `npm run check:harness-size`（1 本あたりの上限と総量の基準値。規約は `docs/config-driven-authoring.md` §7。スクリプトのテストは `node --test test/harness-size.test.mjs`） |
 | 出力言語のルールの検査 | `node --test test/output-language.test.mjs`（会話と成果物の言語の決め方が rule と agent にあり、skill に日本語の決め打ちが無いことを確かめる。方針は `docs/i18n-plan.md`） |
-| 設計書の構造定義の検査 | `node --test test/doc-structure.test.mjs`（テンプレートの章名・列名・版の宣言が `documenting-tech-specs/references/doc-structure.json` と一致するか） |
+| 設計書の構造定義の検査 | `node --test test/doc-structure.test.mjs`（テンプレートの章名・列名・版の宣言が `documenting-tech-specs/references/doc-structure.json` と一致するか。日英の両方） |
+| テンプレートの日英の対応の検査 | `node --test test/template-languages.test.mjs`（`templates/` と `examples/` の英語版 `<名前>.en.<拡張子>` の欠落・構造と ID の食い違い・訳し残しを不合格にする。規約は `docs/config-driven-authoring.md` §12） |
 | 改修の伝播と転記の検査の検証 | `bash test/spec-propagation.test.sh` / `bash test/state-claims.test.sh`（依存関係から直す文書を出すこと・古い記述の残りの検出・転記の検出と、STDD 自身の skill・agent・規約に転記が無いことを確かめる） |
 | 生成物のドリフト検査          | `npm run check:adapters`（`.claude/` `.agents/` `.codex/` が `packages/core/` と一致するか検査。agent は共通の部品を差し込んだ結果で判定する）                          |
 | agent の共通の部品の検査 | `node --test test/shared-parts.test.mjs`（部品の参照が壊れていれば生成が失敗すること・配る agent に部品へ寄せていない書き写しが無いこと。規約は `docs/config-driven-authoring.md` §10） |
