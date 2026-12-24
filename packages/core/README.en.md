@@ -1,4 +1,4 @@
-<!-- translation-of: README.md sha256:06da193bbc682112c1a7fc0c744570aeec9fd9b796b86c1aaf62e1d7f0a7ea5c -->
+<!-- translation-of: README.md sha256:07491a42eb691f7c4ad8eda054bf9d24bec37a7f010d161fce12336990fdda0e -->
 > This is a translation. The Japanese original is [README.md](./README.md).
 
 # @stdd/core
@@ -94,7 +94,7 @@ Add a `yaml-language-server` directive at the top of `.stdd.config.yml` to get c
 ```
 
 (B) fetches the schema from GitHub each time instead of vendoring this package directly.
-For production use, we recommend replacing `main` with a release tag (e.g. `v2.0.0`) to pin the version.
+For production use, we recommend replacing `main` with a release tag (e.g. `v3.0.0`) to pin the version.
 
 > **Note**: The organization name in the URL above (`careerchain-ys`) is only the **name of the organization that hosts the public repository**. Using stdd involves no concepts or dependencies specific to that organization. The `$id` URL is resolved, as the identifier of the JSON Schema, from `yaml-language-server` references in downstream projects, so it is kept as is for compatibility. If the GitHub org / repo is renamed in the future, the URL will be updated in a separate phase.
 
