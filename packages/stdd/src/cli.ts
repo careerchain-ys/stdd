@@ -260,6 +260,10 @@ async function main(): Promise<void> {
     return;
   }
   if (command === "init") {
+    if (rest.includes("--help") || rest.includes("-h")) {
+      printHelp();
+      return;
+    }
     await runInit(rest);
     return;
   }

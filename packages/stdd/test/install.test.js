@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 import { install, mergeSettings, parseAgentEffortOverrides, parseAgentModelOverrides, parseProjectLanguage, setAgentEffort, setAgentModel, setProjectLanguage } from "../dist/install.js";
 
@@ -862,4 +864,15 @@ test("配布する設定の雛形は、日英で同じ設定になっている",
   const en = settings(await read(path.join(dir, "stdd.config.en.yml.tpl")));
   assert.ok(ja.includes('  language: "ja"'));
   assert.deepEqual(en, ja.map((l) => (l === '  language: "ja"' ? '  language: "en"' : l)));
+});
+
+test("init --help はヘルプを表示するだけで、導入を実行しない", async () => {
+  const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "cli.js");
+  for (const args of [["init", "--help"], ["init", "-h"], ["init", "--lang", "en", "--help"]]) {
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "stdd-help-"));
+    const r = spawnSync(process.execPath, [cli, ...args], { cwd, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /--lang <ja\|en>/);
+    assert.deepEqual(await fs.readdir(cwd), [], args.join(" "));
+  }
 });

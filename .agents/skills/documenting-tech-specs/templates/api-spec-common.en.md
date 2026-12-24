@@ -52,7 +52,7 @@ its HTTP status ([Response code system](../guides/response-codes.md)). Write the
   | --- | --- | --- |
   | `UNAUTHORIZED` | 401 | Not authenticated |
   | `FORBIDDEN` | 403 | No permission |
-  | `VALIDATION_ERROR` | 400 | Input validation error |
+  | `VALIDATION_ERROR` | 422 | Input validation error |
 
 ---
 
@@ -86,13 +86,13 @@ its HTTP status ([Response code system](../guides/response-codes.md)). Write the
 | Code | HTTP | Condition |
 | --- | --- | --- |
 | `EMAIL_ALREADY_EXISTS` | 409 | Duplicate email |
-| `VALIDATION_ERROR` | 400 | Input validation error |
+| `VALIDATION_ERROR` | 422 | Input validation error |
 
 ### GET /api/[resource]/{id}   — [Summary of the operation]
 
 (Repeat in the same format)
 
-Template version: 1.1
+Template version: 1.2
 ````
 
 ## Writing criteria
@@ -116,3 +116,4 @@ The version in the latest row is the current version. When you change the templa
 | --- | --- | --- |
 | 1.0 | Started version management (the content at this point is 1.0) | Add "Template version: 1.0" at the end of the document |
 | 1.1 | Added the `**SSoT**:` line at the top (when the API contract is held in OpenAPI or schema definitions, write its location and generate the listings from the code) | If OpenAPI or schema definitions are the SSoT, add the `**SSoT**:` line at the top. If this document is the SSoT, do nothing (only change the version notation to 1.1) |
+| 1.2 | Changed the HTTP status of `VALIDATION_ERROR` in the examples to 422 to match the default common codes (`guides/response-codes.md` §4) | If you copied the 400 from the examples, set it to the status your API actually returns. The implementation does not need to change |
