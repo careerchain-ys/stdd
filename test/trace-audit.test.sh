@@ -241,6 +241,13 @@ run "$D"; assert_contains "ssot: blockquote line is read" "[broken SSoT referenc
 assert_not_contains "ssot: template placeholder is skipped" "[OpenAPI"
 rm -rf "$D"
 
+# 14. enforce の行末コメント（設定の雛形の書き方）を値に含めない
+D=$(mktemp -d); mkbase "$D" warn
+printf '#### 閲覧 [UC-applies-01]\n' > "$D/docs/web/applies/REQUIREMENTS.md"
+sed_i 's/enforce: "warn"/enforce: "block"            # off | warn | block/' "$D/.stdd.config.yml"
+run "$D"; assert_rc "enforce: trailing comment is ignored" 2
+rm -rf "$D"
+
 echo ""
 echo "Total: $((PASS+FAIL))  Pass: $PASS  Fail: $FAIL"
 [ "$FAIL" -eq 0 ]

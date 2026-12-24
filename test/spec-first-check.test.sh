@@ -116,6 +116,13 @@ run_hook "$DOFF" "src/foo.ts"; assert_silent_exit0 "mode=off is silent for impl"
 # 9. enforce_spec_first: block → Spec/テスト未変更なら deny
 DBLK=$(make_repo "block")
 run_hook "$DBLK" "src/foo.ts"; assert_contains_exit0 "mode=block denies when no spec/test change" "$OUT" '"deny"'
+# 行末コメント（設定の雛形の書き方）が付いていても block として読む
+DCM=$(make_repo "block")
+sed 's/\(enforce_spec_first: "block"\)/\1   # off | warn | block/' "$DCM/.stdd.config.yml" > "$DCM/c.tmp" && mv "$DCM/c.tmp" "$DCM/.stdd.config.yml"
+run_hook "$DCM" "src/foo.ts"; DCM_OUT="$OUT"
+run_hook "$DBLK" "src/foo.ts"
+[ -n "$OUT" ] && [ "$DCM_OUT" = "$OUT" ] && ok "block with a trailing comment denies" || ng "block with a trailing comment denies"
+rm -rf "$DCM"
 
 # 10. enforce_spec_first: block → ブランチに Spec 変更があれば許可（無言）
 ( cd "$DBLK" && mkdir -p docs/feature-x && echo "x" > docs/feature-x/REQUIREMENTS.md && git add docs/feature-x/REQUIREMENTS.md )

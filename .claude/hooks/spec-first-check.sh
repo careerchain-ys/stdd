@@ -53,6 +53,15 @@ normalize_rel() {
 
 # --- .stdd.config.yml parser (no external dependencies; same approach as pre-push-check.sh) ---
 
+# Drop the trailing comment of a value (one per line). A # inside quotes is part of the value
+drop_comment() {
+    awk '{
+        if (match($0, /^"([^"\\]|\\.)*"/) || match($0, /^\047([^\047]|\047\047)*\047/)) $0 = substr($0, 1, RLENGTH)
+        else { sub(/^#.*$/, ""); sub(/[[:space:]]+#.*$/, "") }
+        print
+    }'
+}
+
 # Get a scalar value directly under a section: $1=section, $2=key
 yaml_scalar() {
     awk -v sec="$1:" -v k="$2:" '
@@ -62,7 +71,7 @@ yaml_scalar() {
             print $0
             exit
         }
-    ' "$CONFIG"
+    ' "$CONFIG" | drop_comment
 }
 
 # Print each path in apps[], one per line
@@ -73,7 +82,7 @@ yaml_apps_paths() {
             sub(/^[[:space:]]*path:[[:space:]]*/, "", $0)
             print $0
         }
-    ' "$CONFIG"
+    ' "$CONFIG" | drop_comment
 }
 
 # Value of docs.layout.requirements (nested key; uses the first requirements: line)

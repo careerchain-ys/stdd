@@ -86,11 +86,20 @@ strip_quotes() {
     printf '%s' "$v"
 }
 
+# Drop the trailing comment of a value (one per line). A # inside quotes is part of the value
+drop_comment() {
+    awk '{
+        if (match($0, /^"([^"\\]|\\.)*"/) || match($0, /^\047([^\047]|\047\047)*\047/)) $0 = substr($0, 1, RLENGTH)
+        else { sub(/^#.*$/, ""); sub(/[[:space:]]+#.*$/, "") }
+        print
+    }'
+}
+
 # Scalar value of a leaf key in the block (assumes key names are unique in the block)
 block_scalar() {
     printf '%s\n' "$BLOCK" | awk -v k="$1:" '
         $1 == k { sub(/^[[:space:]]*[^:]*:[[:space:]]*/, ""); print; exit }
-    '
+    ' | drop_comment
 }
 
 # Items of a list key in the block ("- item" form)
