@@ -13,7 +13,7 @@
 //   agent              agent の定義（.md 全体。共通の部品を差し込んだ後の文字数）。agent の起動時にシステムプロンプトへ載る
 //   agent-description  agent の description。全セッションで常に読まれる
 //   rule               rules/*.md。全セッションで常に読まれる
-//   all                skills / agents / rules 配下の .md の合計（references/ や templates/ を含む）
+//   all                skills / agents / rules 配下の .md の合計（references/ や templates/ を含み、英語版の .en.md を除く）
 //
 // 文字数は Unicode のコードポイントで数える（日本語 1 文字 = 1）。
 // 規約は docs/config-driven-authoring.md §7。
@@ -133,9 +133,10 @@ export async function measure(root) {
     items.push({ id: `rule:${path.basename(abs, ".md")}`, kind: "rule", size: charCount(await fs.readFile(abs, "utf8")) });
   }
 
+  // 英語版のテンプレート（<名前>.en.md）は数えない。導入先に置かれるのは日英の片方だけのため。
   for (const d of [skillsDir, agentsDir, rulesDir]) {
     for (const abs of await listFiles(d)) {
-      if (!abs.endsWith(".md")) continue;
+      if (!abs.endsWith(".md") || abs.endsWith(".en.md")) continue;
       all += charCount(await fs.readFile(abs, "utf8"));
       allCount++;
     }

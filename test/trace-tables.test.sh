@@ -207,21 +207,33 @@ GUIDE=$(awk -F'|' '/^## 4\./{on=1} /^## 5\./{on=0} on && $2 ~ /`[A-Z_]+`/ && $3 
 SCRIPT=$(sed -n "s/.*COMMON_CODES=\$'\\(.*\\)'.*/\\1/p" "$AUDIT" | sed 's/\\n/\n/g; s/\\t/=/g' | LC_ALL=C sort | tr '\n' ' ')
 [ -n "$GUIDE" ] && [ "$GUIDE" = "$SCRIPT" ] && ok "default common codes match the guide" || { RC=0; OUT="guide: $GUIDE / script: $SCRIPT"; ng "default common codes match the guide"; }
 
-# --- テンプレートの例文で書いた一式を読める（章名・列名がテンプレートと一致している） ---
-D=$(mktemp -d); mkdir -p "$D/docs/orders"; cp "$FIXTURE/.stdd.config.yml" "$D/"
+# --- テンプレートの例文で書いた一式を読める（章名・列名がテンプレートと一致している）。日英の両方で確かめる ---
 extract_template() {  # $1=テンプレート $2=出力先。```` で囲んだ例文を取り出し、<feature> と XXX を埋める
     awk '/^````markdown/{on=1; next} /^````$/{on=0} on' "$1" | sed 's/<feature>/orders/g; s/XXX-/ORD-/g' > "$2"
 }
-extract_template "$REPO_ROOT/packages/core/skills/documenting-requirements/templates/requirements.md" "$D/docs/orders/REQUIREMENTS.md"
-extract_template "$TEMPLATES/api-design.md"         "$D/docs/orders/API_DESIGN.md"
-extract_template "$TEMPLATES/api-test-design.md"    "$D/docs/orders/API_TEST_DESIGN.md"
-extract_template "$TEMPLATES/screen-design.md"      "$D/docs/orders/SCREEN_DESIGN.md"
-extract_template "$TEMPLATES/screen-test-design.md" "$D/docs/orders/SCREEN_TEST_DESIGN.md"
-extract_template "$TEMPLATES/test-design.md"        "$D/docs/orders/TEST_DESIGN.md"
-run "$D"
-assert_not_contains "templates: every table is readable" "[unreadable table]"
-assert_not_contains "templates: no code format errors" "[code format]"
-printf '%s' "$OUT" | grep -qE 'codes [1-9][0-9]*, row IDs [1-9][0-9]*\)' && ok "templates: codes and row ids are read" || ng "templates: codes and row ids are read"
+REQ_TEMPLATES="$REPO_ROOT/packages/core/skills/documenting-requirements/templates"
+for TPL_LANG in ja en; do
+    [ "$TPL_LANG" = "ja" ] && EXT=".md" || EXT=".$TPL_LANG.md"
+    D=$(mktemp -d); mkdir -p "$D/docs/orders"; cp "$FIXTURE/.stdd.config.yml" "$D/"
+    subst "s/language: \"ja\"/language: \"$TPL_LANG\"/" "$D/.stdd.config.yml"
+    extract_template "$REQ_TEMPLATES/requirements$EXT"    "$D/docs/orders/REQUIREMENTS.md"
+    extract_template "$TEMPLATES/api-design$EXT"         "$D/docs/orders/API_DESIGN.md"
+    extract_template "$TEMPLATES/api-test-design$EXT"    "$D/docs/orders/API_TEST_DESIGN.md"
+    extract_template "$TEMPLATES/screen-design$EXT"      "$D/docs/orders/SCREEN_DESIGN.md"
+    extract_template "$TEMPLATES/screen-test-design$EXT" "$D/docs/orders/SCREEN_TEST_DESIGN.md"
+    extract_template "$TEMPLATES/test-design$EXT"        "$D/docs/orders/TEST_DESIGN.md"
+    run "$D"
+    assert_not_contains "templates ($TPL_LANG): every table is readable" "[unreadable table]"
+    assert_not_contains "templates ($TPL_LANG): no code format errors" "[code format]"
+    COUNTS=$(printf '%s' "$OUT" | grep -oE 'codes [1-9][0-9]*, row IDs [1-9][0-9]*')
+    [ -n "$COUNTS" ] && ok "templates ($TPL_LANG): codes and row ids are read" || ng "templates ($TPL_LANG): codes and row ids are read"
+    # 指摘の件数も日英で同じになる（訳で受入基準の書式や参照が読めなくなっていない）
+    GAPS=$(printf '%s\n' "$OUT" | grep -oE '^ *[^ ]* *\[[a-z ]+\]' | LC_ALL=C sort | uniq -c)
+    if [ "$TPL_LANG" = "ja" ]; then JA_COUNTS="$COUNTS"; JA_GAPS="$GAPS"; else
+        [ "$COUNTS" = "$JA_COUNTS" ] && ok "templates ($TPL_LANG): same counts as ja" || ng "templates ($TPL_LANG): same counts as ja ($JA_COUNTS)"
+        [ "$GAPS" = "$JA_GAPS" ] && ok "templates ($TPL_LANG): same findings as ja" || ng "templates ($TPL_LANG): same findings as ja ($JA_GAPS)"
+    fi
+done
 
 echo ""
 echo "Total: $((PASS+FAIL))  Pass: $PASS  Fail: $FAIL"
