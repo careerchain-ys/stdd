@@ -1,4 +1,4 @@
-<!-- translation-of: SECURITY.md sha256:b491b39ca50d75097c43d358134a27416c2d737d1371b5de3dde336cc0c4c104 -->
+<!-- translation-of: SECURITY.md sha256:732acfd1a2b684f6e809ac26fc86219ede47488526dd22b27362f01b3fcf79dd -->
 > This is a translation. The Japanese original is [SECURITY.md](./SECURITY.md).
 
 # Security policy
@@ -24,7 +24,7 @@ You can check the latest version at [`@careerchain/stdd` on npm](https://www.npm
 
 **Do not report vulnerabilities in public issues.** A fix must be distributed before the vulnerability is used in an attack.
 
-### Recommended: GitHub Private Vulnerability Reporting
+### GitHub Private Vulnerability Reporting
 
 Use the standard GitHub flow below. Your report is kept in a private area that only the maintainers can view.
 
@@ -32,9 +32,7 @@ Use the standard GitHub flow below. Your report is kept in a private area that o
 2. Click **Report a vulnerability**
 3. Fill in the reproduction steps, the expected scope of impact, and a PoC (if you have one), then submit
 
-### If you need an alternative
-
-If you cannot use the route above, for example because you do not have a GitHub account, contact the maintainers and we will tell you another way to reach us.
+This is the only channel for reports. You need a GitHub account (free) to report.
 
 ### Information to include in the report
 

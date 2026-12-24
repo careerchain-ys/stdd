@@ -22,7 +22,7 @@
 # With --exempt emergency, the PR body also needs an "Emergency mode" heading ("緊急モード" in Japanese).
 #
 # Fields: size, time, review rounds and exemption, feedback triage counts. Schema 2 added totals from the pre-PR review
-# ledger (reviewing-changes/scripts/review-ledger.sh): findings by action, independence, and findings that could not be
+# ledger (reviewing-changes/scripts/review-ledger.sh): findings by disposition, independence, and findings that could not be
 # verified by running, by role. A field that could not be measured is null (distinct from 0).
 #
 # Records live outside the worktree (stdd-telemetry/<branch>.tsv under the git common directory), so they are never part

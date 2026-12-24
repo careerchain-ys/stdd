@@ -1,5 +1,5 @@
 #!/bin/bash
-# review-ledger.sh — ledger for pre-PR reviews: role selection, action derivation, and the gate before PR creation.
+# review-ledger.sh — ledger for pre-PR reviews: role selection, disposition derivation, and the gate before PR creation.
 #
 # Usage:
 #   review-ledger.sh [--root <dir>] [--base <ref>] <command> [args]
@@ -14,24 +14,24 @@
 #                              Record the finding IDs listed at the end of a reviewer report (--ids none if there are none)
 #   add --id <ID> --role <role> --trigger <condition> --frequency always|conditional|rare --impact critical|major|minor
 #       --target <what is affected> --evidence 1-5
-#                              Put a finding in the ledger and show the derived action. The security role omits --frequency
+#                              Put a finding in the ledger and show the derived disposition. The security role omits --frequency
 #   raise --id <ID> [--frequency <value>] [--impact <value>] [--evidence <1-5>]
-#                              Raise the assessment or the evidence level (they cannot be lowered)
+#                              Raise the assessment or the confidence level (they cannot be lowered)
 #   fixed --id <ID> --commit <SHA> | filed --id <ID> --issue <number> | defer --id <ID> --reason <reason>
-#                              Record the state of a finding. defer works only when the action is may-defer
+#                              Record the state of a finding. defer works only when the disposition is may-defer
 #   derive --role <role> [--frequency <value>] --impact <value> --target <what is affected> [--evidence <1-5>]
-#                              Only derive the action (records nothing). Used by the Phase 1a / 1b / 2.5 reviews
+#                              Only derive the disposition (records nothing). Used by the Phase 1a / 1b / 2.5 reviews
 #   gate                       Check the three conditions before creating a PR (exit 1 if not met)
 #   summary [--json]           Show ledger totals (--json is for process telemetry)
-#   table                      Show the likelihood table and the action table
+#   table                      Show the likelihood table and the disposition table
 #
-# The likelihood and action tables live only in likelihood() and action() of this script. Do not copy them into documents.
+# The likelihood and disposition tables live only in likelihood() and disposition() of this script. Do not copy them into documents.
 #
-# Actions: fix (must be fixed) / file (file an issue) / may-defer / unconfirmed.
+# Dispositions: fix (must be fixed) / file (file an issue) / may-defer / unconfirmed.
 # Roles (one launch each): cross / consistency / requirements / tech-specs / test /
 #   code-quality / code-performance (performance and error handling) / security
-#   Roles that verify by running: test / code-quality / code-performance / security. For these, a finding whose action
-#   would be fix becomes unconfirmed unless the evidence level is 4 or higher (verified by running).
+#   Roles that verify by running: test / code-quality / code-performance / security. For these, a finding whose disposition
+#   would be fix becomes unconfirmed unless the confidence level is 4 or higher (verified by running).
 #   Unconfirmed findings do not count toward the exit conditions
 #
 # Values written in Japanese by earlier versions (such as "常時" / "致命" / "直す") are accepted, and converted when read.
@@ -216,7 +216,7 @@ lines() { read_ledger | awk -F'\t' -v t="$1" '$1 == t'; }
 current_round() { lines round | awk -F'\t' 'END { print ($2 == "" ? 0 : $2) }'; }
 
 # ---------------------------------------------------------------------------
-# Deriving the action (the tables live only here)
+# Deriving the disposition (the tables live only here)
 # ---------------------------------------------------------------------------
 # Likelihood: $1 = frequency, $2 = scope
 likelihood() {
@@ -226,8 +226,8 @@ likelihood() {
         conditional/single|rare/multiple|rare/single) echo low ;;
     esac
 }
-# Action: $1 = kind, $2 = likelihood, $3 = impact
-action() {
+# Disposition: $1 = kind, $2 = likelihood, $3 = impact
+disposition() {
     case "$1/$2/$3" in
         */*/critical) echo fix ;;
         product/high/major|product/medium/major) echo fix ;;
@@ -238,7 +238,7 @@ action() {
     esac
 }
 # Security role: frequency is not assessed and impact alone decides (even minor is filed)
-security_action() {
+security_disposition() {
     case "$1" in critical|major) echo fix ;; minor) echo file ;; esac
 }
 
@@ -260,21 +260,21 @@ valid_impact() { case "$1" in critical|major|minor) return 0 ;; esac; return 1; 
 rank_freq()   { case "$1" in rare) echo 1 ;; conditional) echo 2 ;; always) echo 3 ;; *) echo 0 ;; esac; }
 rank_impact() { case "$1" in minor) echo 1 ;; major) echo 2 ;; critical) echo 3 ;; *) echo 0 ;; esac; }
 
-# Output: kind<TAB>scope<TAB>likelihood<TAB>action
-# $5 = evidence level (not checked if empty)
+# Output: kind<TAB>scope<TAB>likelihood<TAB>disposition
+# $5 = confidence level (not checked if empty)
 derive() {
     local role="$1" freq="$2" impact="$3" target="$4" ev="${5:-}" kind scope lk act
     kind=$(kind_of_diff); scope=$(scope_of "$target")
     if [ "$role" = security ]; then
-        lk="-"; act=$(security_action "$impact")
+        lk="-"; act=$(security_disposition "$impact")
     else
-        lk=$(likelihood "$freq" "$scope"); act=$(action "$kind" "$lk" "$impact")
+        lk=$(likelihood "$freq" "$scope"); act=$(disposition "$kind" "$lk" "$impact")
     fi
-    # For roles that verify by running, fix requires evidence level 4 or higher
+    # For roles that verify by running, fix requires confidence level 4 or higher
     if [ "$act" = fix ] && is_proof "$role" && [ -n "$ev" ] && [ "$ev" -lt 4 ]; then act=unconfirmed; fi
     printf '%s\t%s\t%s\t%s\n' "$kind" "$scope" "$lk" "$act"
 }
-action_note() { # $1 = action
+disposition_note() { # $1 = disposition
     [ "$1" = unconfirmed ] && printf ' (would be fix, but not verified by running; once verified, raise --evidence 4)'
     return 0
 }
@@ -423,7 +423,7 @@ cmd_add() {
     else
         valid_freq "$OPT_frequency" || die "--frequency is one of: always / conditional / rare"
     fi
-    case "$OPT_evidence" in [1-5]) ;; *) die "--evidence is the evidence level (1-5, see assessing-change-impact §1)" ;; esac
+    case "$OPT_evidence" in [1-5]) ;; *) die "--evidence is the confidence level (1-5, see assessing-change-impact §1)" ;; esac
     [ -z "$(finding_field "$OPT_id" 2)" ] || die "ID $OPT_id is already in the ledger (use raise to raise its assessment)"
     local n d
     n=$(current_round); [ "$n" -gt 0 ] || die "no round has been started (round start)"
@@ -433,7 +433,7 @@ $d
 EOF
     record finding "$OPT_id" "$n" "$OPT_role" "$OPT_frequency" "$OPT_impact" "$kind" "$scope" "$lk" "$act" \
         "$OPT_evidence" "$(clean "$OPT_trigger")" "$(clean "$OPT_target")"
-    echo "$OPT_id: kind $kind / scope $scope / likelihood $lk / impact $OPT_impact → action: $act$(action_note "$act")"
+    echo "$OPT_id: kind $kind / scope $scope / likelihood $lk / impact $OPT_impact → disposition: $act$(disposition_note "$act")"
 }
 
 cmd_raise() {
@@ -456,8 +456,8 @@ EOF
         impact="$OPT_impact"
     fi
     if [ -n "$OPT_evidence" ]; then
-        case "$OPT_evidence" in [1-5]) ;; *) die "--evidence is the evidence level (1-5)" ;; esac
-        [ "$OPT_evidence" -ge "$evidence" ] || die "the evidence level cannot be lowered ($evidence → $OPT_evidence)"
+        case "$OPT_evidence" in [1-5]) ;; *) die "--evidence is the confidence level (1-5)" ;; esac
+        [ "$OPT_evidence" -ge "$evidence" ] || die "the confidence level cannot be lowered ($evidence → $OPT_evidence)"
         evidence="$OPT_evidence"
     fi
     local d kind scope lk act
@@ -466,7 +466,7 @@ EOF
 $d
 EOF
     record finding "$OPT_id" "$n" "$role" "$freq" "$impact" "$kind" "$scope" "$lk" "$act" "$evidence" "$trigger" "$target"
-    echo "$OPT_id: kind $kind / scope $scope / likelihood $lk / impact $impact → action: $act$(action_note "$act")"
+    echo "$OPT_id: kind $kind / scope $scope / likelihood $lk / impact $impact → disposition: $act$(disposition_note "$act")"
 }
 
 # Is it valid as a fix commit? $1 = commit, $2 = the commit reviewed in the round of the finding. Returns 0 if valid
@@ -493,7 +493,7 @@ cmd_state() {
             case "$num" in ''|*[!0-9]*) die "pass an issue number to --issue: ${OPT_issue}" ;; esac
             record state "$OPT_id" filed "$num"; echo "$OPT_id: filed (#$num)" ;;
         defer)
-            [ "$act" = may-defer ] || die "the action for $OPT_id is $act. Only findings whose action is may-defer can be deferred"
+            [ "$act" = may-defer ] || die "the disposition for $OPT_id is $act. Only findings whose disposition is may-defer can be deferred"
             [ -n "$OPT_reason" ] || die "pass --reason"
             record state "$OPT_id" deferred "$(clean "$OPT_reason")"; echo "$OPT_id: deferred" ;;
     esac
@@ -522,13 +522,13 @@ cmd_derive() {
     is_role "$OPT_role" || die "--role is one of: $ROLES"
     valid_impact "$OPT_impact" || die "--impact is one of: critical / major / minor"
     [ "$OPT_role" = security ] || valid_freq "$OPT_frequency" || die "--frequency is one of: always / conditional / rare"
-    case "$OPT_evidence" in ''|[1-5]) ;; *) die "--evidence is the evidence level (1-5)" ;; esac
-    if is_proof "$OPT_role" && [ -z "$OPT_evidence" ]; then die "role $OPT_role verifies by running, so pass --evidence (the evidence level)"; fi
+    case "$OPT_evidence" in ''|[1-5]) ;; *) die "--evidence is the confidence level (1-5)" ;; esac
+    if is_proof "$OPT_role" && [ -z "$OPT_evidence" ]; then die "role $OPT_role verifies by running, so pass --evidence (the confidence level)"; fi
     local d; d=$(derive "$OPT_role" "${OPT_frequency:--}" "$OPT_impact" "$OPT_target" "$OPT_evidence")
     IFS="$TAB" read -r kind scope lk act <<EOF
 $d
 EOF
-    echo "kind $kind / scope $scope / likelihood $lk / action: $act$(action_note "$act")"
+    echo "kind $kind / scope $scope / likelihood $lk / disposition: $act$(disposition_note "$act")"
 }
 
 # For merge commit $1, returns 0 if every file changed from the first parent is the same as the version in one of the other parents
@@ -592,11 +592,11 @@ cmd_gate() {
         case "$act" in
             fix)
                 if [ "$st" != fixed ]; then
-                    add_problem "Condition 2: the action for $id is fix, but it is not fixed (state: ${st:-open})"
+                    add_problem "Condition 2: the disposition for $id is fix, but it is not fixed (state: ${st:-open})"
                 elif ! valid_fix_commit "$(latest_state "$id" | cut -f2)" "$(round_sha "$(finding_field "$id" 3)")"; then
                     add_problem "Condition 2: the fix commit for $id is not a commit made after the reviewed commit and contained in HEAD"
                 fi ;;
-            file) case "$st" in filed|fixed) ;; *) add_problem "Condition 2: the action for $id is file, but there is no issue (filed --issue <number>)" ;; esac ;;
+            file) case "$st" in filed|fixed) ;; *) add_problem "Condition 2: the disposition for $id is file, but there is no issue (filed --issue <number>)" ;; esac ;;
         esac
     done <<EOF
 $(latest_findings)
@@ -666,11 +666,11 @@ cmd_table() {
     for f in always conditional rare; do
         printf '  %-12s' "$f"; for s in global multiple single; do printf ' %s:%s' "$s" "$(likelihood "$f" "$s")"; done; echo
     done
-    echo "Action (kind x likelihood x impact)"
+    echo "Disposition (kind x likelihood x impact)"
     for k in product harness; do for l in high medium low; do
-        printf '  %s %s' "$k" "$l"; for i in critical major minor; do printf ' %s:%s' "$i" "$(action "$k" "$l" "$i")"; done; echo
+        printf '  %s %s' "$k" "$l"; for i in critical major minor; do printf ' %s:%s' "$i" "$(disposition "$k" "$l" "$i")"; done; echo
     done; done
-    printf '  security (frequency is not assessed)'; for i in critical major minor; do printf ' %s:%s' "$i" "$(security_action "$i")"; done; echo
+    printf '  security (frequency is not assessed)'; for i in critical major minor; do printf ' %s:%s' "$i" "$(security_disposition "$i")"; done; echo
 }
 
 case "$CMD" in
