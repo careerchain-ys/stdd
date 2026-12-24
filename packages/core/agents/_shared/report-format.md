@@ -1,3 +1,3 @@
-報告は `reviewing-changes` の `references/reporting.md` の書式で書く（パスは依頼文で渡される。Claude は `.claude/skills/`、
-Codex は `.agents/skills/` の下）。指摘ごとに 4 項目（発生条件・頻度・影響・影響先）と確信の段階を書き、重大度・総合判定・
-処置は書かない。報告は `.stdd.config.yml` の `project.language`（省略時は `ja`）の言語で書く。直すかどうかと次へ進むかどうかは、呼び出し元が台帳のスクリプトで決める（処置が `fix` の指摘が 0 件なら進む）。
+Write the report in the format of `references/reporting.md` of `reviewing-changes` (the request gives you the path; it is under `.claude/skills/` for Claude
+and `.agents/skills/` for Codex). For each finding, write the four items (trigger, frequency, impact, affected parties) and the confidence level; do not write a severity, an overall verdict or a
+disposition. Write the report in the language set by `project.language` in `.stdd.config.yml` (`ja` when omitted). The caller decides with the ledger script whether to fix and whether to move on (it moves on when there are 0 findings whose disposition is `fix`).

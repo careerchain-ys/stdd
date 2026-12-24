@@ -1,44 +1,44 @@
-# 指摘の直し方とラウンドの回し方
+# How to fix findings and run rounds
 
-`SKILL.md` §5 の詳細。
+Details of `SKILL.md` §5.
 
-## 1. 論点ごとに直す
+## 1. Fix point by point
 
-- **ファイル単位ではなく論点単位で直す。** 1 つの論点（1 つの原因）に対する修正を 1 コミットにまとめる。
-  1 つのファイルに複数の論点の修正が入るときも、コミットは論点ごとに分ける。どの指摘をどのコミットで直したかを
-  台帳（`fixed`）で対応づけるためである。
-- **直す前に、もう一度現物を見る。** 指摘を受け取ってから時間が経っていれば、別の修正で状況が変わっていることがある。
-- **仕様の振る舞いが変わる修正**は、Spec → テスト → 実装の順に戻る（`rules/stdd-spec-first.md`）。Spec を変えたら、
-  次のラウンドで Spec の担当が起動する。
-- 修正を subagent や別のセッションに任せるときも、論点ごとに依頼し、裏を取った指摘の内容（`ファイル:行`・再現の手順）を渡す。
+- **Fix by point, not by file.** Put the fix for one point (one cause) in one commit.
+  When fixes for several points touch one file, still split the commits by point. This is so that the ledger (`fixed`) can link
+  which finding was fixed in which commit.
+- **Look at the actual files once more before fixing.** If time has passed since you received the finding, another fix may have changed the situation.
+- **For a fix that changes the specified behavior**, go back to the order Spec → test → implementation (`rules/stdd-spec-first.md`). If you change the Spec,
+  the Spec roles launch in the next round.
+- When you delegate a fix to a subagent or another session, also make the request point by point, and hand over the verified content of the findings (`file:line`, reproduction steps).
 
-## 2. ラウンドと 1 コミットの原則
+## 2. The principle of one round, one commit
 
-- 1 つのラウンドは 1 つのコミット（`round start` の時点の HEAD）に対して行う。**ラウンドの途中で修正をコミットしない。**
-  報告がそろう前にコミットすると、どの担当がどの断面を見たかが分からなくなる。違反は `round end` が警告するが、止めない。
-- ラウンドの後のコミットが、修正済みの指摘が指す修正だけであれば、回し直さずに PR を作れる（ゲートの条件 1）。
-  主ブランチの取り込み（merge）はこの条件に含めない。rebase で履歴を書き換えたら、もう一度ラウンドを回す。
+- One round targets one commit (HEAD at the time of `round start`). **Do not commit fixes in the middle of a round.**
+  If you commit before all reports are in, it becomes unclear which role saw which snapshot. `round end` warns about violations but does not stop.
+- If the commits after a round are only the fixes that the fixed findings point to, you can create the PR without another round (gate condition 1).
+  Taking in the primary branch (merge) is not counted in this condition. If you rewrote history with a rebase, run another round.
 
-## 3. 修正の受け入れ検査（助言）
+## 3. Fix acceptance check (advisory)
 
-回し直す前に、修正が本当に指摘を塞いだかを確かめる。ゲートの条件にはしない。
+Before another round, confirm that the fixes really closed the findings. This is not a gate condition.
 
-1. 指摘の再現の手順を、修正後のコードでもう一度実行し、意図した出力になることを確かめる。
-2. 修正で足したテストが、修正を取り除くと失敗することを確かめる（修正の行を一時的に元に戻すか、わざと壊して実行する）。
-   変異（わざと壊すこと）を自動で行う仕組みは技術スタックに依存するので、プラグインが提供していればそれを使う。
-3. 結果を指摘ごとに次のどれかに仕分け、完了報告に書く。
-   - **直す**: 塞げていなかった。もう一度直す
-   - **現在も正しいと確認した**: 再現の手順とテストの両方で確かめた
-   - **見送る**: 確かめる手段が無い・手間に見合わない（理由を書く）
+1. Run the finding's reproduction steps again on the fixed code and confirm that you get the intended output.
+2. Confirm that the test added with the fix fails when the fix is removed (temporarily revert the fixed lines, or break them on purpose, and run).
+   Mechanisms that automate mutation (breaking on purpose) depend on the technology stack, so use one if a plugin provides it.
+3. Sort the result of each finding into one of the following and write it in the completion report.
+   - **Fix**: it was not closed. Fix it again
+   - **Confirmed correct as it stands**: confirmed by both the reproduction steps and the test
+   - **Defer**: there is no way to confirm it, or it is not worth the effort (write the reason)
 
-## 4. 終え方
+## 4. How to finish
 
-- 次のどれかになったら、ゲート（`SKILL.md` §6）に進む。
-  - 最後のラウンドで、処置が `fix` か `file` の新しい指摘が出なかった
-  - `fix` はすべて局所的な修正で直し、`fixed` で対応づけた。`file` は issue にした
-- ラウンドは既定で 3 回まで（`.stdd.config.yml` の `review.max_rounds`）。上限を超えるラウンドは `round start` が始めない。
-  回し直しても新しい `fix` が出続けるのは、直し方より前提（Spec や設計）がずれている兆しであることが多く、
-  同じ担当に回し直させても結果は良くならないためである。
-- 上限に達したら、残った指摘と繰り返している論点をユーザーに伝えて判断を仰ぐ。続けるとユーザーが決めたら、
-  その判断を理由に書いて `round start --beyond-limit "<ユーザーの判断>"` で始める（理由は台帳に残る）。
-- 上限の前でも、同じ論点の指摘が回し直すたびに出るときは、前提を疑ってユーザーに判断を仰ぐ。
+- Move on to the gate (`SKILL.md` §6) when either of these holds.
+  - The last round produced no new findings whose disposition is `fix` or `file`
+  - Every `fix` was resolved with a local fix (`SKILL.md` §5) and linked with `fixed`. Every `file` was turned into an issue
+- Rounds are limited to 3 by default (`review.max_rounds` in `.stdd.config.yml`). `round start` does not start a round beyond the limit.
+  This is because, when new `fix` findings keep appearing in round after round, it is often a sign that the premise (the Spec or the design) is off rather than the way of fixing, and
+  having the same roles run again does not improve the result.
+- At the limit, tell the user the remaining findings and the points that keep recurring, and ask them to decide. If the user decides to continue,
+  start with `round start --beyond-limit "<the user's decision>"`, writing that decision as the reason (the reason stays in the ledger).
+- Even before the limit, when findings on the same point appear in every round, doubt the premise and ask the user to decide.

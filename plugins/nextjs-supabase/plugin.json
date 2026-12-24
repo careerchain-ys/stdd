@@ -1,7 +1,7 @@
 {
   "id": "nextjs-supabase",
-  "name": "Next.js + Supabase スタック向けプラグイン",
+  "name": "Plugin for the Next.js + Supabase stack",
   "version": "0.1.0",
   "skills": ["implementing-ui", "migrating-supabase"],
-  "description": "Next.js (App Router) と Supabase を組み合わせた Web アプリケーション向けの UI 実装ガイド・マイグレーション運用ガイドを提供する。"
+  "description": "Provides a UI implementation guide and a migration operations guide for web applications that combine Next.js (App Router) and Supabase."
 }

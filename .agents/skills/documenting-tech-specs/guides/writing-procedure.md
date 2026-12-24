@@ -1,52 +1,52 @@
-# 技術 spec を書く前の確認
+# Checks before writing technical specs
 
-feature の技術 spec と common の技術文書の作成・更新を始める前に行う確認。構成（`docs.lineup`）・SSOT 原則は [SKILL.md](../SKILL.md) に従う。
+Checks to make before you start creating or updating a feature's technical specs or the common technical documents. For the lineup (`docs.lineup`) and the SSoT principle, follow [SKILL.md](../SKILL.md).
 
-## 1. 前提
+## 1. Prerequisites
 
-対象機能の REQUIREMENTS.md が確定している（レビューとユーザーの確認を通っている）こと。確定していなければ、技術設計に入らず要件に戻る。
-REQUIREMENTS.md の全ユースケース・受入基準を、技術設計とテスト戦略のどこかに対応させる。
+The target feature's REQUIREMENTS.md is settled (it has passed review and the user's confirmation). If it is not, do not start technical design; go back to the requirements.
+Map every use case and acceptance criterion in REQUIREMENTS.md to somewhere in the technical design and test strategy.
 
-## 2. 読むもの
+## 2. What to read
 
-- `.stdd.config.yml` の `docs.lineup`・`docs.layout`・`docs.structure`・`response_codes`
-- 対象機能の REQUIREMENTS.md（全ユースケース・受入基準・業務ルール・非機能要件）
-- 書く文書のテンプレート（章立て・記法ルール・チェックリスト）と、類似機能の同じ種類の文書
-- common の ARCHITECTURE.md / TABLE_DEFINITION.md / API_SPEC.md / DESIGN.md
-- 関連する既存コード（ドメイン層・画面のコンポーネント・データベースのスキーマ定義）
-- `AGENTS.md` / `CLAUDE.md` / `.claude/docs/coding-conventions.md`（存在する場合）
-- スタック固有の設計の知識は、`.stdd.config.yml` の `plugins` にあるプラグインの skill
+- `docs.lineup`, `docs.layout`, `docs.structure` and `response_codes` in `.stdd.config.yml`
+- The target feature's REQUIREMENTS.md (all use cases, acceptance criteria, business rules, non-functional requirements)
+- The templates of the documents you will write (outline, notation rules, checklist), and the same kind of document for similar features
+- ARCHITECTURE.md / TABLE_DEFINITION.md / API_SPEC.md / DESIGN.md in common
+- Related existing code (domain layer, screen components, database schema definitions)
+- `AGENTS.md` / `CLAUDE.md` / `.claude/docs/coding-conventions.md` (if they exist)
+- For stack-specific design knowledge, the skills of the plugins listed under `plugins` in `.stdd.config.yml`
 
-## 3. 追記か新規作成か
+## 3. Append or create
 
-対象の文書が既にあれば読み、追記か新規作成かを決める。古い版のテンプレートに基づく文書は、テンプレートの更新履歴の手順で新しい版に合わせてから追記する。追記では既存の内容を消さず、構成と形式を保ち、
-節番号を重複させない。迷うときはユーザーに確かめる。
+If the target document already exists, read it and decide whether to append or create. Bring a document based on an old template version up to the new version with the steps in the template history before appending. When appending, do not delete existing content, keep the structure and format,
+and do not duplicate section numbers. When unsure, ask the user.
 
-## 4. 書かないもの
+## 4. What not to write
 
-- 実装例・コード例（型定義・インターフェースのコードブロックと、ロジック設計の擬似コードは書いてよい）
-- ファイル構成・実装の順序（PLAN で書く）
-- 「実装済み」「新規追加」の分類、チェックボックス
-- 業務要件・機能要件・非機能要件そのもの（REQUIREMENTS.md で書く）
-- feature でのテーブル・API の再定義（common の TABLE_DEFINITION.md / API_SPEC.md を参照する）
+- Implementation examples and code examples (code blocks of type definitions and interfaces, and pseudocode in the logic design, are allowed)
+- File structure and implementation order (write them in the PLAN)
+- "Already implemented" / "newly added" classifications, checkboxes
+- The business, functional and non-functional requirements themselves (write them in REQUIREMENTS.md)
+- Redefinitions of tables or APIs in a feature (refer to TABLE_DEFINITION.md / API_SPEC.md in common)
 
-技術設計で出やすい SSOT 原則の違反は、テスト戦略の「〜に統合」「〜に集約」のように以前の形を匂わせる表現と、
-設計判断の「〜だったが〜に変更」である。設計判断の理由は「この構成を採る理由」として書く。
+Common violations of the SSoT principle in technical design are wording in the test strategy that hints at an earlier form, such as "merged into ..." or "consolidated into ...", and
+"was ... but changed to ..." in design decisions. Write the reason for a design decision as "the reason for adopting this structure".
 
-## 5. 書き終えたら
+## 5. After writing
 
-- テンプレートと SKILL.md のチェックリストを通す。`bash .claude/hooks/trace-audit.sh` で ID の抜け漏れを確かめる。
-- auto-implement から使っているときは、`tech-specs-reviewer` のレビューに進む（[phases.md](../../auto-implement/references/phases.md) Phase 1b）。
+- Go through the checklists of the template and SKILL.md. Check for ID gaps with `bash .claude/hooks/trace-audit.sh`.
+- When used from auto-implement, move on to the review by `tech-specs-reviewer` ([phases.md](../../auto-implement/references/phases.md) Phase 1b).
 
-## 6. 構成ごとの書く順序
+## 6. Writing order for each lineup
 
-前の文書の行を、後の文書が参照する順に書く。
+Write in an order where later documents refer to rows of earlier ones.
 
-- **`single`**: TECH_DESIGN.md → TEST_PLAN.md。
+- **`single`**: TECH_DESIGN.md → TEST_PLAN.md.
 - **`layered`**:
-  1. `API_DESIGN.md`。画面が受け取るコードはここで決まるので、画面より先に書く。新しい API の形は common の `API_SPEC.md` に足す。
-  2. `SCREEN_DESIGN.md`。3.3 で、呼ぶ操作が返すすべてのコードを受ける。
-  3. `API_TEST_DESIGN.md` と `SCREEN_TEST_DESIGN.md`。対になる設計書の行を 1 行ずつ列挙する。
-  4. `TEST_DESIGN.md`。すべてのユースケースと受入基準の担保先を、層別のテスト設計の行の ID で書く。
+  1. `API_DESIGN.md`. The codes the screens receive are decided here, so write it before the screens. Add new API shapes to `API_SPEC.md` in common.
+  2. `SCREEN_DESIGN.md`. In 3.3, handle every code returned by the operations it calls.
+  3. `API_TEST_DESIGN.md` and `SCREEN_TEST_DESIGN.md`. List the rows of the paired design document one by one.
+  4. `TEST_DESIGN.md`. Write what covers every use case and acceptance criterion, using the row IDs of the per-layer test designs.
 
-`layered` で設計書を後から直したら、対になるテスト設計と TEST_DESIGN の行も同じ変更で直す。
+In `layered`, when you later fix a design document, fix the rows of the paired test design and TEST_DESIGN in the same change.

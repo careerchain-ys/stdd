@@ -1,34 +1,34 @@
 #!/bin/bash
-# PreToolUse Hook: 実装ファイルの編集前に STDD の「Spec → テスト → 実装」順序を促す。
-# 登録: Claude は Edit / Write / MultiEdit（settings.json）、Codex は apply_patch|Edit|Write（.codex/hooks.json）。
+# PreToolUse Hook: prompts for the STDD order "Spec → test → implementation" before an implementation file is edited.
+# Registered for: Claude: Edit / Write / MultiEdit (settings.json); Codex: apply_patch|Edit|Write (.codex/hooks.json).
 #
-# 役割（Poka-Yoke）:
-#   ad-hoc な「この実装を直して」等の指示でスキルを介さず実装ファイルを編集しようと
-#   したとき、まず Spec / テストの更新を検討するようリマインドする。既定は非ブロッキング。
+# Role (Poka-Yoke):
+#   When an ad-hoc request such as "fix this implementation" is about to edit an implementation file without going
+#   through a skill, it reminds the agent to consider updating the Spec and tests first. Non-blocking by default.
 #
-# このフックは下流プロジェクト固有の値をハードコードせず、リポジトリルートの
-# .stdd.config.yml を実行時に読み取って動作する（設定駆動）。
-#   - apps[].path                  : 実装ファイルとみなすディレクトリ（"." はリポジトリ全体）
-#   - docs.layout.requirements     : Spec の配置（{{ より前の固定 prefix を Spec 領域とみなす）
-#   - workflow.enforce_spec_first  : off | warn(既定) | block
-#   - project.primary_branch       : block 判定でブランチ差分を比較する基準
-#   - traceability.contract.{declaration,marker,globs} : contract のコードの宣言（既定は注釈 @stdd-contract）。
-#                                    contract のコードは Spec として扱い、実装とはみなさない
+# This hook hardcodes no project-specific values. It reads .stdd.config.yml at the repository root
+# at run time (config-driven).
+#   - apps[].path                  : directories whose files count as implementation ("." means the whole repository)
+#   - docs.layout.requirements     : location of the Spec (the fixed prefix before {{ is treated as the Spec area)
+#   - workflow.enforce_spec_first  : off | warn (default) | block
+#   - project.primary_branch       : base for comparing the branch diff in the block decision
+#   - traceability.contract.{declaration,marker,globs} : how contract code is declared (default: the annotation @stdd-contract).
+#                                    Contract code is treated as Spec, not as implementation
 #
-# 入力（PreToolUse stdin JSON）:
-#   - Claude: tool_input.file_path（単一ファイル）
-#   - Codex : apply_patch は file_path を持たず tool_input.command にパッチ本文を載せる。
-#             パッチの "*** (Add|Update|Delete) File: <path>" から編集対象を抽出する（複数可）。
-# 出力（stdout JSON）は Claude / Codex 共通（hookSpecificOutput.permissionDecision / additionalContext）。
+# Input (PreToolUse stdin JSON):
+#   - Claude: tool_input.file_path (a single file)
+#   - Codex : apply_patch has no file_path and carries the patch body in tool_input.command.
+#             The files to edit are extracted from "*** (Add|Update|Delete) File: <path>" in the patch (there can be several).
+# Output (stdout JSON) is the same for Claude and Codex (hookSpecificOutput.permissionDecision / additionalContext).
 #
-# 分類で Spec / テスト / docs / .claude / 設定・ロックファイルは免除（無言で許可）する。
-# contract のコードは Spec の変更として許可し、要件との一致を確かめるよう文脈に注入する。
-# 設定が無い / フックが失敗する場合はブロックせずスキップする（フェイルオープン）。
-# 詳細な記述規約は docs/config-driven-authoring.md を参照。
+# By classification, Spec / tests / docs / .claude / config and lock files are exempt (allowed silently).
+# Contract code is allowed as a Spec change, and a note to check that it matches the requirements is injected into the context.
+# If there is no config or the hook fails, it skips without blocking (fail-open).
+# See docs/config-driven-authoring.md for the detailed conventions.
 
 hook_input=$(cat)
 
-# 編集対象ファイルを取得する（Claude=file_path / Codex=apply_patch のパッチ本文）。
+# Get the files to edit (Claude = file_path / Codex = the apply_patch body).
 FILE_PATH=$(printf '%s' "$hook_input" | jq -r '.tool_input.file_path // empty' 2>/dev/null)
 if [ -n "$FILE_PATH" ]; then
     FILES_RAW="$FILE_PATH"
@@ -42,7 +42,7 @@ ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 CONFIG="$ROOT_DIR/.stdd.config.yml"
 [ -f "$CONFIG" ] || exit 0
 
-# 1 パスをリポジトリルート相対へ正規化
+# Normalize one path to be relative to the repository root
 normalize_rel() {
     case "$1" in
         "$ROOT_DIR"/*) printf '%s' "${1#"$ROOT_DIR"/}" ;;
@@ -51,9 +51,9 @@ normalize_rel() {
     esac
 }
 
-# --- .stdd.config.yml パーサ（外部依存なし。pre-push-check.sh と同じ流儀） ---
+# --- .stdd.config.yml parser (no external dependencies; same approach as pre-push-check.sh) ---
 
-# 指定セクション直下のスカラー値を取得: $1=section, $2=key
+# Get a scalar value directly under a section: $1=section, $2=key
 yaml_scalar() {
     awk -v sec="$1:" -v k="$2:" '
         /^[^[:space:]]/ { insec = ($1 == sec) }
@@ -65,7 +65,7 @@ yaml_scalar() {
     ' "$CONFIG"
 }
 
-# apps[] の path を 1 行ずつ取得
+# Print each path in apps[], one per line
 yaml_apps_paths() {
     awk '
         /^[^[:space:]]/ { inapps = ($1 == "apps:") }
@@ -76,7 +76,7 @@ yaml_apps_paths() {
     ' "$CONFIG"
 }
 
-# docs.layout.requirements の値（ネストキー。最初の requirements: 行を採用）
+# Value of docs.layout.requirements (nested key; uses the first requirements: line)
 yaml_requirements() {
     awk '$1 == "requirements:" {
         sub(/^[[:space:]]*requirements:[[:space:]]*/, "", $0)
@@ -92,7 +92,7 @@ strip_quotes() {
     printf '%s' "$v"
 }
 
-# traceability.contract.<key> のスカラー値 / globs の項目
+# Scalar value of traceability.contract.<key> / items of globs
 contract_block() {
     awk '
         /^[^[:space:]]/ { intr = ($1 == "traceability:"); inc = 0; next }
@@ -114,16 +114,16 @@ CONTRACT_GLOBS=$(printf '%s\n' "$CONTRACT_BLOCK" | awk '
     inl && $1 != "-" { inl = 0 }
 ')
 
-# docs.layout.requirements の {{ より前の固定 prefix を Spec 領域として導出
+# Derive the Spec area from the fixed prefix before {{ in docs.layout.requirements
 REQ_TPL=$(strip_quotes "$(yaml_requirements)")
 SPEC_PREFIX="${REQ_TPL%%\{\{*}"
 
 CONTRACT_DECL=$(strip_quotes "$(contract_scalar declaration)"); CONTRACT_DECL=${CONTRACT_DECL:-annotation}
 CONTRACT_MARK=$(strip_quotes "$(contract_scalar marker)");      CONTRACT_MARK=${CONTRACT_MARK:-@stdd-contract}
-# 書き込む内容（Write の content / Edit の new_string）。新しく作る contract のコードのマーカーを読む
+# Content to be written (content of Write / new_string of Edit). Used to read the marker of newly created contract code
 NEW_TEXT=$(printf '%s' "$hook_input" | jq -r '[.tool_input.content, .tool_input.new_string] | map(select(. != null)) | join("\n")' 2>/dev/null)
 
-# --- パス分類 ---
+# --- Path classification ---
 
 is_contract() {
     local rel="$1" g
@@ -209,8 +209,8 @@ EOF
     return 1
 }
 
-# 編集対象のうち「apps 配下の実装ファイル（Spec/テスト/除外でない）」を 1 つ探す。
-# 該当が無ければ（Spec/テスト/除外/apps 外のみ）無言で許可する。
+# Find one implementation file under apps (not Spec, test, or excluded) among the files to edit.
+# If there is none (only Spec, tests, excluded files, or files outside apps), allow silently.
 REL=""
 CONTRACT_REL=""
 FIRST_REL=$(normalize_rel "$(printf '%s\n' "$FILES_RAW" | head -1)")
@@ -230,7 +230,7 @@ EOF
 MODE=$(strip_quotes "$(yaml_scalar workflow enforce_spec_first)")
 MODE=${MODE:-warn}
 
-# contract のコードだけを編集する: Spec の変更として許可し、要件との一致を確かめるよう促す
+# Only contract code is edited: allow it as a Spec change, and prompt to check that it matches the requirements
 if [ -z "$REL" ]; then
     [ -z "$CONTRACT_REL" ] && exit 0
     [ "$MODE" = "off" ] && exit 0
@@ -242,7 +242,7 @@ then review, as Spec, whether the requirements and the contract code match (meth
     exit 0
 fi
 
-# --- 実装ファイル編集と判定。enforce_spec_first に従う ---
+# --- Classified as an implementation file edit. Follow enforce_spec_first ---
 
 [ "$MODE" = "off" ] && exit 0
 
@@ -273,7 +273,7 @@ EOF
         return 1
     }
 
-    # ブランチに既に Spec / テストの変更があれば spec-first 充足とみなして許可
+    # If the branch already has Spec or test changes, treat spec-first as satisfied and allow
     if branch_has_spec_or_test; then
         exit 0
     fi
@@ -285,7 +285,7 @@ $REMINDER"
     exit 0
 fi
 
-# warn（既定）: 非ブロッキングのリマインドを文脈に注入
+# warn (default): inject a non-blocking reminder into the context
 jq -n --arg r "$REMINDER" \
     '{hookSpecificOutput:{hookEventName:"PreToolUse",additionalContext:$r}}'
 exit 0

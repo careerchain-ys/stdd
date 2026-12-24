@@ -126,7 +126,7 @@ skill / agent / rule の定義は、エージェントが読み込むたびに�
 
 ### 7.1 数える対象
 
-読み込まれる時機が違うので、種別ごとに数える（文字数は Unicode のコードポイント。日本語 1 文字 = 1）。
+読み込まれる時機が違うので、種別ごとに数える（文字数は Unicode のコードポイント）。
 
 | 種別 | 対象 | 読み込まれる時機 |
 | --- | --- | --- |
@@ -146,6 +146,7 @@ skill / agent / rule の定義は、エージェントが読み込むたびに�
   増やすと決めたら `node scripts/check-harness-size.mjs --accept-growth` で台帳を更新し、**理由を PR の本文に書く**。
 - **減らしたら締め直す**: 総量が減ったとき・在庫が上限内に戻ったときは、`--update-baseline` で台帳を締め直す。
   このオプションは減らす方向にしか書かない。
+- 上限は英語の文章の文字数で決めている（同じ内容で日本語の約 2 倍になる。トークンの数は同じ比では増えない）。
 - 上限は文章の質を測らない。上限に収めるために規範を削らない。
 
 ### 7.3 減らし方
@@ -285,7 +286,7 @@ node --test test/shared-parts.test.mjs
 ## 11. 強調の言葉を使わず、規則には条件と理由を書く
 
 skill・agent・rule（`packages/core/{skills,agents,rules}` と `plugins/`）と `AGENTS.md` には、「必ず」「絶対に」「厳守」「最重要」「**重要**」や
-IMPORTANT・MUST・CRITICAL のような強調の言葉を書かない。
+IMPORTANT・MUST・NEVER、make sure to・absolutely のような強調の言葉を書かない。
 
 - **強調の言葉は効き方が較正されていない。** 以前のモデルは強調が無いと手を抜くことがあったが、現在のモデルは強調を
   過剰に受け取り、不要な確認を足して使用量を増やしやすい。作業の深さは agent の effort で決める
@@ -297,7 +298,7 @@ IMPORTANT・MUST・CRITICAL のような強調の言葉を書かない。
 - **手順を決めるのは、順序や網羅が結果を左右するときだけにする。** それ以外は、目的・理由・完了の条件を渡し、やり方は任せる。
 - **確認の儀式を書かない。** 「もう一度見直す」「念のため再確認する」のような指示は、完成物を完了の条件で確かめる工程
   （reviewer・ゲート・テスト）に置き換える。
-- 語そのものに触れるときは「」かコード（`）で囲む。検査は囲んだ中を数えない。
+- 語そのものに触れるときは「」・"" かコード（`）で囲む。EARS の `[ALWAYS]` は数えない。検査は囲んだ中を数えない。
 
 この考え方は [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/) による。
 モデルの世代が変わると、適切な指示の量も変わる。規則を足すときだけでなく、モデルを切り替えたときにも見直す。
@@ -306,7 +307,7 @@ IMPORTANT・MUST・CRITICAL のような強調の言葉を書かない。
 [Getting the most out of Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/) による）:
 
 - 確認を促す指示。Opus 5.6 は自分から多く確かめるので、促す指示より、どこで終えるかを書く
-  （`rules/stdd-spec-first.md`「確かめる量」）。
+  （`rules/stdd-spec-first.md`「How much to verify」）。
 - 文章を極端に縮めさせる古い指示。報告が読みにくくなる。Claude Code の `/doctor prompt-audit` で古い指示を探せる。
 - 以前のモデルに合わせた設定値（effort の段階、固定の思考予算）。[`model-selection.md`](../packages/core/docs/model-selection.md) §3.1 に従う。
 
@@ -334,3 +335,26 @@ node --test test/doc-structure.test.mjs
 ```
 
 検査は構造・ID・訳し残しを見る。文の意味が一致しているかは見ないので、レビューで確かめる。
+
+## 13. 原文の言語
+
+| 対象 | 原文 | 理由 |
+| --- | --- | --- |
+| skill・agent・rule・`AGENTS.md` | 英語 1 本 | 読むのは AI で、2 言語を保つと規則が食い違う |
+| skill の `when_to_use` | 英語。日本語の起動の語を併記する | 日本語の依頼でも同じように起動させる |
+| フックと同梱スクリプト（コメント・メッセージ・内部の値） | 英語 1 本 | §9 |
+| テンプレート・例・設定の雛形 | 日英の 2 版 | §12 |
+| 人向けドキュメント | 日本語が原文、英語が翻訳版 | |
+| `docs/` とこのリポジトリのテスト・道具 | 日本語 | 配布しない |
+
+- skill の出力の例は英語で書く。日本語のプロジェクトでは、常時読み込まれる rule「Language」に従って AI が訳す。
+  スクリプトが探す見出しと目印は、日英の両方を書く。
+- 日本語の文書を検索する語の一覧は、` ```text ja ` の囲みに置き、英語の一覧を別の囲みに並べる。
+- 用語は [`glossary.md`](glossary.md) に合わせる。ほかの文書から名前で参照される見出しを変えたら、用語集と参照元も直す。
+
+### 13.1 検証
+
+```bash
+node --test test/harness-language.test.mjs
+node --test test/output-language.test.mjs
+```

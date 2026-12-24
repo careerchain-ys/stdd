@@ -1,123 +1,123 @@
 ---
 name: kaizen
 description: |-
-  継続的改善・過剰設計回避のための開発原則。Poka-Yoke（エラー防止）、YAGNI、Rule of Three、段階的リファクタリングを提供する。
+  Development principles for continuous improvement and avoiding over-engineering. Provides Poka-Yoke (error prevention), YAGNI, the Rule of Three, and incremental refactoring.
 when_to_use: |-
-  「リファクタリング」「改善」「過剰設計」「YAGNI」「シンプル」「エラー防止」「コード品質」「設計改善」「段階的改善」に関する作業のとき。
+  Work related to "refactoring", "improvement", "over-engineering", "YAGNI", "keep it simple", "error prevention", "code quality", "design improvement", "incremental improvement", 「リファクタリング」「改善」「過剰設計」「シンプル」「エラー防止」「コード品質」「設計改善」「段階的改善」.
 allowed-tools: Read, Edit, Grep, Glob
 ---
 
-# Kaizen: 継続的改善
+# Kaizen: continuous improvement
 
-小さな改善を継続的に。設計段階でエラーを防止。実績あるパターンに従う。必要なものだけを作る。
+Improve in small steps, continuously. Prevent errors at design time. Follow proven patterns. Build only what is needed.
 
-**核心**: 大きな一発勝負より、小さな改善の積み重ねが大きな成果を生む。
+**Core idea**: many small improvements achieve more than one big all-or-nothing change.
 
-## 適用タイミング
+## When to apply
 
-- コード実装とリファクタリング
-- アーキテクチャ・設計判断
-- エラーハンドリング・バリデーション設計
+- Implementing and refactoring code
+- Architecture and design decisions
+- Designing error handling and validation
 
-## 4つの柱
+## The 4 pillars
 
-### 1. 継続的改善（Kaizen）
+### 1. Continuous improvement (Kaizen)
 
-小さく頻繁な改善が、大きな成果に複利的に積み上がる。
+Small, frequent improvements compound into large results.
 
-**段階的に進める**:
-- 品質を改善する最小限の変更を行う
-- 一度に1つの改善のみ
-- 各変更を検証してから次へ
+**Proceed in steps**:
+- Make the smallest change that improves quality
+- One improvement at a time
+- Verify each change before moving on
 
-**頼まれた範囲を良くする**:
-- 変更する箇所の古いコメントと、変更で使われなくなったコードは一緒に直す
-- 範囲の外で見つけた問題は、手を付けずに報告の最後に並べる
+**Improve what you were asked to work on**:
+- Along with the change, fix outdated comments in the places you change and remove code that the change leaves unused
+- List problems found outside the scope at the end of the report without touching them
 
-**反復的に洗練する**:
-1. まず動くものを作る
-2. 次に明確にする
-3. 最後に効率化する
-4. 一度に3つ全部はやらない
+**Refine iteratively**:
+1. First make it work
+2. Then make it clear
+3. Finally make it efficient
+4. Do not do all 3 at once
 
-**実践**: 機能実装時は最もシンプルなバージョンから始める。リファクタリング時は1つずつコードの匂いを修正し、各改善後にコミット。テストを常にパスさせる。
+**In practice**: when implementing a feature, start with the simplest version. When refactoring, fix one code smell at a time and commit after each improvement. Keep the tests passing at all times.
 
-### 2. Poka-Yoke（エラー防止）
+### 2. Poka-Yoke (error prevention)
 
-実行時ではなく、コンパイル時・設計時にエラーを防止するシステムを設計する。
+Design systems that prevent errors at compile time and design time, not at run time.
 
-**エラーを不可能にする**:
-- 型システムで間違いを検知
-- 無効な状態を表現不可能にする（Discriminated Union）
-- エラーは早期に（本番ではなく開発時に）検出
+**Make errors impossible**:
+- Catch mistakes with the type system
+- Make invalid states unrepresentable (discriminated unions)
+- Detect errors early (during development, not in production)
 
-**防御の層**:
-1. **型システム**（コンパイル時） - Union TypeでStringを避ける
-2. **バリデーション**（実行時、早期） - 境界で1回検証すれば内部は安全
-3. **ガード節**（前提条件） - Early returnで前提を明示
-4. **エラー境界**（グレースフルデグレード）
+**Layers of defense**:
+1. **Type system** (compile time) - use union types instead of String
+2. **Validation** (run time, early) - validate once at the boundary and the inside is safe
+3. **Guard clauses** (preconditions) - state preconditions with early returns
+4. **Error boundaries** (graceful degradation)
 
-**実践**:
-- API設計時: 型で入力を制約し、無効な状態を表現不可能に
-- エラー処理時: システム境界でバリデーション、ガード節で前提条件チェック、明確なメッセージで失敗
-- 設定管理時: optionalよりrequired、起動時に全設定を検証
+**In practice**:
+- Designing APIs: constrain input with types and make invalid states unrepresentable
+- Handling errors: validate at system boundaries, check preconditions with guard clauses, fail with clear messages
+- Managing configuration: prefer required over optional, validate all settings at startup
 
-### 3. 標準化された作業
+### 3. Standardized work
 
-既存パターンに従う。うまくいくものを文書化する。良い慣行を簡単に従えるようにする。
+Follow existing patterns. Document what works. Make good practices easy to follow.
 
-**一貫性は賢さに勝る**:
-- 既存のコードベースパターンに従う
-- 解決済みの問題を再発明しない
-- 新パターンは大幅に改善される場合のみ導入
+**Consistency beats cleverness**:
+- Follow the existing patterns of the codebase
+- Do not reinvent solutions to solved problems
+- Introduce a new pattern only if it is a significant improvement
 
-**標準を自動化する**:
-- リンターでスタイルを強制
-- 型チェックで contract を強制
-- テストで挙動を検証
-- CI/CDで品質ゲートを強制
+**Automate the standards**:
+- Enforce style with a linter
+- Enforce contracts with type checking
+- Verify behavior with tests
+- Enforce quality gates with CI/CD
 
-**実践**:
-- 新パターン追加前: コードベースで類似問題の解決策を検索し、AGENTS.md / CLAUDE.mdの規約を確認
-- コード記述時: 既存のファイル構造、命名規則、エラーハンドリングパターンに合わせる
+**In practice**:
+- Before adding a new pattern: search the codebase for solutions to similar problems and check the conventions in AGENTS.md / CLAUDE.md
+- When writing code: match the existing file structure, naming conventions, and error handling patterns
 
-### 4. Just-In-Time（JIT）
+### 4. Just-In-Time (JIT)
 
-今必要なものだけを作る。それ以上も以下もなく。
+Build only what is needed now. No more, no less.
 
-**YAGNI（You Aren't Gonna Need It）**:
-- 現在の要件のみ実装
-- 「念のため」の機能は不要
-- 「将来必要になるかも」のコードは不要
-- 推測的コードは削除
+**YAGNI (You Aren't Gonna Need It)**:
+- Implement only the current requirements
+- No "just in case" features
+- No "we might need it someday" code
+- Delete speculative code
 
-**動く最もシンプルなもの**:
-- 直接的な解決策から始める
-- 必要になった時にのみ複雑さを追加
-- 要件変更時にリファクタリング
+**The simplest thing that works**:
+- Start with the direct solution
+- Add complexity only when it becomes necessary
+- Refactor when requirements change
 
-**抽象化のタイミング（Rule of Three）**:
-- 3箇所以上で同じパターンが出現してから抽象化
-- 間違った抽象化より重複のほうがマシ
-- パターンが明確になってからリファクタリング
+**When to abstract (Rule of Three)**:
+- Abstract once the same pattern appears in 3 or more places
+- Duplication is better than the wrong abstraction
+- Refactor once the pattern is clear
 
-**実践**:
-- 実装時: 目の前の問題を解決、「もし〜だったら」思考に抵抗
-- 最適化時: まず計測、次に最適化
-- 抽象化時: 3箇所以上の類似ケースを待つ
+**In practice**:
+- Implementing: solve the problem in front of you and resist "what if" thinking
+- Optimizing: measure first, then optimize
+- Abstracting: wait for 3 or more similar cases
 
-## 危険信号
+## Red flags
 
-| 柱 | 危険信号 |
+| Pillar | Red flag |
 |---|---------|
-| 継続的改善 | 「後でリファクタリングする」（実行されない） |
-| Poka-Yoke | 「ユーザーが気をつければいい」 |
-| 標準化 | 「自分のやり方でやりたい」 |
-| JIT | 「いつか必要になるかも」 |
+| Continuous improvement | "I'll refactor it later" (it never happens) |
+| Poka-Yoke | "Users just need to be careful" |
+| Standardization | "I want to do it my way" |
+| JIT | "We might need it someday" |
 
-## コード例
+## Code examples
 
-詳細なコード例は [references/code-examples.md](references/code-examples.md) を参照:
-- 段階的リファクタリングの例
-- 型システムによるエラー防止の例
-- 過剰設計 vs 適切な設計の例
+See [references/code-examples.md](references/code-examples.md) for detailed code examples:
+- Incremental refactoring
+- Preventing errors with the type system
+- Over-engineering vs appropriate design

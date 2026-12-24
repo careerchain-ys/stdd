@@ -34,7 +34,7 @@
 #   would be fix becomes unconfirmed unless the evidence level is 4 or higher (verified by running).
 #   Unconfirmed findings do not count toward the exit conditions
 #
-# Values written in Japanese by earlier versions (such as 常時 / 致命 / 直す) are accepted, and converted when read.
+# Values written in Japanese by earlier versions (such as "常時" / "致命" / "直す") are accepted, and converted when read.
 #
 # Location: outside the worktree (stdd-review/<branch with / replaced by __>.tsv under the git common directory).
 #   It is never part of a commit or a diff. One tab-separated record per line, append-only (the last line for an ID wins).
@@ -74,7 +74,7 @@ TAB=$(printf '\t')
 CONFIG="$ROOT/.stdd.config.yml"
 
 # ---------------------------------------------------------------------------
-# 設定（外部依存なしのパーサ）
+# Settings (parser without external dependencies)
 # ---------------------------------------------------------------------------
 unquote() {
     local v="$1"
@@ -85,7 +85,7 @@ unquote() {
     esac
     printf '%s' "$v"
 }
-# $1 = トップレベルのブロック, $2 = キー（2 段目）, $3 = キー（3 段目、任意）
+# $1 = top-level block, $2 = key (second level), $3 = key (third level, optional)
 cfg() {
     [ -f "$CONFIG" ] || return 0
     local v
@@ -105,7 +105,7 @@ HARNESS_RE=${HARNESS_RE:-'^(\.claude|\.agents|\.codex|\.stdd)/|^(AGENTS|CLAUDE)\
 GLOBAL_PATHS_RE=$(cfg review global_paths)
 GLOBAL_PATHS_RE=${GLOBAL_PATHS_RE:-'(^|[[:space:]/])(AGENTS|CLAUDE)\.md|(^|/)\.claude/rules/|(^|/)docs/common/|(^|/)(shared|common)/'}
 GLOBAL_WORDS_RE=$(cfg review global_words)
-# 英語の語は、前後が英数字・パスの文字でないときだけ数える（src/session.ts のようなパスを全体にしないため）
+# English words count only when not next to alphanumerics or path characters (so that a path such as src/session.ts does not make the scope global)
 GLOBAL_WORDS_RE=${GLOBAL_WORDS_RE:-'認証|認可|権限|テナント|セッション|全画面|全 API|すべての|(^|[^[:alnum:]/_.-])([Aa]uthentication|[Aa]uthorization|[Pp]ermissions?|[Tt]enants?|[Ss]essions?|([Aa]ll|[Ee]very) (screens?|pages?|APIs?|users?))([^[:alnum:]/_.-]|$)'}
 MAX_ROUNDS=$(cfg review max_rounds)
 case "$MAX_ROUNDS" in ''|*[!0-9]*|0) MAX_ROUNDS=3 ;; esac
@@ -184,8 +184,8 @@ record() {
     local IFS="$TAB"
     printf '%s\n' "$*" | tr -d '\r' >> "$LEDGER"
 }
-clean() { printf '%s' "$1" | tr '\t\n' '  '; }   # 欄に入れる値からタブと改行を除く
-# 以前の版が書いた日本語の値を英語に揃える（$1 = 値）。知らない値はそのまま返す
+clean() { printf '%s' "$1" | tr '\t\n' '  '; }   # Remove tabs and newlines from a value that goes into a field
+# Convert Japanese values written by earlier versions to English ($1 = value). Unknown values are returned as is
 canon_value() {
     case "$1" in
         常時) echo always ;; 条件付き) echo conditional ;; 稀) echo rare ;;
@@ -193,7 +193,7 @@ canon_value() {
         *) printf '%s' "$1" ;;
     esac
 }
-# 台帳を、日本語の値を英語に揃えて出力する。値の欄だけを変え、自由記述の欄（発生条件・影響先・理由）は変えない
+# Print the ledger with Japanese values converted to English. Only value fields change; free-text fields (trigger, target, reason) do not
 read_ledger() {
     [ -n "$LEDGER" ] && [ -f "$LEDGER" ] || return 0
     awk '
@@ -216,9 +216,9 @@ lines() { read_ledger | awk -F'\t' -v t="$1" '$1 == t'; }
 current_round() { lines round | awk -F'\t' 'END { print ($2 == "" ? 0 : $2) }'; }
 
 # ---------------------------------------------------------------------------
-# 処置の導出（表はここだけに置く）
+# Deriving the action (the tables live only here)
 # ---------------------------------------------------------------------------
-# 起こりやすさ: $1 = 頻度, $2 = 範囲
+# Likelihood: $1 = frequency, $2 = scope
 likelihood() {
     case "$1/$2" in
         always/global|always/multiple|conditional/global) echo high ;;
@@ -226,7 +226,7 @@ likelihood() {
         conditional/single|rare/multiple|rare/single) echo low ;;
     esac
 }
-# 処置: $1 = 種別, $2 = 起こりやすさ, $3 = 影響
+# Action: $1 = kind, $2 = likelihood, $3 = impact
 action() {
     case "$1/$2/$3" in
         */*/critical) echo fix ;;
@@ -237,7 +237,7 @@ action() {
         harness/medium/major|harness/low/major|harness/*/minor) echo may-defer ;;
     esac
 }
-# セキュリティの担当: 頻度を評価せず、影響だけで決める（minor でも起票する）
+# Security role: frequency is not assessed and impact alone decides (even minor is filed)
 security_action() {
     case "$1" in critical|major) echo fix ;; minor) echo file ;; esac
 }
@@ -260,8 +260,8 @@ valid_impact() { case "$1" in critical|major|minor) return 0 ;; esac; return 1; 
 rank_freq()   { case "$1" in rare) echo 1 ;; conditional) echo 2 ;; always) echo 3 ;; *) echo 0 ;; esac; }
 rank_impact() { case "$1" in minor) echo 1 ;; major) echo 2 ;; critical) echo 3 ;; *) echo 0 ;; esac; }
 
-# 出力: 種別<TAB>範囲<TAB>起こりやすさ<TAB>処置
-# $5 = 確信の段階（空なら確かめない）
+# Output: kind<TAB>scope<TAB>likelihood<TAB>action
+# $5 = evidence level (not checked if empty)
 derive() {
     local role="$1" freq="$2" impact="$3" target="$4" ev="${5:-}" kind scope lk act
     kind=$(kind_of_diff); scope=$(scope_of "$target")
@@ -270,16 +270,16 @@ derive() {
     else
         lk=$(likelihood "$freq" "$scope"); act=$(action "$kind" "$lk" "$impact")
     fi
-    # 実行で確かめる担当の fix は、確信の段階 4 以上を求める
+    # For roles that verify by running, fix requires evidence level 4 or higher
     if [ "$act" = fix ] && is_proof "$role" && [ -n "$ev" ] && [ "$ev" -lt 4 ]; then act=unconfirmed; fi
     printf '%s\t%s\t%s\t%s\n' "$kind" "$scope" "$lk" "$act"
 }
-action_note() { # $1 = 処置
+action_note() { # $1 = action
     [ "$1" = unconfirmed ] && printf ' (would be fix, but not verified by running; once verified, raise --evidence 4)'
     return 0
 }
 
-# 指摘の最新の行（ID ごとに後の行が勝つ）: 出力 = finding の行
+# Latest row of each finding (a later row for the same ID wins): output = finding rows
 latest_findings() {
     read_ledger | awk -F'\t' '$1 == "finding" { if (!($2 in row)) order[++n] = $2; row[$2] = $0 }
         END { for (i = 1; i <= n; i++) print row[order[i]] }'
@@ -290,9 +290,9 @@ latest_state() {
 }
 
 # ---------------------------------------------------------------------------
-# 担当の決定
+# Role selection
 # ---------------------------------------------------------------------------
-# 出力: launch<TAB>担当<TAB>agent<TAB>理由 / skip<TAB>担当<TAB>-<TAB>理由
+# Output: launch<TAB>role<TAB>agent<TAB>reason / skip<TAB>role<TAB>-<TAB>reason
 plan_roles() {
     local files role trig hit
     files=$(changed_files)
@@ -394,7 +394,7 @@ cmd_round() {
     esac
 }
 
-# 引数の解析: --key value を OPT_<key> に入れる
+# Parse arguments: put --key value into OPT_<key>
 parse_opts() {
     OPT_id=""; OPT_role=""; OPT_trigger=""; OPT_frequency=""; OPT_impact=""; OPT_target=""; OPT_evidence=""
     OPT_reason=""; OPT_commit=""; OPT_issue=""; OPT_ids=""; OPT_file=""; OPT_json=no
@@ -469,7 +469,7 @@ EOF
     echo "$OPT_id: kind $kind / scope $scope / likelihood $lk / impact $impact → action: $act$(action_note "$act")"
 }
 
-# 修正のコミットとして妥当か: $1 = コミット, $2 = 指摘のラウンドでレビューした時点。妥当なら 0
+# Is it valid as a fix commit? $1 = commit, $2 = the commit reviewed in the round of the finding. Returns 0 if valid
 valid_fix_commit() {
     git -C "$ROOT" merge-base --is-ancestor "$1" HEAD 2>/dev/null || return 1
     git -C "$ROOT" merge-base --is-ancestor "$1" "$2" 2>/dev/null && return 1
@@ -531,7 +531,7 @@ EOF
     echo "kind $kind / scope $scope / likelihood $lk / action: $act$(action_note "$act")"
 }
 
-# マージのコミット $1 で、最初の親から変わったファイルが、どれもほかの親のどれかの版と同じなら 0
+# For merge commit $1, returns 0 if every file changed from the first parent is the same as the version in one of the other parents
 merge_takes_base_only() {
     local c="$1" parents="$2" f p same first
     first=$(git -C "$ROOT" rev-parse "$c^1")
@@ -544,7 +544,7 @@ merge_takes_base_only() {
 }
 
 # ---------------------------------------------------------------------------
-# ゲート（PR 作成の前の 3 条件）
+# Gate (three conditions before creating a PR)
 # ---------------------------------------------------------------------------
 cmd_gate() {
     local problems="" n reviewed h b fixes c parents p ok
@@ -555,7 +555,7 @@ cmd_gate() {
 
     [ -n "$LEDGER" ] || { echo "review-ledger gate NG: $LEDGER_HINT"; return 1; }
 
-    # 条件 1: PR の中身がレビューされている
+    # Condition 1: the content of the PR is reviewed
     if [ "$n" -eq 0 ]; then
         add_problem "Condition 1: there is no review record. Run a round following reviewing-changes"
     else
@@ -570,8 +570,8 @@ cmd_gate() {
                 if [ -n "$parents" ] && [ -n "$b" ]; then
                     ok=yes
                     for p in $parents; do git -C "$ROOT" merge-base --is-ancestor "$p" "$b" 2>/dev/null || ok=no; done
-                    # 主ブランチの取り込みは、マージで変わったファイルがどれも主ブランチ側の版と同じときだけ通す
-                    # （競合の解消やマージに足した変更は、レビューしていない変更として扱う）
+                    # Merging in the primary branch passes only if every file changed by the merge is the same as the primary branch version
+                    # (conflict resolution and changes added to the merge are treated as unreviewed changes)
                     if [ "$ok" = yes ] && merge_takes_base_only "$c" "$parents"; then continue; fi
                     if [ "$ok" = yes ]; then
                         add_problem "Condition 1: merge commit ${c:0:12} has files that differ from the primary branch version (conflict resolution or changes added to the merge). Run another round"
@@ -584,7 +584,7 @@ cmd_gate() {
         [ -n "$(lines round-end | awk -F'\t' -v n="$n" '$2 == n')" ] || warn "round $n has not ended (round end)"
     fi
 
-    # 条件 2: 直すべき指摘が残っていない
+    # Condition 2: no finding that must be fixed remains
     local id act st
     while IFS="$TAB" read -r _ id _ _ _ _ _ _ _ act _; do
         [ -n "$id" ] || continue
@@ -602,7 +602,7 @@ cmd_gate() {
 $(latest_findings)
 EOF
 
-    # 条件 3: 指摘が記録から漏れていない
+    # Condition 3: no finding is missing from the record
     local known r role ids i
     known=$(latest_findings | cut -f2 | sort -u)
     while IFS="$TAB" read -r _ r role _; do
@@ -631,7 +631,7 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# 集計
+# Totals
 # ---------------------------------------------------------------------------
 cmd_summary() {
     parse_opts "$@"

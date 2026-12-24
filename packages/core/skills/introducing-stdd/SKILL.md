@@ -1,125 +1,125 @@
 ---
 name: introducing-stdd
 description: |-
-  既存（稼働中）プロジェクトへの STDD 導入を、エージェントのセッションで段階的に駆動する。導入ガイドに従い、共通spec生成→機能インベントリ→代表機能リバース→フォーマット策定→機能ループ→順行運用への移行までを、既存スキル（reverse-engineering-common-spec / reverse-engineering-feature-spec / auto-implement / verifying-consistency）を順に呼びながら進める。進捗は導入PLANで保持し、セッションを跨いで再開できる。単一機能のリバースのみなら reverse-engineering-feature-spec を直接使う。
+  Drives the introduction of STDD into an existing (running) project step by step in agent sessions. Following the introduction guide, it goes from common spec generation → feature inventory → reverse engineering a representative feature → format decisions → feature loop → transition to forward operation, calling existing skills in order (reverse-engineering-common-spec / reverse-engineering-feature-spec / auto-implement / verifying-consistency). Progress is kept in the introduction PLAN, so work can resume across sessions. To reverse-engineer only a single feature, use reverse-engineering-feature-spec directly.
 when_to_use: |-
-  既存（稼働中）プロジェクトへの STDD 導入を進める／再開するとき。「既存プロジェクトにstddを入れる」「導入の続き」「導入ブートストラップ」など、既存フローと確定している場合。新規/既存が未確定の最初の入口は setup-stdd（ルーター）が判定して本スキルへ委譲する。
+  When starting or resuming the introduction of STDD into an existing (running) project and the existing-project flow is settled: "add stdd to an existing project", "continue the introduction", "introduction bootstrap", 「既存プロジェクトにstddを入れる」「導入の続き」「導入ブートストラップ」. When new/existing is not yet settled, the first entry point is setup-stdd (router), which decides and delegates to this skill.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
-# STDD 導入ドライバー（既存プロジェクト）
+# STDD introduction driver (existing projects)
 
-既存プロジェクトへの STDD 導入を、セッションで 1 ステップずつ進めるための**薄い駆動役**。
-自前の実装ロジックは持たず、各ステップで**既存スキルを順に呼び**、人間判断ポイントで停止し、進捗を**導入PLAN**に記録する。
+A **thin driver** that advances the introduction of STDD into an existing project one step at a time in a session.
+It has no implementation logic of its own: at each step it **calls existing skills in order**, stops at human decision points, and records progress in the **introduction PLAN**.
 
-> 「なぜ」「各ステップで何を判断するか」は [`guide-for-existing-project.md`](../../../packages/core/docs/guide-for-existing-project.md) を参照。
-> 本スキルはその operational な実行役。
+> For the "why" and "what to decide at each step", see [`guide-for-existing-project.md`](../../../packages/core/docs/guide-for-existing-project.md).
+> This skill is its operational executor.
 
-## 設計方針（重要）
+## Design policy (important)
 
-- **agent オーケストレーションはしない**。エージェントがメインセッションで手順を進める軽量ドライバー。
-- 導入は一度きり・判断主体のため、**人間を常にループに入れる**（フォーマット策定・優先順・粒度はユーザーに確認する）。
-- 状態は導入PLAN（`docs/common/plans/stdd-introduction.md`）にのみ持つ。本スキルはステートレス。
+- **No agent orchestration**. This is a lightweight driver in which the agent works through the procedure in the main session.
+- The introduction happens once and consists mainly of decisions, so **always keep a human in the loop** (confirm format decisions, priority order and granularity with the user).
+- State lives only in the introduction PLAN (`docs/common/plans/stdd-introduction.md`). This skill is stateless.
 
 ---
 
-## 起動時の動作
+## On launch
 
-### 1. 導入PLAN の有無を確認
+### 1. Check whether the introduction PLAN exists
 
 ```
 docs/common/plans/stdd-introduction.md
 ```
 
-- **無い場合 → 初回**: 下記「初回フロー」を実行し、導入PLAN を作成する。
-- **ある場合 → 再開**: 導入PLAN を読み、最初の未チェック項目（`- [ ]`）を「次にやること」として提示し、該当ステップを実行する。
+- **Does not exist → first run**: run the "First-run flow" below and create the introduction PLAN.
+- **Exists → resume**: read the introduction PLAN, present the first unchecked item (`- [ ]`) as "what to do next", and run that step.
 
-### 2. 設定確認
+### 2. Check the configuration
 
-`.stdd.config.yml` を読み、`apps[]` / `docs.layout`（`common_requirements` / `common_architecture` 含む）を把握する。無ければ **step 0（対話的セットアップ）** を実行する（下記「step 0」詳細）。
+Read `.stdd.config.yml` and note `apps[]` / `docs.layout` (including `common_requirements` / `common_architecture`). If the file is missing, run **step 0 (interactive setup)** (see "step 0" below for details).
 
 ---
 
-## ステップ実行表
+## Step table
 
-各ステップは「呼ぶスキル」と「停止して人間に確認すること」を持つ。
+Each step has a "skill to call" and "what to stop and confirm with a human".
 
-| step | 実行内容 | 呼ぶスキル | ★停止して確認 |
+| step | What to do | Skill to call | ★Stop and confirm |
 | ---- | -------- | ---------- | ------------- |
-| 0 | `.stdd.config.yml` を対話的に作成（下記「step 0」詳細）/ テンプレ・skill 配置 | — | 構成（単一/複数アプリ・パス規約） |
-| 1 | common 階層生成 | `reverse-engineering-common-spec` | 生成後の**要確認マーカー**一覧 |
-| 1.5 | 機能インベントリ + 優先順 → 導入PLAN へ記載 | — | ★ 機能一覧と優先順（P0 から） |
-| 2 | 代表機能 1 つをリバース | `reverse-engineering-feature-spec` | ★ Spec 粒度・スコープ |
-| 3-4 | フォーマット策定 → テンプレ特化 | `tailoring-spec-format` | ★★ フォーマット決定（テーラリング） |
-| 5 | 残り機能を優先順でループ | `reverse-engineering-feature-spec` | ★ 機能ごとの粒度 |
-| 6 | 順行運用へ移行 | `auto-implement`（以降） | 導入完了の確認 |
+| 0 | Create `.stdd.config.yml` interactively (see "step 0" below) / place templates and skills | — | Structure (single/multiple apps, path convention) |
+| 1 | Generate the common level | `reverse-engineering-common-spec` | List of **"To confirm" markers** after generation |
+| 1.5 | Feature inventory + priority order → write to the introduction PLAN | — | ★ Feature list and priority order (from P0) |
+| 2 | Reverse-engineer 1 representative feature | `reverse-engineering-feature-spec` | ★ Spec granularity and scope |
+| 3-4 | Decide the format → tailor the templates | `tailoring-spec-format` | ★★ Format decisions (tailoring) |
+| 5 | Loop through the remaining features in priority order | `reverse-engineering-feature-spec` | ★ Granularity of each feature |
+| 6 | Move to forward operation | `auto-implement` (from here on) | Confirm the introduction is complete |
 
-各機能リバース後は `verifying-consistency` で spec ⇔ test ⇔ 実装 の整合を確認する。
-
----
-
-## 初回フロー（導入PLAN が無いとき）
-
-1. **プロジェクト点検**: ディレクトリ構成・`package.json`・ルーティングをざっと把握。
-2. **step 0（対話的セットアップ）**: `.stdd.config.yml` が無ければ、下記「step 0」手順で 点検 → 草案 → 確認 → 書き込み を対話的に行う。
-3. **step 1 実行**: `reverse-engineering-common-spec` を呼び、common 階層を生成。**要確認マーカー**（仮説つき）を一覧化して人間に提示。
-4. **step 1.5（★人間判断）**: ルーティング・主要ドメインから機能を洗い出し、**優先順をユーザーと合意**。
-5. **導入PLAN 生成**: `templates/introduction-plan.md` を雛形に `docs/common/plans/stdd-introduction.md` を作成し、機能を優先順で並べる。
-6. 「次は step 2（代表機能のリバース）」を提示して停止。
+After reverse-engineering each feature, check that spec ⇔ test ⇔ implementation are consistent with `verifying-consistency`.
 
 ---
 
-## 再開フロー（導入PLAN があるとき）
+## First-run flow (when there is no introduction PLAN)
 
-1. 導入PLAN を読み、完了済み（`- [x]`）と未着手（`- [ ]`）を把握。
-2. 最初の未着手項目を「次にやること」として 1 つ提示。
-3. ユーザーの了承後、該当ステップのスキルを呼んで実行。
-4. 完了したら導入PLAN の該当項目を `- [x]` に更新し、フォーマット決定があれば「決定ログ」に追記。
-5. 次の未着手を提示して停止（**一度に 1 ステップ**。バッチ全自動にしない）。
+1. **Inspect the project**: get a quick picture of the directory structure, `package.json` and routing.
+2. **step 0 (interactive setup)**: if `.stdd.config.yml` is missing, go through inspect → draft → confirm → write interactively, following "step 0" below.
+3. **Run step 1**: call `reverse-engineering-common-spec` to generate the common level. List the **"To confirm" markers** (with hypotheses) and present them to the human.
+4. **step 1.5 (★human decision)**: identify features from the routing and main domains, and **agree on the priority order with the user**.
+5. **Create the introduction PLAN**: create `docs/common/plans/stdd-introduction.md` from `templates/introduction-plan.md`, listing the features in priority order.
+6. Present "Next is step 2 (reverse-engineer a representative feature)" and stop.
 
 ---
 
-## step 0: 対話的セットアップ（詳細）
+## Resume flow (when the introduction PLAN exists)
 
-`.stdd.config.yml` が無いときは、skill 自身が **点検 → 草案 → 確認 → 書き込み** を対話的に行う（サブスキルは呼ばない）。
+1. Read the introduction PLAN and note what is done (`- [x]`) and not started (`- [ ]`).
+2. Present only the first item not started as "what to do next".
+3. After the user agrees, call the skill for that step and run it.
+4. When done, change the item in the introduction PLAN to `- [x]`, and append any format decisions to the "decision log".
+5. Present the next item not started and stop (**1 step at a time**; do not turn it into a fully automatic batch).
 
-### 0-1. リポジトリ点検（自動）
+---
 
-読み取って構成を推定する:
+## step 0: interactive setup (details)
+
+When `.stdd.config.yml` is missing, this skill itself goes through **inspect → draft → confirm → write** interactively (it calls no sub-skill).
+
+### 0-1. Inspect the repository (automatic)
+
+Read the repository and infer the structure:
 
 ```
-□ トップレベル構成 / package.json の workspaces → apps[] 候補（id・path）
-   - monorepo: workspaces 各エントリ、apps/* や packages/* 配下のアプリ
-   - 単一アプリ: ルート構成（id は project 名 または "web" 等）
-□ package.json の scripts → commands（test / typecheck(tsc) / lint / format）
-□ DB 型生成コマンド（例: supabase gen types）→ commands.db_types 候補
-□ git のデフォルトブランチ → project.primary_branch
-□ framework（next / remix / vite / sveltekit 等）→ apps[].framework
-□ 既存 docs/ 構成 → docs.layout のパターン推定
+□ Top-level structure / workspaces in package.json → apps[] candidates (id, path)
+   - monorepo: each workspaces entry, apps under apps/* or packages/*
+   - single app: root structure (id is the project name, "web", etc.)
+□ scripts in package.json → commands (test / typecheck(tsc) / lint / format)
+□ DB type generation command (e.g. supabase gen types) → commands.db_types candidate
+□ git default branch → project.primary_branch
+□ framework (next / remix / vite / sveltekit, etc.) → apps[].framework
+□ Existing docs/ structure → infer the docs.layout pattern
 ```
 
-### 0-2. 草案を提示
+### 0-2. Present a draft
 
-点検結果から `.stdd.config.yml` の草案を生成して提示する。先頭に `yaml-language-server` の schema ディレクティブを付ける。**推定し切れない項目も空欄にせず、推定値（仮説）を入れた上でコメントに `# ⚠️要確認: …` を添えてユーザーに是非を尋ねる**（spec の[要確認マーカー](../documenting-requirements/SKILL.md)と同じ「仮説＋確認」の原則を config 草案にも適用）。
+Generate a draft `.stdd.config.yml` from the inspection results and present it. Put the `yaml-language-server` schema directive at the top. **Do not leave items blank even when you cannot fully infer them: fill in the inferred value (hypothesis), add a `# ⚠️To confirm: …` comment, and ask the user whether it is right** (this applies the same "hypothesis + confirmation" principle as the ["To confirm" marker](../documenting-requirements/SKILL.md) in specs to the config draft).
 
 ```yaml
-# yaml-language-server: $schema=<schema の URL または相対パス>
+# yaml-language-server: $schema=<URL or relative path of the schema>
 project:
-  name: <推定>
-  primary_branch: <git のデフォルトブランチ>
+  name: <inferred>
+  primary_branch: <git default branch>
 apps:
-  - id: <推定>          # ^[a-z][a-z0-9_-]*$
-    path: <推定>
+  - id: <inferred>          # ^[a-z][a-z0-9_-]*$
+    path: <inferred>
 commands:
-  typecheck: <推定>
-  test: <推定>
+  typecheck: <inferred>
+  test: <inferred>
 docs:
-  lineup: layered    # 技術 spec を TECH_DESIGN / TEST_PLAN の 2 本にまとめるなら single
+  lineup: layered    # use single to keep the technical specs in 2 files, TECH_DESIGN / TEST_PLAN
   layout:
-    common_requirements: docs/common/REQUIREMENTS.md    # common 階層を使う場合のみ
+    common_requirements: docs/common/REQUIREMENTS.md    # only when using the common level
     common_architecture: docs/common/ARCHITECTURE.md
     common_table_definition: docs/common/TABLE_DEFINITION.md
-    common_api_spec: docs/common/API_SPEC.md             # API がある場合
+    common_api_spec: docs/common/API_SPEC.md             # when there is an API
     requirements: docs/{{app.id}}/{{feature_path}}/REQUIREMENTS.md
     api_design: docs/{{app.id}}/{{feature_path}}/API_DESIGN.md
     api_test_design: docs/{{app.id}}/{{feature_path}}/API_TEST_DESIGN.md
@@ -129,64 +129,64 @@ docs:
     plan: docs/{{app.id}}/{{feature_path}}/plans/{{date}}.md
 ```
 
-### 0-3. ★確認（停止）
+### 0-3. ★Confirm (stop)
 
-書き込み前に、特に次をユーザーに確認する:
+Before writing, confirm these in particular with the user:
 
 ```
-□ 単一 / 複数アプリ、各アプリの id・path
-□ docs.layout のパス規約（単一アプリなら {{app.id}} を省く等の調整）
-□ test / typecheck コマンドが実際に動くか
-□ common 階層を使うか（使うなら common_requirements / common_architecture を含める）
-□ worktree / devcontainer を使うか（workflow セクションを足すか）
+□ Single / multiple apps, and the id and path of each app
+□ docs.layout path convention (adjustments such as omitting {{app.id}} for a single app)
+□ Whether the test / typecheck commands actually work
+□ Whether to use the common level (if so, include common_requirements / common_architecture)
+□ Whether to use worktree / devcontainer (whether to add a workflow section)
 ```
 
-### 0-4. 書き込み & 検証
+### 0-4. Write & validate
 
-- 合意後 `.stdd.config.yml` をリポジトリルートに書き込む。
-- スキーマ検証（`packages/core/README.md`「JSON Schema のローカル検証」の手順）:
+- After agreement, write `.stdd.config.yml` to the repository root.
+- Validate against the schema (procedure in `packages/core/README.md` "JSON Schema のローカル検証" ("Validating the JSON Schema locally")):
   ```
   npx -y js-yaml .stdd.config.yml > /tmp/stdd.json
   npx -y ajv-cli@5 validate --spec=draft2020 -s packages/core/schema/.stdd.config.schema.json -d /tmp/stdd.json
   ```
-- skill / agent / テンプレの配置（vendoring または参照）が未了なら案内する。
-- 検証が通ったら step 1 へ進む。
+- If the skills / agents / templates are not yet in place (vendored or referenced), tell the user how to do it.
+- Once validation passes, go to step 1.
 
-### 完了条件
+### Completion criteria
 
 ```
-□ .stdd.config.yml が存在し schema 検証を通る
-□ 後続ステップが参照する apps / commands / docs.layout が揃っている
+□ .stdd.config.yml exists and passes schema validation
+□ The apps / commands / docs.layout that later steps refer to are all present
 ```
 
-> 配置は `npx @careerchain/stdd init`（カレントディレクトリに `.claude/` と `.stdd.config.yml` を導入）に委譲してよい。未導入なら step 0 はそれを案内する。
+> Placement may be delegated to `npx @careerchain/stdd init` (installs `.claude/` and `.stdd.config.yml` in the current directory). If it has not been run, step 0 points the user to it.
 
 ---
 
-## 守ること
+## Rules
 
-- **一度に 1 ステップ**。複数機能を無確認で連続処理しない。
-- **★ポイントでは停止**してユーザーに聞く（優先順・粒度・フォーマット）。
-- 遡行フェーズでは「実装が真実」。推測で spec を書かない。
-- 導入PLAN 以外に進捗・履歴を持たない（SSOT 原則。spec 本体に「今回」「変更前」等を書かない）。
+- **1 step at a time**. Do not process multiple features in a row without confirmation.
+- **Stop at ★ points** and ask the user (priority order, granularity, format).
+- In the reverse-engineering phase, "the implementation is the truth". Do not write specs from guesses.
+- Keep progress and history nowhere but the introduction PLAN (SSoT principle: do not write "this time", "before the change", etc. in the specs themselves).
 
 ---
 
 ## When NOT to Use This Skill
 
-- **単一機能のリバースだけ**したい: `reverse-engineering-feature-spec` を直接使う
-- **common 階層だけ**作りたい: `reverse-engineering-common-spec` を直接使う
-- **新規機能を実装**したい（導入済みプロジェクト）: `auto-implement` を使う
-- **新規プロジェクト**（コードがまだ無い）の立ち上げ: `starting-new-with-stdd` を使う
+- You want to **reverse-engineer only a single feature**: use `reverse-engineering-feature-spec` directly
+- You want to create **only the common level**: use `reverse-engineering-common-spec` directly
+- You want to **implement a new feature** (in a project that already has STDD): use `auto-implement`
+- Bootstrapping a **new project** (no code yet): use `starting-new-with-stdd`
 
 ---
 
-## 参照ファイル
+## Reference files
 
-- **導入ガイド（なぜ/判断基準）**: [guide-for-existing-project.md](../../../packages/core/docs/guide-for-existing-project.md)
-- **導入PLAN テンプレート**: [templates/introduction-plan.md](templates/introduction-plan.md)
-- **common 階層のリバース**: [reverse-engineering-common-spec skill](../reverse-engineering-common-spec/SKILL.md)
-- **機能単位のリバース**: [reverse-engineering-feature-spec skill](../reverse-engineering-feature-spec/SKILL.md)
-- **フォーマット策定・テーラリング（step 3-4 / 7）**: [tailoring-spec-format skill](../tailoring-spec-format/SKILL.md)
-- **整合性チェック**: [verifying-consistency skill](../verifying-consistency/SKILL.md)
-- **順行運用（新機能実装）**: [auto-implement skill](../auto-implement/SKILL.md)
+- **Introduction guide (why / decision criteria)**: [guide-for-existing-project.md](../../../packages/core/docs/guide-for-existing-project.md)
+- **Introduction PLAN template**: [templates/introduction-plan.md](templates/introduction-plan.md)
+- **Reverse engineering the common level**: [reverse-engineering-common-spec skill](../reverse-engineering-common-spec/SKILL.md)
+- **Reverse engineering a feature**: [reverse-engineering-feature-spec skill](../reverse-engineering-feature-spec/SKILL.md)
+- **Format decisions and tailoring (step 3-4 / 7)**: [tailoring-spec-format skill](../tailoring-spec-format/SKILL.md)
+- **Consistency check**: [verifying-consistency skill](../verifying-consistency/SKILL.md)
+- **Forward operation (implementing new features)**: [auto-implement skill](../auto-implement/SKILL.md)

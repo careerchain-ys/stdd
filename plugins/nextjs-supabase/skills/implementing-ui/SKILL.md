@@ -1,171 +1,173 @@
 ---
 name: implementing-ui
 description: |-
-  UI実装の包括的ガイドライン。管理画面パターン、React Hook Formフォーム実装、レスポンシブデザインを提供。「UI」「コンポーネント」「管理画面」「一覧画面」「テーブル表示」「フォーム」「React Hook Form」「バリデーション」「useForm」「レスポンシブ」「モバイル対応」「ブレークポイント」「Tailwind」に関する作業で使用。
+  Comprehensive guidelines for UI implementation. Provides admin screen patterns, form implementation with React Hook Form, and responsive design.
+when_to_use: |-
+  When working on UI: "UI implementation", "component", "admin screen", "list screen", "table view", "form", "React Hook Form", "validation", "useForm", "responsive design", "mobile support", "breakpoint", "Tailwind", 「UI」「コンポーネント」「管理画面」「一覧画面」「テーブル表示」「フォーム」「バリデーション」「レスポンシブ」「モバイル対応」「ブレークポイント」.
 allowed-tools: Read, Write, Edit, Glob, Grep
 ---
 
-# UI実装スキル
+# UI implementation skill
 
-対象プロジェクトにおけるUI実装の包括的ガイド。
+A comprehensive guide to implementing UI in the target project.
 
-## 仕様書の参照
+## Refer to the specs
 
-UI実装を始める前に、以下の仕様書を読む（項目名・検証・文言は Spec が SSoT のため）:
+Before starting UI implementation, read the following specs (the Spec is the SSoT for item names, validation and wording):
 
-1. **REQUIREMENTS.md** - 画面の目的・ユースケースを理解
-2. **TECH_DESIGN.md** - 技術設計・型定義、および「画面項目定義」セクション（画面 feature は必須・非画面 feature は省略）の項目詳細・バリデーションルール・表示形式
+1. **REQUIREMENTS.md** - understand the purpose of the screen and its use cases
+2. **TECH_DESIGN.md** - technical design and type definitions, plus the item details, validation rules and display formats in the "Screen items" section (required for screen features, omitted for non-screen features)
 
-TECH_DESIGN.md の画面項目定義セクションがある場合:
-- フォーム項目名・データ型は定義に従うこと
-- バリデーションルールは定義通りに実装すること
-- 表示形式（日付フォーマット、通貨など）は定義に従うこと
-- 選択肢の値・表示テキストは定義通りに実装すること
+When TECH_DESIGN.md has a "Screen items" section:
+- Follow the definition for form item names and data types
+- Implement validation rules as defined
+- Follow the definition for display formats (date format, currency, etc.)
+- Implement option values and display text as defined
 
 ## Quick Navigation
 
-| セクション | トリガーキーワード |
+| Section | Trigger keywords |
 |-----------|------------------|
-| [管理画面パターン](#管理画面パターン) | 管理画面、一覧画面、テーブル表示 |
-| [React Hook Formガイドライン](#react-hook-form-ガイドライン) | フォーム、React Hook Form、バリデーション、useForm |
-| [レスポンシブデザイン](#レスポンシブデザインガイドライン) | レスポンシブ、モバイル対応、ブレークポイント、Tailwind |
+| [Admin screen patterns](#admin-screen-patterns) | admin screen, list screen, table view |
+| [React Hook Form guidelines](#react-hook-form-guidelines) | form, React Hook Form, validation, useForm |
+| [Responsive design](#responsive-design-guidelines) | responsive, mobile support, breakpoint, Tailwind |
 
 ---
 
-## 管理画面パターン
+## Admin screen patterns
 
-管理画面アプリ（`.stdd.config.yml` の該当する `apps[]`）の一覧管理画面は、以下の統一されたUIパターンを採用すること。
+List management screens in admin apps (the matching `apps[]` in `.stdd.config.yml`) use the following unified UI pattern.
 
-### 画面構成
+### Screen layout
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│ 画面タイトル                       [bg-[#1e3a5f] 濃い青] │
+│ Screen title                   [bg-[#1e3a5f] dark blue] │
 └─────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────┐
-│ 検索条件                               [bg-blue-600 青] │
+│ Search criteria                      [bg-blue-600 blue] │
 ├─────────────────────────────────────────────────────────┤
-│  フィールド1 [________]   フィールド2 [________]        │
-│  フィールド3 [▼_______]   フィールド4 [▼_______]        │
-│                                    [検索] [リセット]   │
+│  Field 1 [________]       Field 2 [________]            │
+│  Field 3 [▼_______]       Field 4 [▼_______]            │
+│                                    [Search] [Reset]     │
 └─────────────────────────────────────────────────────────┘
 
-該当件数: XX件                   [新規登録] [編集] [削除]
+Results: XX                        [New] [Edit] [Delete]
 
 ┌─────────────────────────────────────────────────────────┐
-│ ☐ │カラム1│カラム2│...│              [bg-blue-600 青]  │
-├───┼───────┼───────┼───┼──────────────────────────────┤
-│ ☐ │       │       │   │                 [白背景]     │
+│ ☐ │ Col 1 │ Col 2 │...│              [bg-blue-600 blue] │
+├───┼───────┼───────┼───┼─────────────────────────────────┤
+│ ☐ │       │       │   │              [white background] │
 └─────────────────────────────────────────────────────────┘
 
-        [前へ] [1] [2] [3] [次へ]
+        [Prev] [1] [2] [3] [Next]
 ```
 
-### 実装パターン
+### Implementation pattern
 
 ```tsx
 <div className="space-y-4 w-full">
-  {/* ページヘッダー */}
+  {/* Page header */}
   <div className="bg-[#1e3a5f] text-white px-6 py-4 rounded-t-lg -mx-4 -mt-4 md:-mx-6 md:-mt-6">
-    <h1 className="text-xl font-bold">画面タイトル</h1>
+    <h1 className="text-xl font-bold">Screen title</h1>
   </div>
 
-  {/* 検索条件セクション */}
+  {/* Search criteria section */}
   <div className="border border-gray-300 rounded-lg overflow-hidden">
     <div className="bg-blue-600 text-white px-4 py-2">
-      <span className="font-medium">検索条件</span>
+      <span className="font-medium">Search criteria</span>
     </div>
     <div className="p-4 bg-white">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        {/* 検索フィールド */}
+        {/* Search fields */}
       </div>
       <div className="flex justify-end gap-2">
-        <Button className="bg-blue-600 hover:bg-blue-700">検索</Button>
-        <Button variant="outline">リセット</Button>
+        <Button className="bg-blue-600 hover:bg-blue-700">Search</Button>
+        <Button variant="outline">Reset</Button>
       </div>
     </div>
   </div>
 
-  {/* 結果セクション */}
+  {/* Results section */}
   <div className="flex justify-between items-center">
-    <div>該当件数: {count}件</div>
-    <div className="flex gap-2">{/* アクションボタン */}</div>
+    <div>Results: {count}</div>
+    <div className="flex gap-2">{/* Action buttons */}</div>
   </div>
 
-  {/* テーブル */}
+  {/* Table */}
   <div className="border rounded-lg overflow-hidden">
     <table className="w-full min-w-[1000px]">
-      <thead className="bg-blue-600 text-white">{/* ヘッダー行 */}</thead>
-      <tbody className="bg-white divide-y divide-gray-200">{/* データ行 */}</tbody>
+      <thead className="bg-blue-600 text-white">{/* Header row */}</thead>
+      <tbody className="bg-white divide-y divide-gray-200">{/* Data rows */}</tbody>
     </table>
   </div>
 
-  {/* ページネーション */}
+  {/* Pagination */}
 </div>
 ```
 
-### 行選択機能
+### Row selection
 
-- チェックボックスで行を選択（単一/複数）
-- ヘッダーのチェックボックスで全選択/解除
-- 選択状態に応じてボタンの有効/無効を制御
-  - 編集ボタン: 1件選択時のみ有効
-  - 削除ボタン: 1件以上選択時に有効
+- Select rows with checkboxes (single/multiple)
+- Select/deselect all with the checkbox in the header
+- Enable/disable buttons according to the selection
+  - Edit button: enabled only when exactly 1 row is selected
+  - Delete button: enabled when 1 or more rows are selected
 
-### 参考実装
+### Reference implementation
 
-管理画面アプリ（`.stdd.config.yml` の該当する `apps[].path`）内の既存の一覧管理画面コンポーネントを参考にすること。例: `<apps[].path>/app/dashboard/<feature>/<Feature>Client.tsx`
+Refer to the existing list management screen components in the admin app (the matching `apps[].path` in `.stdd.config.yml`). Example: `<apps[].path>/app/dashboard/<feature>/<Feature>Client.tsx`
 
 ---
 
-## React Hook Form ガイドライン
+## React Hook Form guidelines
 
-### 基本原則
+### Basic principles
 
-- React Hook Form と Zod バリデーションを使用
-- フォームコンポーネントは`Form`、`FormField`、`FormItem`などの shadcn/ui コンポーネントを使用
-- バリデーションエラーメッセージは、プロジェクトが定める UI の言語で表示（定めが無ければ `project.language`）
-- 必須フィールドには`*`マークを付ける
+- Use React Hook Form with Zod validation
+- Build form components with shadcn/ui components such as `Form`, `FormField` and `FormItem`
+- Show validation error messages in the UI language the project defines (`project.language` if none is defined)
+- Mark required fields with `*`
 
-### 型管理
+### Type management
 
-API の型とフォームの型を分ける（入力欄は文字列、API は数値や真偽値を扱うため）。
+Separate the API types from the form types (input fields handle strings, while the API handles numbers and booleans).
 
-1. **API の型とフォームの型を分ける**
-   - API 用の Entity 型（例: `UserWorkPreferencesEntity`）とフォーム用の型（例: `UserWorkPreferencesFormData`）を別々に定義
-   - フォームでは string 型で扱うが、API では number 型や boolean 型で扱うフィールドを明確に区別
+1. **Separate the API types from the form types**
+   - Define the Entity type for the API (e.g. `UserWorkPreferencesEntity`) and the type for the form (e.g. `UserWorkPreferencesFormData`) separately
+   - Clearly distinguish the fields that are string in the form but number or boolean in the API
 
-2. **defaultValues の設定時にキャストして渡す**
+2. **Cast values when setting defaultValues**
    ```typescript
    const form = useForm<UserWorkPreferencesFormData>({
      resolver: zodResolver(userWorkPreferencesSchema),
      defaultValues: {
-       // API Entity (number) → フォーム (string) に変換
+       // API Entity (number) → form (string)
        desired_workload_min: workPreferences?.desired_workload_min?.toString() || '',
-       // API Entity (boolean) → フォーム (string) に変換
+       // API Entity (boolean) → form (string)
        business_trip_available: workPreferences?.business_trip_available ? 'true' : 'false',
      },
    });
    ```
 
-3. **API リクエスト時にフォーム値を再度キャストする**
+3. **Cast form values back when sending the API request**
    ```typescript
    const onSubmit = async (data: UserWorkPreferencesFormData) => {
      await saveAction({
-       // フォーム (string) → API Entity (number) に変換
+       // form (string) → API Entity (number)
        desired_workload_min: data.desired_workload_min ? parseInt(data.desired_workload_min, 10) : null,
-       // フォーム (string) → API Entity (boolean) に変換
+       // form (string) → API Entity (boolean)
        business_trip_available: data.business_trip_available === 'true',
      });
    };
    ```
 
-### フォーム初期化とuseEffectの使用制限
+### Form initialization and limits on useEffect
 
-useEffect は、下の「許容される場合」に当たるときだけ使う（派生の計算に使うと、余分な再描画と状態のずれを招くため）。
+Use useEffect only in the cases listed in "When useEffect is acceptable" below (using it for derived calculations causes extra re-renders and state drift).
 
-❌ **悪い例**: useEffectでform.reset()を呼ぶ
+❌ **Bad**: calling form.reset() in useEffect
 ```typescript
 const form = useForm<FormType>({
   resolver: zodResolver(schema),
@@ -182,7 +184,7 @@ useEffect(() => {
 }, [isEditing, editingItem]);
 ```
 
-✅ **良い例**: useMemoでdefaultValuesを動的に生成
+✅ **Good**: generating defaultValues dynamically with useMemo
 ```typescript
 const defaultValues = useMemo(() => {
   if (isEditing && editingItem) {
@@ -206,85 +208,85 @@ useEffect(() => {
 }, [defaultValues]);
 ```
 
-### undefined項目の扱い
+### Handling undefined items
 
-- フォームのdefaultValuesでは、undefined項目にはnullか空文字('')を設定すること
-- string型のフィールドは空文字('')を使用
-- number型やboolean型のフィールドは適切なデフォルト値（0、false等）を使用
-- オプショナルな参照型（配列、オブジェクト）はnullまたは空配列[]を使用
+- In the form's defaultValues, set undefined items to null or an empty string ('')
+- Use an empty string ('') for string fields
+- Use an appropriate default value (0, false, etc.) for number and boolean fields
+- Use null or an empty array [] for optional reference types (arrays, objects)
 
-### useEffectが許容される場合
+### When useEffect is acceptable
 
-- データフェッチ（APIコール）
-- DOM操作が必要な場合
-- サブスクリプション（WebSocket、イベントリスナー等）
-- defaultValuesの変更に応じたフォームリセット
-- 外部ライブラリとの連携
+- Data fetching (API calls)
+- When DOM manipulation is needed
+- Subscriptions (WebSocket, event listeners, etc.)
+- Resetting the form when defaultValues change
+- Integration with external libraries
 
-### useEffectを避けるべき場合
+### When to avoid useEffect
 
-- 状態の派生計算（useMemoやuseCallbackを使用）
-- フォームの初期値設定（defaultValuesを使用）
-- イベントハンドラ内で完結する処理
-- 不要なモーダル開閉状態（isOpen）の監視
+- Derived state calculations (use useMemo or useCallback)
+- Setting initial form values (use defaultValues)
+- Processing that completes within an event handler
+- Unnecessary watching of modal open/close state (isOpen)
 
-### コード修正後のデッドコードチェック
+### Dead code check after changing code
 
-自分の変更で使われなくなったものを、同じ変更の中で削除する。変更の前から使われていないものは、消さずに報告に書く。
+Delete what your change left unused, within the same change. Do not delete what was already unused before the change; write it in the report.
 
-**削除対象**:
-- 使用されていない関数定義、変数定義
-- 使用されていないimport文、型定義
-- コメントアウトされた古いコード
+**What to delete**:
+- Unused function and variable definitions
+- Unused import statements and type definitions
+- Old commented-out code
 
-**確認方法**:
-- IDEの未使用コード警告を確認
-- `commands.typecheck`（`.stdd.config.yml`）を実行し、型エラーとともに未使用の警告を確認
+**How to check**:
+- Check the IDE's unused code warnings
+- Run `commands.typecheck` (`.stdd.config.yml`) and check for unused warnings along with type errors
 
 ---
 
-## レスポンシブデザインガイドライン
+## Responsive design guidelines
 
-### 基本方針
+### Basic policy
 
-- **モバイルファーストアプローチ**: 基本スタイルはモバイル向けに設計し、大きい画面向けにブレークポイントで拡張する
-- **すべての新規コンポーネント・ページはレスポンシブ対応を必須とする**
-- Tailwind CSS のブレークポイントプレフィックスを使用してレスポンシブスタイルを適用
+- **Mobile-first approach**: design the base styles for mobile and extend them for larger screens with breakpoints
+- **Every new component and page is required to be responsive**
+- Apply responsive styles with Tailwind CSS breakpoint prefixes
 
-### ブレークポイント定義
+### Breakpoint definitions
 
-| プレフィックス | 最小幅 | 対象ビュー |
+| Prefix | Minimum width | Target view |
 |--------------|--------|-----------|
-| (なし) | 0px | モバイル（320px〜767px） |
-| `md:` | 768px | タブレット |
-| `lg:` | 1024px | デスクトップ |
+| (none) | 0px | Mobile (320px-767px) |
+| `md:` | 768px | Tablet |
+| `lg:` | 1024px | Desktop |
 
-> **禁止プレフィックス**: `sm:`, `xl:`, `2xl:` は使用しないこと（3ビュー統一方針）
+> **Prohibited prefixes**: do not use `sm:`, `xl:`, `2xl:` (policy of unifying on 3 views)
 
-### グリッドレイアウト
+### Grid layout
 
 ```tsx
-// 1列 → 2列 → 3列（推奨パターン）
+// 1 column → 2 columns → 3 columns (recommended pattern)
 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
   {items.map((item) => <Card key={item.id} />)}
 </div>
 
-// 1列 → 2列 → 4列
+// 1 column → 2 columns → 4 columns
 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
   {/* ... */}
 </div>
 ```
 
-### Flexbox レイアウト
+### Flexbox layout
 
 ```tsx
-// モバイル: 縦並び → タブレット以上: 横並び
+// Mobile: stacked → tablet and up: side by side
 <div className="flex flex-col md:flex-row gap-4 md:gap-8">
   {/* ... */}
 </div>
 ```
 
-### コンテナ幅とパディング
+### Container width and padding
 
 ```tsx
 <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8">
@@ -292,159 +294,159 @@ useEffect(() => {
 </div>
 ```
 
-### 表示/非表示の切り替え
+### Showing and hiding
 
 ```tsx
-// デスクトップナビゲーション（モバイルで非表示）
+// Desktop navigation (hidden on mobile)
 <nav className="hidden lg:flex">
   <DesktopNavigation />
 </nav>
 
-// モバイルメニューボタン（デスクトップで非表示）
+// Mobile menu button (hidden on desktop)
 <button className="lg:hidden">
   <MenuIcon />
 </button>
 ```
 
-### テキストサイズ
+### Text size
 
 ```tsx
-// 見出しのレスポンシブサイズ
-<h1 className="text-2xl md:text-3xl lg:text-4xl font-bold">タイトル</h1>
+// Responsive heading size
+<h1 className="text-2xl md:text-3xl lg:text-4xl font-bold">Title</h1>
 
-// 本文のレスポンシブサイズ
-<p className="text-sm md:text-base lg:text-lg">説明文</p>
+// Responsive body size
+<p className="text-sm md:text-base lg:text-lg">Description</p>
 ```
 
-### フォームのレスポンシブ対応
+### Responsive forms
 
 ```tsx
-// フォームフィールドの並び
+// Arrangement of form fields
 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-  <FormField name="lastName" label="姓" />
-  <FormField name="firstName" label="名" />
+  <FormField name="lastName" label="Last name" />
+  <FormField name="firstName" label="First name" />
 </div>
 
-// ボタンの配置
+// Placement of buttons
 <div className="flex flex-col md:flex-row justify-end gap-4">
-  <Button variant="outline" className="w-full md:w-auto">キャンセル</Button>
-  <Button type="submit" className="w-full md:w-auto">保存</Button>
+  <Button variant="outline" className="w-full md:w-auto">Cancel</Button>
+  <Button type="submit" className="w-full md:w-auto">Save</Button>
 </div>
 ```
 
-### テーブルのレスポンシブ対応
+### Responsive tables
 
 ```tsx
-// 横スクロール対応
+// Horizontal scrolling
 <div className="overflow-x-auto">
   <Table className="min-w-[600px]">
-    {/* テーブル内容 */}
+    {/* Table content */}
   </Table>
 </div>
 
-// モバイルではカード表示に切り替え（複雑なテーブルの場合）
+// Switch to cards on mobile (for complex tables)
 <div className="hidden md:block">
-  <Table>{/* テーブル表示 */}</Table>
+  <Table>{/* Table view */}</Table>
 </div>
 <div className="md:hidden space-y-4">
   {items.map((item) => <MobileCard key={item.id} />)}
 </div>
 ```
 
-### ダイアログ実装パターン
+### Dialog implementation patterns
 
-#### レスポンシブ対応
+#### Responsive behavior
 
 ```tsx
 <DialogContent className="w-[95vw] max-w-md md:max-w-lg">
-  {/* モバイルでは95%幅、大きい画面では最大幅を制限 */}
+  {/* 95% width on mobile, limited maximum width on larger screens */}
 </DialogContent>
 ```
 
-#### backdrop close（枠外クリック）
+#### backdrop close (clicking outside)
 
-**一律閉じる**。`closeOnClickOverlay={false}`は使用しない。
+**Close in every case**. Do not use `closeOnClickOverlay={false}`.
 
-入力ありダイアログでは以下のルールで入力状態を保持する:
+In dialogs with input, keep the input state by these rules:
 
-- **閉じた時にreset()しない**: useStateやReact Hook Formの状態はアンマウントされない限り維持されるため、何もしなければ状態保持される
-- **送信成功時のみリセット**: reset()は送信成功後に呼ぶ
-- **対象変更時にリセット**: 同じダイアログを別の対象（別のユーザー、別のプロジェクト等）で開く場合、useEffectで対象IDの変更を検知してリセットする
+- **Do not call reset() on close**: useState and React Hook Form state persists unless unmounted, so doing nothing keeps the state
+- **Reset only on successful submission**: call reset() after the submission succeeds
+- **Reset when the target changes**: when the same dialog is opened for a different target (another user, another project, etc.), detect the change of target ID with useEffect and reset
 
 ```tsx
-// ✅ 閉じた時にリセットしない（状態保持）
+// ✅ Do not reset on close (keep the state)
 const [reason, setReason] = useState('');
 
 const handleSubmit = async () => {
   await onRegister(reason);
-  setReason(''); // 送信成功時のみリセット
+  setReason(''); // Reset only on successful submission
 };
 
-// ✅ 対象変更時にリセット
+// ✅ Reset when the target changes
 useEffect(() => {
   setReason('');
-}, [targetId]); // 対象が変わったらリセット
+}, [targetId]); // Reset when the target changes
 ```
 
-#### props展開とハンドラの順序
+#### Order of props spreading and handlers
 
-共通UIコンポーネント（`dialog.tsx`等）でハンドラを定義する場合、`{...props}`を**先に展開**し、ハンドラを**後に定義**すること。逆にするとpropsで渡されたハンドラに上書きされる。
+When defining handlers in a shared UI component (`dialog.tsx` etc.), spread `{...props}` **first** and define the handlers **after** it. In the reverse order, handlers passed through props overwrite them.
 
 ```tsx
-// ❌ 悪い例: propsで上書きされる
-onInteractOutside={(e) => { /* 内部ロジック */ }}
+// ❌ Bad: overwritten by props
+onInteractOutside={(e) => { /* internal logic */ }}
 {...props}
 
-// ✅ 良い例: 内部ロジックが常に有効 + 呼び出し側のハンドラも実行
+// ✅ Good: the internal logic is always active and the caller's handler also runs
 {...props}
 onInteractOutside={(e) => {
-  // 内部ロジック
+  // Internal logic
   props.onInteractOutside?.(e);
 }}
 ```
 
-### レスポンシブ実装チェックリスト
+### Responsive implementation checklist
 
 ```
-□ モバイル（320px）で正しく表示されるか
-□ タブレット（768px）でレイアウトが適切に変化するか
-□ デスクトップ（1024px以上）で余白やコンテンツ幅が適切か
-□ タッチ操作に適したボタン・リンクサイズか（最小44px推奨）
-□ 横スクロールが発生していないか（意図した場合を除く）
-□ フォントサイズが各画面サイズで読みやすいか
+□ Displays correctly on mobile (320px)
+□ Layout changes appropriately on tablet (768px)
+□ Margins and content width are appropriate on desktop (1024px and up)
+□ Button and link sizes suit touch operation (44px minimum recommended)
+□ No horizontal scrolling (except where intended)
+□ Font size is readable at each screen size
 ```
 
 ---
 
-## UI実装チェックリスト
+## UI implementation checklist
 
-### 実装開始前
-
-```
-□ REQUIREMENTS.md で画面の目的・ユースケースを確認
-□ TECH_DESIGN.md の画面項目定義セクションを確認（画面 feature は必須・非画面 feature は省略）
-□ TECH_DESIGN.md で型定義・API設計を確認
-```
-
-### TECH_DESIGN.md に画面項目定義がある場合
+### Before starting implementation
 
 ```
-□ フォーム項目名（項目ID）が定義と一致しているか
-□ データ型（string, number, date, select等）が定義と一致しているか
-□ 必須項目が定義通りに設定されているか
-□ バリデーションルール（形式、桁数、範囲）が定義通りか
-□ エラーメッセージが定義通りか
-□ 選択肢の値・表示テキストが定義通りか
-□ 表示形式（日付、数値、テキスト）が定義通りか
-□ 相関チェックが定義通りに実装されているか
+□ Checked the purpose of the screen and its use cases in REQUIREMENTS.md
+□ Checked the "Screen items" section of TECH_DESIGN.md (required for screen features, omitted for non-screen features)
+□ Checked the type definitions and API design in TECH_DESIGN.md
+```
+
+### When TECH_DESIGN.md has a "Screen items" section
+
+```
+□ Form item names (item IDs) match the definition
+□ Data types (string, number, date, select, etc.) match the definition
+□ Required items are set as defined
+□ Validation rules (format, length, range) are as defined
+□ Error messages are as defined
+□ Option values and display text are as defined
+□ Display formats (date, number, text) are as defined
+□ Cross-field checks are implemented as defined
 ```
 
 ---
 
 ## When NOT to Use This Skill
 
-以下の場合はこのスキルを使用しない:
+Do not use this skill in these cases:
 
-- **ロジックのみの変更**: UIに影響しないビジネスロジックの修正
-- **バックエンドの変更**: Server Actions、API、データベースのみの変更
-- **テストの追加**: UIに影響しないテストの追加
+- **Logic-only changes**: business logic fixes that do not affect the UI
+- **Backend changes**: changes only to Server Actions, APIs or the database
+- **Adding tests**: adding tests that do not affect the UI

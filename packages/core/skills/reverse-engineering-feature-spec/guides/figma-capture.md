@@ -1,313 +1,313 @@
-# Figma UIキャプチャガイド - Playwright MCPを使った画面キャプチャとFigma取り込み
+# Figma UI capture guide - capturing screens with Playwright MCP and importing them into Figma
 
-リバースエンジニアリング時に、実装済みのUIをPlaywright MCPで操作・キャプチャし、Figmaデザインファイルとして整理する手順。
-
----
-
-## 目的
-
-- 実装済みUIの**視覚的なドキュメント**をFigmaに集約する
-- REQUIREMENTS.mdの「2.4 UI/UX・画面」セクションからFigmaリンクで参照できるようにする
-- デザインの現状を正確に記録し、今後のUI改善・レビューの基盤とする
+The procedure for operating and capturing the implemented UI with Playwright MCP during reverse engineering and organizing it as a Figma design file.
 
 ---
 
-## 前提条件
+## Purpose
 
-- 対象アプリがローカル環境で起動していること
-- Playwright MCPが利用可能であること
-- Figmaアカウントがあること
+- Collect **visual documentation** of the implemented UI in Figma
+- Make it available through Figma links from the "2.4 UI/UX and screens" section of REQUIREMENTS.md
+- Record the current design accurately as a basis for future UI improvements and reviews
 
 ---
 
-## 作業フロー
+## Prerequisites
+
+- The target application is running in the local environment
+- Playwright MCP is available
+- You have a Figma account
+
+---
+
+## Workflow
 
 ```
-1. キャプチャ計画の作成（画面一覧・状態の洗い出し）
+1. Create a capture plan (identify screens and states)
    ↓
-2. Playwright MCPでアプリを操作し、各画面のスクリーンショットを取得
+2. Operate the application with Playwright MCP and take screenshots of each screen
    ↓
-3. Figmaファイルを作成し、スクリーンショットをフレームとして配置
+3. Create a Figma file and place the screenshots as frames
    ↓
-4. REQUIREMENTS.mdの「2.4 UI/UX・画面」セクションにFigmaリンクを記載
+4. Add Figma links to the "2.4 UI/UX and screens" section of REQUIREMENTS.md
    ↓
-5. スクリーンショットファイルを削除（gitにはコミットしない）
+5. Delete the screenshot files (do not commit them to git)
 ```
 
 ---
 
-## Step 1: キャプチャ計画の作成
+## Step 1: Create a capture plan
 
-コードリーディング（Phase 1）の結果を元に、キャプチャすべき画面と状態を一覧化する。
+From the results of code reading (Phase 1), list the screens and states to capture.
 
-### 洗い出すべき画面状態
+### Screen states to identify
 
-| カテゴリ | 状態例 |
+| Category | Example states |
 |---------|--------|
-| **初期状態** | データなし（空）、ローディング中 |
-| **データあり** | 1件表示、複数件表示 |
-| **フォーム** | 未入力、入力済み、バリデーションエラー |
-| **モーダル** | 開いた状態（新規追加/編集） |
-| **操作結果** | 成功トースト、削除確認ダイアログ |
-| **レスポンシブ** | デスクトップ（1280px）、モバイル（375px） |
+| **Initial state** | No data (empty), loading |
+| **With data** | 1 item shown, multiple items shown |
+| **Form** | Not filled in, filled in, validation error |
+| **Modal** | Open (add/edit) |
+| **Operation result** | Success toast, delete confirmation dialog |
+| **Responsive** | Desktop (1280px), mobile (375px) |
 
-### 計画テンプレート
+### Plan template
 
 ```markdown
-## キャプチャ計画: [機能名]
+## Capture plan: [Feature name]
 
-### デスクトップ（1280x800）
-| # | 画面名 | 状態 | 操作手順 |
+### Desktop (1280x800)
+| # | Screen | State | Steps |
 |---|--------|------|---------|
-| 1 | 一覧画面 | データあり | ログイン → 対象ページへ遷移 |
-| 2 | 一覧画面 | データなし | テストデータなしユーザーでログイン |
-| 3 | 追加モーダル | 空フォーム | 「追加」ボタンクリック |
-| 4 | 追加モーダル | 入力済み | フォーム項目を入力 |
-| 5 | 編集モーダル | 既存データ読み込み済み | 編集ボタンクリック |
-| 6 | 削除確認 | ダイアログ表示 | 削除ボタンクリック |
+| 1 | List screen | With data | Log in → go to the target page |
+| 2 | List screen | No data | Log in as a user without test data |
+| 3 | Add modal | Empty form | Click the "Add" button |
+| 4 | Add modal | Filled in | Fill in the form fields |
+| 5 | Edit modal | Existing data loaded | Click the edit button |
+| 6 | Delete confirmation | Dialog shown | Click the delete button |
 
-### モバイル（375x812）
-| # | 画面名 | 状態 | 操作手順 |
+### Mobile (375x812)
+| # | Screen | State | Steps |
 |---|--------|------|---------|
-| 1 | 一覧画面 | データあり | （同上、ビューポート変更） |
-| 2 | 追加モーダル | 空フォーム | （同上、ビューポート変更） |
+| 1 | List screen | With data | (Same as above, change the viewport) |
+| 2 | Add modal | Empty form | (Same as above, change the viewport) |
 ```
 
 ---
 
-## Step 2: Playwright MCPでスクリーンショット取得
+## Step 2: Take screenshots with Playwright MCP
 
-### 操作ルール
+### Operation rules
 
-AGENTS.md / CLAUDE.mdの「Playwright MCPでのブラウザ操作ルール」に従う:
-
-```
-1. ブラウザを開く
-2. ログイン（テストユーザーを使用）
-3. 対象画面に遷移
-4. 各状態のスクリーンショットを取得
-5. ログアウト
-6. ブラウザを閉じる
-```
-
-### スクリーンショット取得のポイント
-
-**1. ビューポートサイズを明示的に設定する**
+Follow "Rules for browser operation with Playwright MCP" ("Playwright MCPでのブラウザ操作ルール") in AGENTS.md / CLAUDE.md:
 
 ```
-デスクトップ: 1280x800
-モバイル: 375x812
+1. Open the browser
+2. Log in (as a test user)
+3. Go to the target screen
+4. Take a screenshot of each state
+5. Log out
+6. Close the browser
 ```
 
-**2. 状態を正確に再現してからキャプチャする**
+### Points for taking screenshots
+
+**1. Set the viewport size explicitly**
 
 ```
-❌ 悪い例: ページを開いた直後にキャプチャ（ローディング中の可能性）
-✅ 良い例: データが表示されたことを確認してからキャプチャ
+Desktop: 1280x800
+Mobile: 375x812
 ```
 
-**3. 画面全体をキャプチャする（フルページ）**
+**2. Reproduce the state accurately before capturing**
 
-スクロールが必要な長い画面は、フルページスクリーンショットを取得する。
+```
+❌ Bad: capture right after opening the page (it may still be loading)
+✅ Good: confirm that the data is displayed, then capture
+```
 
-**4. ファイル名は一貫した命名規則に従う**
+**3. Capture the whole screen (full page)**
+
+For long screens that need scrolling, take a full-page screenshot.
+
+**4. Follow a consistent naming convention for file names**
 
 ```
 {feature}-{screen}-{state}-{viewport}.png
 
-例:
+Examples:
 dashboard-overview-with-data-desktop.png
 dashboard-projects-add-modal-empty-desktop.png
 dashboard-projects-list-mobile.png
 ```
 
-**5. スクリーンショットの一時保存先**
+**5. Temporary location for screenshots**
 
 ```
 docs/<app>/<feature-path>/screenshots/
 ```
 
-例:
+Examples:
 ```
 docs/<app.id>/dashboard/common/screenshots/
 docs/<app.id>/dashboard/projects/screenshots/
 ```
 
-**スクリーンショットはFigma取り込み後に削除し、gitにはコミットしない**（画面に写ったデータをリポジトリに残さないため）。
-詳細は「Step 5: スクリーンショットの削除」を参照。
+**Delete the screenshots after importing them into Figma and do not commit them to git** (so that data shown on the screens does not remain in the repository).
+For details, see "Step 5: Delete the screenshots".
 
 ---
 
-## Step 3: Figmaファイル作成
+## Step 3: Create the Figma file
 
-### Figmaファイル構成
+### Figma file structure
 
 ```
-Figmaファイル名: <app>-<Feature-Name>
-例: <app.id>-Dashboard-Common
+Figma file name: <app>-<Feature-Name>
+Example: <app.id>-Dashboard-Common
 
-ページ構成:
-├── Desktop（1280px）
-│   ├── フレーム1: [画面名 - 状態]
-│   ├── フレーム2: [画面名 - 状態]
+Pages:
+├── Desktop (1280px)
+│   ├── Frame 1: [Screen - State]
+│   ├── Frame 2: [Screen - State]
 │   └── ...
-└── Mobile（375px）
-    ├── フレーム1: [画面名 - 状態]
+└── Mobile (375px)
+    ├── Frame 1: [Screen - State]
     └── ...
 ```
 
-### Figmaへの取り込み手順
+### How to import into Figma
 
-1. Figmaで新しいファイルを作成
-2. 「Desktop」「Mobile」のページを作成
-3. 各スクリーンショットをフレームとして配置
-4. フレーム名を設定（画面名 + 状態を含める）
-5. 必要に応じてアノテーション（注釈）を追加
+1. Create a new file in Figma
+2. Create the "Desktop" and "Mobile" pages
+3. Place each screenshot as a frame
+4. Set the frame names (include screen + state)
+5. Add annotations as needed
 
-### フレーム命名規則
+### Frame naming convention
 
 ```
-[画面名] - [状態]
+[Screen] - [State]
 
-例:
-Overview Tab - データあり
-Projects Tab - 一覧表示
-Projects - 追加モーダル（空）
-Projects - 追加モーダル（入力済み）
-Projects - 削除確認ダイアログ
+Examples:
+Overview Tab - With data
+Projects Tab - List
+Projects - Add modal (empty)
+Projects - Add modal (filled in)
+Projects - Delete confirmation dialog
 ```
 
 ---
 
-## Step 4: REQUIREMENTS.mdへの記載
+## Step 4: Add entries to REQUIREMENTS.md
 
-オンボーディングのREQUIREMENTS.mdを参考に、以下のフォーマットで記載する。
+Using the onboarding REQUIREMENTS.md as a reference, write in the following format.
 
-### 記載フォーマット
+### Entry format
 
 ```markdown
-### 2.4 UI/UX・画面
+### 2.4 UI/UX and screens
 
-#### Figmaデザイン
+#### Figma design
 
-**Figmaファイル**: [<ファイル名>](<FigmaファイルURL>)
+**Figma file**: [<file name>](<Figma file URL>)
 
-##### [画面名1]
+##### [Screen 1]
 
-- [状態A](<FigmaファイルURL>?node-id=<node-id>)
-- [状態B](<FigmaファイルURL>?node-id=<node-id>)
+- [State A](<Figma file URL>?node-id=<node-id>)
+- [State B](<Figma file URL>?node-id=<node-id>)
 
-##### [画面名2]
+##### [Screen 2]
 
-- [状態A](<FigmaファイルURL>?node-id=<node-id>)
-- [状態B](<FigmaファイルURL>?node-id=<node-id>)
+- [State A](<Figma file URL>?node-id=<node-id>)
+- [State B](<Figma file URL>?node-id=<node-id>)
 ```
 
-### 記載例（ダッシュボードの場合）
+### Example entry (dashboard)
 
 ```markdown
-### 2.4 UI/UX・画面
+### 2.4 UI/UX and screens
 
-#### Figmaデザイン
+#### Figma design
 
-**Figmaファイル**: [<app.id>-Dashboard-Common](https://www.figma.com/design/xxxxx/<app.id>-Dashboard-Common)
+**Figma file**: [<app.id>-Dashboard-Common](https://www.figma.com/design/xxxxx/<app.id>-Dashboard-Common)
 
 ##### OverviewTab
 
-- [実績サマリ表示](https://www.figma.com/design/xxxxx/<app.id>-Dashboard-Common?node-id=1-2)
+- [Results summary](https://www.figma.com/design/xxxxx/<app.id>-Dashboard-Common?node-id=1-2)
 
-##### タブ切り替え
+##### Tab switching
 
-- [Overviewタブ（アクティブ）](https://www.figma.com/design/xxxxx/<app.id>-Dashboard-Common?node-id=2-2)
-- [Projectsタブ（アクティブ）](https://www.figma.com/design/xxxxx/<app.id>-Dashboard-Common?node-id=3-2)
+- [Overview tab (active)](https://www.figma.com/design/xxxxx/<app.id>-Dashboard-Common?node-id=2-2)
+- [Projects tab (active)](https://www.figma.com/design/xxxxx/<app.id>-Dashboard-Common?node-id=3-2)
 
 ##### WelcomeSection
 
-- [ウェルカムバナー表示](https://www.figma.com/design/xxxxx/<app.id>-Dashboard-Common?node-id=4-2)
+- [Welcome banner](https://www.figma.com/design/xxxxx/<app.id>-Dashboard-Common?node-id=4-2)
 ```
 
-### node-idの取得方法
+### How to get the node-id
 
-1. Figmaでフレームを選択
-2. 右クリック → 「リンクをコピー」
-3. URLの`node-id=`パラメータが該当のnode-id
+1. Select the frame in Figma
+2. Right-click → "Copy link"
+3. The `node-id=` parameter in the URL is the node-id
 
 ---
 
-## Step 5: スクリーンショットの削除
+## Step 5: Delete the screenshots
 
-**スクリーンショットはFigmaへの取り込みが完了したら削除し、gitにはコミットしない**（画面に写ったデータをリポジトリに残さないため）。
+**Once the screenshots have been imported into Figma, delete them and do not commit them to git** (so that data shown on the screens does not remain in the repository).
 
-### 理由
+### Reasons
 
-- スクリーンショットはFigmaに取り込むための**一時ファイル**であり、Figmaが正（Single Source of Truth）
-- 画像ファイルはgitリポジトリを肥大化させる
-- UIの更新はFigma上で管理する
+- Screenshots are **temporary files** for importing into Figma; Figma is the authority (Single Source of Truth)
+- Image files bloat the git repository
+- UI updates are managed in Figma
 
-### 削除手順
+### How to delete
 
 ```bash
-# Figma取り込み完了後、screenshotsディレクトリごと削除
+# After importing into Figma, delete the whole screenshots directory
 rm -rf docs/<app>/<feature-path>/screenshots/
 
-# 例
+# Examples
 rm -rf docs/<app.id>/dashboard/common/screenshots/
 rm -rf docs/<app.id>/dashboard/projects/screenshots/
 ```
 
-### 削除タイミング
+### When to delete
 
 ```
-スクリーンショット取得 → Figma取り込み → node-idリンク記載 → スクリーンショット削除 → コミット
+Take screenshots → import into Figma → add node-id links → delete screenshots → commit
 ```
 
-Figmaリンクの記載が完了し、node-idが正しいことを確認してから削除する。削除後にコミットすることで、スクリーンショットがgit履歴に残ることを防ぐ。
+Delete them after the Figma links are written and you have confirmed that the node-ids are correct. Committing after deletion keeps the screenshots out of the git history.
 
 ---
 
-## チェックリスト
+## Checklists
 
-### キャプチャ計画時
-
-```
-□ コードリーディングで全画面・全状態を洗い出した
-□ デスクトップ・モバイル両方の計画を作成した
-□ フォーム状態（空/入力済み/エラー）を網羅した
-□ モーダル・ダイアログの状態を含めた
-```
-
-### スクリーンショット取得時
+### When planning the capture
 
 ```
-□ テストユーザーでログインした
-□ ビューポートサイズを正しく設定した
-□ データが表示されたことを確認してからキャプチャした
-□ 命名規則に従ったファイル名を付けた
-□ 操作完了後にログアウトした
+□ Identified all screens and all states from code reading
+□ Created plans for both desktop and mobile
+□ Covered the form states (empty/filled in/error)
+□ Included the modal and dialog states
 ```
 
-### Figma作成時
+### When taking screenshots
 
 ```
-□ ファイル名が命名規則に従っている
-□ Desktop/Mobileのページを分けた
-□ フレーム名が画面名+状態を含んでいる
-□ 全スクリーンショットをフレームとして配置した
+□ Logged in as a test user
+□ Set the viewport size correctly
+□ Confirmed that the data was displayed before capturing
+□ Gave the files names that follow the naming convention
+□ Logged out after finishing
 ```
 
-### REQUIREMENTS.md記載時
+### When creating Figma
 
 ```
-□ FigmaファイルURLを記載した
-□ 各画面のnode-id付きリンクを記載した
-□ 複数状態がある画面は状態ごとにリンクを記載した
+□ The file name follows the naming convention
+□ Separated the Desktop/Mobile pages
+□ Frame names include screen + state
+□ Placed all screenshots as frames
 ```
 
-### スクリーンショット削除時
+### When adding entries to REQUIREMENTS.md
 
 ```
-□ Figmaへの取り込みが完了した
-□ REQUIREMENTS.mdのnode-idリンクが正しいことを確認した
-□ screenshotsディレクトリを削除した
-□ スクリーンショットがgit stagingに含まれていないことを確認した
+□ Wrote the Figma file URL
+□ Wrote links with node-id for each screen
+□ For screens with multiple states, wrote a link for each state
+```
+
+### When deleting screenshots
+
+```
+□ The import into Figma is complete
+□ Confirmed that the node-id links in REQUIREMENTS.md are correct
+□ Deleted the screenshots directory
+□ Confirmed that no screenshots are included in git staging
 ```

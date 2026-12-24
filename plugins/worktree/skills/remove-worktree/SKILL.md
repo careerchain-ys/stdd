@@ -1,66 +1,68 @@
 ---
 name: remove-worktree
 description: |-
-  現在のセッションが使用しているworktree環境（worktreeディレクトリ＋devcontainer＋関連リソース）を自動特定して破棄するスキル。INSTANCE_IDの判定、未コミット変更の確認、`./scripts/remove-worktree.sh`の実行までを安全に行う。「worktree破棄」「worktree削除」「worktreeを片付けて」「remove worktree」「devcontainerを停止」「環境を片付け」など、開発環境のクリーンアップ依頼があった際に使用する。
+  Automatically identifies and removes the worktree environment used by the current session (worktree directory + devcontainer + related resources). Safely handles determining the INSTANCE_ID, checking for uncommitted changes, and running `./scripts/remove-worktree.sh`.
+when_to_use: |-
+  When the user asks to clean up the development environment: "remove worktree", "delete the worktree", "clean up the worktree", "stop the devcontainer", "clean up the environment", 「worktree破棄」「worktree削除」「worktreeを片付けて」「devcontainerを停止」「環境を片付け」.
 allowed-tools: Bash, Read
 ---
 
-# Worktree破棄スキル
+# Worktree removal skill
 
-現在のセッションで使用しているworktree環境を自動特定して破棄する。
+Automatically identify and remove the worktree environment used in the current session.
 
-## 1. 現在のworktree番号を自動判定
+## 1. Determine the current worktree number
 
-以下のコマンドで現在のworking directoryを確認する:
+Check the current working directory with this command:
 
 ```bash
 pwd
 ```
 
-- `worktree-N` の形式が含まれていれば、N がINSTANCE_ID
-- そうでない場合（プロジェクトの main worktree 等）は、Environment情報の "Additional working directories" を確認し、`worktree-N` にマッチするものからINSTANCE_IDを特定する
-- 複数ある場合はユーザーに確認する
+- If it contains the form `worktree-N`, N is the INSTANCE_ID
+- Otherwise (e.g. the project's main worktree), check "Additional working directories" in the Environment information and identify the INSTANCE_ID from the entry that matches `worktree-N`
+- If there are several, ask the user
 
-## 2. 稼働中のworktreeと関連コンテナを確認
+## 2. Check active worktrees and related containers
 
 ```bash
 for i in 1 2 3 4; do
   dir="../worktree-${i}"
   if [ -d "$dir" ]; then
-    branch=$(git -C "$dir" branch --show-current 2>/dev/null || echo "不明")
-    container=$(docker ps -a --filter "label=devcontainer.local_folder=$(cd "$dir" && pwd)" --format "{{.Names}} ({{.Status}})" 2>/dev/null || echo "なし")
-    echo "  worktree-${i}: ブランチ=${branch}, コンテナ=${container:-なし}"
+    branch=$(git -C "$dir" branch --show-current 2>/dev/null || echo "unknown")
+    container=$(docker ps -a --filter "label=devcontainer.local_folder=$(cd "$dir" && pwd)" --format "{{.Names}} ({{.Status}})" 2>/dev/null || echo "none")
+    echo "  worktree-${i}: branch=${branch}, container=${container:-none}"
   fi
 done
 ```
 
-## 3. 未コミット・未プッシュの変更を確認
+## 3. Check for uncommitted and unpushed changes
 
-特定したINSTANCE_IDを使って確認する:
+Check with the INSTANCE_ID you identified:
 
 ```bash
 git -C "../worktree-<INSTANCE_ID>" status
-git -C "../worktree-<INSTANCE_ID>" log <primary_branch>..HEAD --oneline 2>/dev/null  # <primary_branch> = .stdd.config.yml の project.primary_branch
+git -C "../worktree-<INSTANCE_ID>" log <primary_branch>..HEAD --oneline 2>/dev/null  # <primary_branch> = project.primary_branch in .stdd.config.yml
 ```
 
-## 4. 破棄を実行
+## 4. Remove
 
 ```bash
 ./scripts/remove-worktree.sh -i <INSTANCE_ID>
 ```
 
-デフォルトではDockerイメージを保持して次回の起動を高速化する。
-`--clean` を付けるとイメージも含めて完全削除する。
+By default, Docker images are kept to speed up the next start.
+With `--clean`, images are removed too, for a complete deletion.
 
-## 5. 破棄後の確認
+## 5. Check after removal
 
 ```bash
 docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}" | grep -E "REPOSITORY|vsc-<project_name>"
 docker volume ls --format "table {{.Name}}" | grep -E "NAME|<project_name>|dind"
 ```
 
-## 注意事項
+## Notes
 
-- 未コミットの変更がないか事前に確認すること
-- コミット済みだがpush未完了のブランチがないか確認すること
-- デフォルトではDockerイメージは保持される（次回起動の高速化のため）
+- Check beforehand that there are no uncommitted changes
+- Check that there are no branches with commits not yet pushed
+- Docker images are kept by default (to speed up the next start)

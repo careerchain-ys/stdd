@@ -1,128 +1,128 @@
 ---
 name: recording-dev-feedback
 description: |-
-  作業中に生じたプロセス上の課題（指示の不足・繰り返した手戻り・その場しのぎの判断・自動検査で防げたはずの欠陥）を棚卸しし、GitHub issue として起票する。既存の issue があれば再発コメントにし、1 PR あたりの上限を守る。対象機能の仕様の誤りや実装のバグは対象外。
+  Takes stock of process problems that came up during the work (missing instructions, repeated rework, ad hoc decisions, defects an automated check could have caught) and files them as GitHub issues. Turns a problem that already has an issue into a recurrence comment and keeps to the limit per PR. Errors in the feature's spec and implementation bugs are out of scope.
 when_to_use: |-
-  レビューを終えて PR を作る前の棚卸し（auto-implement の Phase 4.8 など）。「フィードバックを起票して」「開発の課題を記録して」「dev-feedback」と依頼されたとき。ほかの段階で気づいた課題はその場で起票せず、控えとして持ち越す。
+  Stocktaking after review and before creating the PR (such as Phase 4.8 of auto-implement). When asked to "file feedback", "record development problems", "dev-feedback", 「フィードバックを起票して」「開発の課題を記録して」「dev-feedback」. Do not file problems noticed at other stages on the spot; carry them over as notes.
 allowed-tools: Read, Grep, Glob, Bash
 ---
 
-# 開発フィードバックの記録
+# Record development feedback
 
-作業中に生じた**プロセス上の課題**を GitHub issue として起票する。
+File **process problems** that came up during the work as GitHub issues.
 
-- **判定基準の正本は [`references/feedback-rules.md`](references/feedback-rules.md)**。この skill は手順だけを持ち、
-  基準を繰り返さない（何を起票するか・優先度・分類・上限・再発の扱いは規約を読んで当てる）。
-- 操作は同梱の `scripts/dev-feedback.sh`（以下 `dev-feedback.sh`。この skill のディレクトリからの相対パス）で行う。
-  ラベル・上限・再発コメントの書式・昇格の判定はスクリプトが確かめるので、`gh issue create` を直接使わない。
-- この skill の範囲は**起票まで**。反映は別の作業単位で行い、反映した PR が `Closes #<番号>` で閉じる（規約 §9）。
+- **[`references/feedback-rules.md`](references/feedback-rules.md) is the source of truth for the criteria.** This skill holds only the procedure and does not
+  repeat the criteria (read and apply the rules for what to file, priority, categories, the limit, and recurrence).
+- Operate through the bundled `scripts/dev-feedback.sh` (`dev-feedback.sh` below; path relative to this skill's directory).
+  The script checks labels, the limit, the recurrence comment format, and promotion, so do not use `gh issue create` directly.
+- The scope of this skill **ends at filing**. Changes are made in a separate unit of work, and the PR that makes them closes the issue with `Closes #<number>` (rules §9).
 
-`.stdd.config.yml` の `feedback.enabled` が `false` なら、この skill は何もせずに終える。
+If `feedback.enabled` in `.stdd.config.yml` is `false`, this skill does nothing and ends.
 
-## 0. 前提を確かめる
+## 0. Check the prerequisites
 
 ```bash
 bash <skill_dir>/scripts/dev-feedback.sh check
 ```
 
-- ラベルが無いと言われたら `dev-feedback.sh setup` を実行する（冪等。導入直後の初回はここで作られる）。
-- `gh` が無い・認証されていない場合は、起票をやめて理由をユーザーに伝える。PR の作成は止めない。
+- If it says labels are missing, run `dev-feedback.sh setup` (idempotent; on the first run after introduction, this creates them).
+- If `gh` is missing or not authenticated, do not file, and tell the user why. Do not block creating the PR.
 
-## 1. いつ行うか
+## 1. When to do it
 
-**レビューを終えたあと、PR を作る前に 1 回だけ行う。** 緊急モードのブランチ（`choosing-work-mode`）では行わない
-（工程が普段と違うので、プロセス課題の参考値にならない）。
+**Do it once, after review and before creating the PR.** Do not do it on an emergency mode branch (`choosing-work-mode`)
+(the phases differ from usual, so it tells you little about process problems).
 
-- 作業の途中で気づいた課題は**その場で起票せず、控えとして手元に持ち越す**。気づいた時点では、
-  その PR の中で直せるものかが決まっていない。先に起票して後から PR 内で直すと「open ＝ 未反映」が崩れ、
-  棚卸しで同じものを拾って二重起票にもなる。
-- ユーザーが起票そのものを指示したときは、その時点で起票する。
-- **起票するのはメインのセッション（このセッション）**。reviewer などの subagent には
-  起票させない（気づきは完了報告に書かせ、ここで拾う）。
+- **Do not file problems noticed during the work on the spot; carry them over as notes.** When you notice one,
+  it is not yet settled whether it can be fixed within that PR. If you file first and then fix it in the PR, "open = not yet applied" breaks down,
+  and the stocktaking picks up the same thing and files it twice.
+- When the user explicitly tells you to file, file at that point.
+- **The main session (this session) does the filing.** Do not let subagents such as reviewers
+  file (have them write what they noticed in their completion reports, and pick it up here).
 
-## 2. 棚卸し
+## 2. Stocktaking
 
-作業全体（Spec の作成、実装、レビュー）を振り返り、次の 4 つを拾う。会話が長い場合は git の履歴からも補う。
+Look back over the whole work (writing the Spec, implementation, review) and pick up the following 4 kinds. If the conversation is long, also use the git history.
 
-1. **ユーザーからの訂正** — 「そうではない」「毎回言っている」と指摘された作法や進め方
-2. **繰り返した手戻り** — 同じ指摘で 2 回以上やり直した観点、同じ原因で何度も直したエラー
-3. **その場しのぎ** — 規約に書かれていないので独自に判断した事項、口頭で補った前提
-4. **検査で拾えたはずのもの** — レビューを通過したが、スクリプトで機械的に検出できた欠陥
+1. **Corrections from the user**: practices or ways of working where the user said "not like that" or "I say this every time"
+2. **Repeated rework**: review aspects redone 2 or more times for the same finding, errors fixed again and again for the same cause
+3. **Ad hoc decisions**: matters you decided yourself because no convention covers them, assumptions supplied verbally
+4. **Things a check could have caught**: defects that passed review but that a script could have detected mechanically
 
 ```bash
-# 補助: このブランチで何をしたか（<primary_branch> は .stdd.config.yml の project.primary_branch）
+# Aid: what was done on this branch (<primary_branch> is project.primary_branch in .stdd.config.yml)
 git log --oneline origin/<primary_branch>...HEAD
 git diff origin/<primary_branch>...HEAD --stat
 ```
 
-拾ったものを規約 §1 で仕分け、**起票の対象だけを残す**。対象機能の Spec の誤りや実装のバグは、
-起票せずにその場（当該 PR）で直す。迷ったら起票しない側に倒す。優先度が低に当たるものは起票しない（規約 §3）。
+Sort what you picked up by rules §1 and **keep only what should be filed**. Fix errors in the feature's Spec and implementation bugs
+on the spot (in the PR in question) without filing. When in doubt, do not file. Do not file anything that counts as low priority (rules §3).
 
-## 3. 束ねて、既存を確かめる
+## 3. Group, then check for existing issues
 
-1. **束ねる。** 同じ反映先・同じ種類の欠陥は 1 件にまとめる。
-2. **既存の issue を探す。** open だけでなく closed も見る（見送りで閉じたものは再発で拾い直す）。
+1. **Group.** Combine defects with the same target or of the same kind into 1 issue.
+2. **Look for existing issues.** Look at closed ones as well as open ones (those closed by deferral are picked up again on recurrence).
 
 ```bash
-# 検索語は変数に入れて渡す（語に ' が含まれると引用符が途中で閉じる）
-KW='<事象のキーワード>'
+# Pass the search words through a variable (a ' in the words would end the quotes early)
+KW='<keywords of the problem>'
 gh issue list --label <feedback.labels.base> --state all --limit 50 --search "\"$KW\"" \
   --json number,title,state,stateReason --jq '.[] | "#\(.number)\t\(.state)\t\(.stateReason)\t\(.title)"'
 ```
 
-3. **既存があれば再発コメントにする**（起票の件数に数えない）。reopen と優先度の引き上げはスクリプトが規約 §6 どおりに判定する。
+3. **If one exists, make it a recurrence comment** (it does not count toward the number filed). The script decides on reopening and raising the priority according to rules §6.
 
 ```bash
-bash <skill_dir>/scripts/dev-feedback.sh recur <番号> --note "<一言>"
+bash <skill_dir>/scripts/dev-feedback.sh recur <number> --note "<one line>"
 ```
 
-## 4. 上限を当てて起票する
+## 4. Apply the limit and file
 
-残ったものに**上限**（規約 §5。`feedback.max_issues_per_pr`、既定 5 件）を当て、優先度の高い順に起票する。
-レビューで見逃され後の段階で見つかった欠陥は、優先度によらず先に採る。
+Apply the **limit** (rules §5; `feedback.max_issues_per_pr`, default 5) to what remains, and file in descending order of priority.
+Regardless of priority, start with defects that review missed and that were found at a later stage.
 
-本文は [`templates/issue-body.md`](templates/issue-body.md) の 3 つの見出し（現象・なぜ問題か・提案。英語では What happened・Why it matters・Proposal）で一時ファイルに書き、
-スクリプトに渡す。記録日・発生源（ブランチ・PR）・反映先候補の表はスクリプトが先頭に付ける。
+Write the body to a temporary file under the 3 headings of [`templates/issue-body.md`](templates/issue-body.md) (What happened, Why it matters, Proposal; in Japanese documents "現象", "なぜ問題か", "提案")
+and pass it to the script. The script puts a table with the date recorded, the source (branch, PR), and the candidate target at the top.
 
 ```bash
 bash <skill_dir>/scripts/dev-feedback.sh file \
-  --title "<一行の要旨>" \
+  --title "<one-line summary>" \
   --priority high|medium \
-  --category <分類のキー>[,<分類のキー>...] \
-  --target "<反映先のパス。決まらなければ省略（未定になる）>" \
-  --body-file <本文のファイル>
+  --category <category key>[,<category key>...] \
+  --target "<path of the target; omit if undecided (becomes TBD)>" \
+  --body-file <body file>
 ```
 
-- 分類のキーは `spec-format` / `skill` / `agent` / `automation` / `flow` / `coding-rules` / `other`（規約 §4）。
-- 上限に達していると exit 2 で止まる。**残りは起票せず、件数だけを数えておく。**
-- 本文の「現象」は再現できる具体で、「提案」は反映先に足す文面の方向まで書く。リポジトリ内のファイルは絶対 URL で書く。
+- The category keys are `spec-format` / `skill` / `agent` / `automation` / `flow` / `coding-rules` / `other` (rules §4).
+- If the limit has been reached, it stops with exit 2. **Do not file the rest; just keep count of them.**
+- Write "What happened" concretely enough to reproduce, and "Proposal" down to the direction of the wording to add to the target. Refer to files in the repository by absolute URL.
 
-プロセスの課題ではないが当該 PR の外にある作業（別機能のバグなど）は、このスクリプトを使わず、
-`dev-feedback` を付けない通常の issue として立てる（上限の対象外）。
+For work that is not a process problem but lies outside the PR in question (such as a bug in another feature), do not use this script;
+open a regular issue without `dev-feedback` (not subject to the limit).
 
-## 5. 棚卸しの終了を記録する
+## 5. Record the end of the stocktaking
 
-**0 件でも実行する**（記録が無いと、棚卸しをしなかった PR と区別できない）。上限で起票しなかった件数を渡す。
+**Run this even with 0 issues** (without a record, the PR cannot be told apart from one where no stocktaking was done). Pass the number not filed because of the limit.
 
 ```bash
-bash <skill_dir>/scripts/dev-feedback.sh triage --skipped <上限で起票しなかった件数>
+bash <skill_dir>/scripts/dev-feedback.sh triage --skipped <number not filed because of the limit>
 ```
 
-記録は工程テレメトリ（`create-pr` が投稿する）に入り、棚卸しをしたかどうかと件数が後から集計できる。
-コマンドが出力する 1 行を、PR の本文の「備考」に入れる。
+The record goes into the process telemetry (posted by `create-pr`), so whether stocktaking was done and the counts can be aggregated later.
+Put the 1 line the command prints into "Notes" ("備考" in Japanese documents) in the PR body.
 
-## 6. 報告する
+## 6. Report
 
-完了報告に次を含める。
+Include the following in the completion report.
 
-- 起票した issue の番号・要旨・優先度
-- 再発コメントにした既存の issue の番号（reopen・昇格したものはその旨）
-- 上限を当てた結果（「上限に達しなかった」／「上限に達し N 件を起票しなかった」）
-- 起票せずに当該 PR の中で処理したもの（判断が妥当かをユーザーが確かめられるように）
+- Number, summary, and priority of the issues filed
+- Numbers of the existing issues that got a recurrence comment (say so if they were reopened or promoted)
+- Result of applying the limit ("the limit was not reached" / "the limit was reached and N were not filed")
+- What was handled within the PR in question without filing (so that the user can check whether that judgment was sound)
 
-## やらないこと
+## What not to do
 
-- 反映先（規約・テンプレート・skill・agent・検査スクリプト）をこの skill で編集しない。起票と反映を同じ PR に混ぜない。
-- issue を閉じない。閉じるのは反映した PR、または見送りを決めた人（`measuring-dev-process`）である。
-- 起票した issue の番号を PR の `Closes` に書かない（この PR では反映されない）。
-- 優先度・分類を本文に書かない（ラベルが正本）。
+- Do not edit the targets (conventions, templates, skills, agents, check scripts) in this skill. Do not mix filing and applying in the same PR.
+- Do not close issues. The PR that applies the change closes them, or the person who decided on deferral (`measuring-dev-process`).
+- Do not write the numbers of issues you filed in `Closes` of the PR (they are not applied in this PR).
+- Do not write priority or category in the body (the labels are the source of truth).

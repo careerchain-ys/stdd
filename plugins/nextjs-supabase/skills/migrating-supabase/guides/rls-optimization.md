@@ -1,79 +1,79 @@
-# RLSパフォーマンス最適化ガイド
+# RLS performance optimization guide
 
-## 概要
+## Overview
 
-RLS（Row Level Security）は強力なセキュリティ機能ですが、適切に最適化しないとパフォーマンスに深刻な影響を与えます。本ガイドでは6つの最適化手法を解説します。
+RLS (Row Level Security) is a powerful security feature, but without proper optimization it seriously affects performance. This guide explains six optimization techniques.
 
-## 1. RLSカラムへのインデックス作成
+## 1. Create indexes on RLS columns
 
-RLSポリシーで使用するカラムにはインデックスを作成する。6 つの手法の中で最も効果が大きい。
+Create indexes on the columns used in RLS policies. This has the largest effect of the 6 techniques.
 
 ```sql
--- user_idでフィルタリングする場合
+-- When filtering by user_id
 CREATE INDEX idx_table_user_id ON public.table USING btree (user_id);
 ```
 
-### 効果
+### Effect
 
-| 条件 | パフォーマンス |
+| Condition | Performance |
 |------|--------------|
-| インデックスなし | Seq Scan（全表スキャン） |
-| インデックスあり | Index Scan（100倍以上高速） |
+| Without index | Seq Scan (full table scan) |
+| With index | Index Scan (over 100 times faster) |
 
-### 確認方法
+### How to check
 
 ```sql
 EXPLAIN ANALYZE
 SELECT * FROM table_name WHERE user_id = 'your-user-id';
 ```
 
-**Index Scan** が表示されていれば最適化されている。
+If **Index Scan** is shown, the query is optimized.
 
-## 2. 関数をSELECTでラップ（クエリキャッシング）
+## 2. Wrap functions in SELECT (query caching)
 
-**NG（行ごとに関数呼び出し）**:
+**NG (function called for each row)**:
 ```sql
 USING (auth.uid() = user_id)
 ```
 
-**OK（キャッシュされる）**:
+**OK (cached)**:
 ```sql
 USING ((SELECT auth.uid()) = user_id)
 ```
 
-### なぜ効果があるか
+### Why it works
 
-- `auth.uid()`を直接使用: 各行の評価時に関数が呼び出される
-- `(SELECT auth.uid())`でラップ: 1回の評価でキャッシュされる
+- Using `auth.uid()` directly: the function is called when each row is evaluated
+- Wrapping as `(SELECT auth.uid())`: evaluated once and cached
 
-### 効果
+### Effect
 
-10〜50倍のパフォーマンス改善が期待できる。
+Expect a 10-50 times performance improvement.
 
-## 3. クライアント側での明示的フィルタリング
+## 3. Explicit filtering on the client side
 
-RLSのみに依存せず、クライアント側でも**明示的にフィルタリング**:
+Do not rely on RLS alone; **filter explicitly** on the client side too:
 
 ```typescript
-// TypeScriptでの例
+// Example in TypeScript
 const { data } = await supabase
   .from('table_name')
   .select('*')
-  .eq('user_id', userId); // 明示的なフィルタを追加
+  .eq('user_id', userId); // Add an explicit filter
 ```
 
-### なぜ効果があるか
+### Why it works
 
-- クエリプランナーがより効率的な実行計画を選択できる
-- RLSポリシーの評価前にデータが絞り込まれる
+- The query planner can choose a more efficient execution plan
+- Data is narrowed down before the RLS policy is evaluated
 
-### 効果
+### Effect
 
-2〜5倍のパフォーマンス改善が期待できる。
+Expect a 2-5 times performance improvement.
 
-## 4. Security Definer関数でRLSバイパス
+## 4. Bypass RLS with a Security Definer function
 
-JOIN時の多段RLS評価を回避:
+Avoid multi-stage RLS evaluation on JOIN:
 
 ```sql
 CREATE OR REPLACE FUNCTION get_user_team_data(p_user_id UUID)
@@ -92,20 +92,20 @@ END;
 $$;
 ```
 
-### 注意点
+### Cautions
 
-- `SECURITY DEFINER`は関数の所有者権限で実行される
-- セキュリティ上のリスクがあるため、入力値のバリデーションを行う
-- `SET search_path = public`でサーチパス攻撃を防ぐ
+- `SECURITY DEFINER` runs with the permissions of the function owner
+- Validate input values, because there is a security risk
+- Prevent search path attacks with `SET search_path = public`
 
-## 5. JOINロジックの最適化
+## 5. Optimize JOIN logic
 
-**NG（サブクエリ内で直接関数呼び出し）**:
+**NG (function called directly in the subquery)**:
 ```sql
 USING (team_id IN (SELECT team_id FROM team_user WHERE user_id = auth.uid()))
 ```
 
-**OK（SELECTでラップ）**:
+**OK (wrapped in SELECT)**:
 ```sql
 USING (team_id IN (
     SELECT team_id
@@ -114,57 +114,57 @@ USING (team_id IN (
 ))
 ```
 
-## 6. ロールベースのアクセス制御
+## 6. Role-based access control
 
-TOクロージャを使用してロールを明示:
+Specify the role explicitly with the TO clause:
 
 ```sql
 CREATE POLICY "Authenticated users only" ON public.table_name
     FOR SELECT
-    TO authenticated  -- ロールを明示
+    TO authenticated  -- Specify the role explicitly
     USING ((SELECT auth.uid()) = user_id);
 ```
 
-### なぜ効果があるか
+### Why it works
 
-- ロールを明示することで、該当しないロールの評価をスキップ
-- `anon`ロールでのアクセス時に不要なポリシー評価を回避
+- Specifying the role skips evaluation for roles that do not match
+- Avoids unnecessary policy evaluation on access with the `anon` role
 
-## パフォーマンスベンチマーク方法
+## How to benchmark performance
 
-### テスト手順
+### Test steps
 
 ```sql
--- RLS有効時のパフォーマンス
+-- Performance with RLS enabled
 EXPLAIN ANALYZE
 SELECT * FROM table_name WHERE user_id = 'uuid';
 
--- RLS無効時のパフォーマンス（比較用）
+-- Performance with RLS disabled (for comparison)
 SET LOCAL ROLE postgres;
 EXPLAIN ANALYZE
 SELECT * FROM table_name WHERE user_id = 'uuid';
 ```
 
-### 確認ポイント
+### What to check
 
-| 項目 | 良い状態 | 悪い状態 |
+| Item | Good | Bad |
 |------|---------|---------|
-| スキャン方式 | Index Scan | Seq Scan |
-| 実行時間 | < 10ms | > 100ms |
-| 行数 | フィルタ後の行数 | 全行数 |
+| Scan method | Index Scan | Seq Scan |
+| Execution time | < 10ms | > 100ms |
+| Row count | Rows after filtering | All rows |
 
-## 最適化チェックリスト
+## Optimization checklist
 
 ```
-□ RLSで使用するカラムにインデックスがある
-□ auth.uid() を (SELECT auth.uid()) でラップしている
-□ クライアント側で明示的なフィルタを追加している
-□ JOINが多い場合はSecurity Definer関数を検討
-□ TOクロージャでロールを明示している
-□ EXPLAIN ANALYZEでIndex Scanを確認
+□ Columns used in RLS have indexes
+□ auth.uid() is wrapped as (SELECT auth.uid())
+□ Explicit filters are added on the client side
+□ Considered a Security Definer function when there are many JOINs
+□ Roles are specified explicitly with the TO clause
+□ Confirmed Index Scan with EXPLAIN ANALYZE
 ```
 
-## 参考リンク
+## Reference links
 
 - [Supabase RLS Performance Discussion](https://github.com/orgs/supabase/discussions/14576)
 - PostgreSQL EXPLAIN Documentation

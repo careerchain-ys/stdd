@@ -1,77 +1,79 @@
-# STDD: Spec-First の原則（最優先・常時適用）
+# STDD: the spec-first principle (highest priority, always applies)
 
-このプロジェクトは **STDD (Spec & Test Driven Development)** で運用されている。
-唯一の真実源 (SSoT) は **Spec ドキュメント**であり、コード変更は
-**「Spec → テスト → 実装」** の順で行う。Spec から始まらない実装は STDD 違反。
+This project runs on **STDD (Spec & Test Driven Development)**.
+The single source of truth (SSoT) is the **Spec documents**, and code changes follow the order
+**"Spec → test → implementation"**. An implementation that does not start from the Spec violates STDD.
 
-## 守ること
+## Rules to follow
 
-ユーザーから「修正して / 直して / 変更して / fix / 〜を追加して / 実装して」等、
-**コードに手を入れる依頼**を受けたら（スキルを介さない ad-hoc な一言依頼でも）、
-いきなり実装ファイルを編集せず、まず次の順で判断・実行する。
+When the user makes **a request that touches code**, such as "fix this", "change this", "add ...", "implement ...",
+"修正して", "直して", "変更して", "〜を追加して" or "実装して" (including a one-line ad-hoc request that goes through no skill),
+do not start by editing implementation files. First decide and act in this order.
 
-1. **Spec 確認**: この変更で対象機能の `REQUIREMENTS.md` / `TECH_DESIGN.md`
-   （配置は `.stdd.config.yml` の `docs.layout`）の記述が変わるか確認する。
-   仕様（What / 振る舞い）が変わるなら、**先に Spec を更新**する。
-2. **テスト更新 (Red)**: Spec の変更または新しい振る舞いを検証するテストを
-   先に追加 / 更新し、失敗する（Red）ことを確認する。
-3. **実装 (Green)**: テストを通す最小限の実装を行う。
-4. **整合性**: Spec ⇔ テスト ⇔ 実装が一致した状態でコミットする。
+1. **Check the Spec**: check whether this change alters what the target feature's `REQUIREMENTS.md` / `TECH_DESIGN.md`
+   say (their location is `docs.layout` in `.stdd.config.yml`).
+   If the specification (What / behavior) changes, **update the Spec first**.
+2. **Update tests (Red)**: first add or update the tests that verify the Spec change or the new behavior,
+   and confirm that they fail (Red).
+3. **Implement (Green)**: write the minimum implementation that makes the tests pass.
+4. **Consistency**: commit in a state where Spec ⇔ test ⇔ implementation agree.
 
-「実装だけ」を直すと Spec と実装が乖離し、SSoT 性が壊れる。実装側で先に直したく
-なっても、Spec を飛ばさない。
+Fixing "only the implementation" makes the Spec and the implementation diverge and breaks the SSoT. Even when you want to
+fix the implementation first, do not skip the Spec.
 
-## 例外（Spec 更新が不要なケース）
+## Exceptions (when no Spec update is needed)
 
-**仕様の振る舞いを変えない**変更は Spec 更新をスキップしてよい:
-リファクタリング / 命名・整形 / コメント / 設定値 / ビルド・CI / タイポ修正。
-ただし**テストが緑のまま**であることは確認する。
+You may skip the Spec update for changes that **do not change the specified behavior**:
+refactoring / naming and formatting / comments / configuration values / build and CI / typo fixes.
+Still confirm that **the tests stay green**.
 
-## 緊急モードでも順序は守る
+## Keep the order in emergency mode too
 
-**緊急モード**（ユーザーが着手時に明示して選ぶ作業モード。`choosing-work-mode` スキル）のブランチでも、
-**「Spec → テスト → 実装」の順序は守る**。緩めてよいのはレビューと品質ゲートの合格であり、
-Spec を後回しにしてよいわけではない。テストを先に書いて失敗（Red）を確かめる手順は省いてよいが、
-テストの無い実装だけを入れることはしない。
+On a branch in **emergency mode** (a work mode that the user explicitly chooses when starting; skill `choosing-work-mode`),
+**still keep the order "Spec → test → implementation"**. What may be relaxed is reviews and passing the quality gates;
+it does not allow postponing the Spec. You may skip the step of writing the test first and confirming that it fails (Red),
+but do not put in an implementation alone, without tests.
 
-**AI が自分の判断で緊急モードに切り替えない。** 「急ぎで」と言われただけでは宣言せず、作業モードをユーザーに確かめる。
+**The AI does not switch to emergency mode on its own judgment.** Being told "it's urgent" ("急ぎで") is not enough to declare it; ask the user which work mode to use.
 
-## テスト・実装起点の改修は ID で影響範囲を精査する
+## For changes that start from tests or implementation, examine the impact by ID
 
-テスト / 実装の側から修正に入る場合（バグ修正・リファクタ起因など）も、その変更が
-**どの要件 ID（`UC-<feature>-NN` / `FL-<feature>-NN`）に紐づくか**を辿り、紐づく Spec と
-矛盾しないことを確認する。ID による逆引き（影響範囲精査）で spec-first を機械的に裏付ける。
+When you start from the test or implementation side (a bug fix, a refactoring and so on), also trace
+**which requirement ID (`UC-<feature>-NN` / `FL-<feature>-NN`) the change is linked to**, and confirm that it does not
+contradict the linked Spec. The reverse lookup by ID (impact examination) backs up spec-first mechanically.
 
 ```bash
-# 変更ファイルが紐づく要件・設計・他テスト/他実装を洗い出す
+# List the requirements, designs, other tests and other implementations linked to the changed files
 bash .claude/hooks/trace-audit.sh --changed $(git diff --name-only origin/<primary_branch>...HEAD)
 ```
 
-- どの ID にも紐づかないテスト / 実装変更は **追跡不能変更**として扱い、対応する Spec の有無を確認する
-  （無ければ Spec 起点に立ち返る）。
-- 仕様（振る舞い）が変わるなら、上の「Spec 確認 → テスト更新 → 実装」の順序に戻る。
+- Treat a test or implementation change that is linked to no ID as an **untraceable change**, and check whether a corresponding Spec exists
+  (if not, go back to starting from the Spec).
+- If the specification (behavior) changes, return to the order above, "check the Spec → update tests → implement".
 
-## 言語
+## Language
 
-- **会話**は、ユーザーが話しかけた言語で返す。このルールや skill が書かれている言語には合わせない。
-- **成果物**（Spec / PLAN / PR / issue / レビューや計測の報告）は、`.stdd.config.yml` の `project.language`（`ja` / `en`。
-  省略時は `ja`）で書く。会話の言語と違っても設定に従う（読む人が会話の相手とは限らないため）。
-- skill に載っている見出しや例文が別の言語なら、`project.language` に訳して使う。ただし、スクリプトが名前で探す見出し・目印・
-  値は、そのスクリプトや skill が示すとおりに書く（訳すと検査や集計が読めないため）。
-- 既存の文書に追記するときは、その文書の言語に合わせる。ユーザーが成果物の言語を指定したら、その指定に従う。
+- **Conversation**: reply in the language the user speaks to you in. Do not follow the language this rule or the skills are written in
+  (they are in English whatever the project's language is).
+- **Artifacts** (Spec / PLAN / PR / issue / review and measurement reports): write them in `project.language` of `.stdd.config.yml` (`ja` / `en`;
+  `ja` when omitted). Follow the setting even when it differs from the conversation language (the reader is not necessarily the person you are talking to).
+- The headings, example sentences and report formats shown in the skills are English text. When `project.language` is another language, translate them before use:
+  in a `ja` project, all of them go into Japanese. The exception is headings, markers and values that a script looks up by name:
+  write them as that script or skill shows (translated, the checks and aggregation cannot read them).
+- When you add to an existing document, match that document's language. If the user specifies the language of an artifact, follow that.
 
-## 確かめる量
+## How much to verify
 
-- 変更に関わるテストだけを実行する。通ったテストは、コードを変えるまで再実行しない。全件は QA・pre-push・CI に任せる。
-- 性能の計測や新旧の比較は、頼まれたときと Spec に数値の基準があるときだけ行う。
-- 再現しにくい不具合と、データ移行のように戻しにくい変更では、上の 2 つに縛られず必要なだけ確かめる。
-- 頼まれた範囲を直す。ほかに見つけた作業は、手を付けずに報告の最後に並べる。
+- Run only the tests related to the change. Do not rerun a test that passed until you change the code. Leave the full suite to QA, pre-push and CI.
+- Measure performance or compare old and new only when asked, or when the Spec has a numeric criterion.
+- For defects that are hard to reproduce and changes that are hard to undo, such as data migration, verify as much as needed without being bound by the two rules above.
+- Fix what was asked. List any other work you find at the end of the report without starting on it.
 
-## 迷ったら
+## When in doubt
 
-「これは仕様変更か、それとも振る舞いを変えない変更か」を一言ユーザーに確認する。
+Ask the user in one sentence: "Is this a specification change, or a change that does not alter behavior?"
 
-本格的な機能実装は `auto-implement` スキル、仕様の作成・更新は
-`documenting-requirements` スキル（要件: REQUIREMENTS.md）／ `documenting-tech-specs`
-スキル（技術設計: TECH_DESIGN.md・TEST_PLAN.md・common 技術階層）、Spec ⇔ テスト ⇔ 実装
-の整合性確認は `verifying-consistency` スキルに委譲できる。
+You can delegate full feature implementation to the `auto-implement` skill, creating and updating specifications to the
+`documenting-requirements` skill (requirements: REQUIREMENTS.md) / the `documenting-tech-specs`
+skill (technical design: TECH_DESIGN.md, TEST_PLAN.md, the common technical level), and checking Spec ⇔ test ⇔ implementation
+consistency to the `verifying-consistency` skill.

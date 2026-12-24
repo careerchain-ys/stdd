@@ -50,7 +50,7 @@ fi
 CONFIG="$ROOT/.stdd.config.yml"
 
 # ---------------------------------------------------------------------------
-# .stdd.config.yml（外部依存なしのパーサ）
+# .stdd.config.yml (parser without external dependencies)
 # ---------------------------------------------------------------------------
 config_block() {
     [ -f "$CONFIG" ] || return 0
@@ -100,11 +100,11 @@ declaration_file() {
     printf '%s/%s' "$d" "$(printf '%s' "$1" | sed 's|/|__|g')"
 }
 
-# key=value の値を読む: $1 = ファイル, $2 = key
+# Read the value of key=value: $1 = file, $2 = key
 field() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1; }
 
-# 宣言が現在のブランチで有効か。読めない・欄が欠ける・ブランチが違う宣言は無効として扱う
-#   ブランチ名の / → __ の置き換えは一対一ではないので、ファイル名ではなく中の branch で照合する
+# Is the declaration active on the current branch? One that cannot be read, lacks a field, or names another branch is treated as inactive
+#   Replacing / with __ in branch names is not one-to-one, so the branch field inside is compared, not the file name
 is_active() {
     local branch="$1" f
     [ "$ENABLED" = "false" ] && return 1

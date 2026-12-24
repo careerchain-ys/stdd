@@ -1,123 +1,123 @@
-# 正確性ガイド - Specに記載する文言は正確に実装を反映すること
+# Accuracy guide - wording in the spec accurately reflects the implementation
 
-リバースエンジニアリングの原則。既存実装からSpecを作成する場合、**推測や一般化で書かず、実装コードを確認してから書く**（推測で書いた Spec は、実装との差をテストが検出するまで誤りに気づけないため）。
-
----
-
-## 原則
-
-```
-実装のコードが真実（Single Source of Truth）
-Specはその真実を忠実にドキュメント化したもの
-```
-
-一般的なSTDDではSpecが先でSpec→テスト→実装の順序だが、リバースエンジニアリングでは実装が既にあるため、**実装→Spec→テスト**の順序で、実装に忠実なSpecを作る。
+The principle of reverse engineering. When creating a spec from an existing implementation, **do not write from guesses or generalizations; check the implementation code before writing** (errors in a spec written from guesses go unnoticed until a test detects the difference from the implementation).
 
 ---
 
-## カテゴリ別の確認ポイント
+## Principle
 
-### 1. UIテキスト（ボタンラベル、見出し、プレースホルダー）
+```
+The implementation code is the truth (Single Source of Truth)
+The spec faithfully documents that truth
+```
 
-**確認元**: ビュー/テンプレートのテキストノード（例: JSX）、`aria-label`、`placeholder`
+In regular STDD the spec comes first, in the order Spec → Test → Implementation. In reverse engineering the implementation already exists, so work in the order **Implementation → Spec → Test** and create a spec faithful to the implementation.
+
+---
+
+## What to check in each category
+
+### 1. UI text (button labels, headings, placeholders)
+
+**Where to check**: text nodes in the view/template (e.g. JSX), `aria-label`, `placeholder`
 
 ```typescript
-// 例: JSX での一例
-// 実装コード例
-<Button type="submit">保存して次へ</Button>
-<h1>プロフィール登録</h1>
-<Input placeholder="例: 090-1234-5678" />
+// Example: JSX
+// Implementation code
+<Button type="submit">Save and continue</Button>
+<h1>Register profile</h1>
+<Input placeholder="e.g. 090-1234-5678" />
 ```
 
-| 書くべき内容 | 書いてはいけない内容 |
+| Write | Do not write |
 |------------|-------------------|
-| 「保存して次へ」ボタン | 「次へ」ボタン |
-| 「プロフィール登録」見出し | 「プロフィール入力」見出し |
-| プレースホルダー「例: 090-1234-5678」 | プレースホルダー「電話番号」 |
+| "Save and continue" button | "Continue" button |
+| "Register profile" heading | "Enter profile" heading |
+| Placeholder "e.g. 090-1234-5678" | Placeholder "Phone number" |
 
-### 2. バリデーションルール
+### 2. Validation rules
 
-**確認元**: バリデーション定義（例: Zod スキーマ `schema.ts` / `lib/schemas/*.ts`）
+**Where to check**: validation definitions (e.g. Zod schema `schema.ts` / `lib/schemas/*.ts`)
 
 ```typescript
-// 例: Zod スキーマでの一例
-// 実装コード例
+// Example: Zod schema
+// Implementation code
 const schema = z.object({
   phone: z.string()
-    .min(10, { message: '電話番号は10文字以上で入力してください' })
-    .regex(/^[0-9-]+$/, { message: '数字とハイフンのみ入力可能です' }),
+    .min(10, { message: 'Enter a phone number of at least 10 characters' })
+    .regex(/^[0-9-]+$/, { message: 'Only digits and hyphens are allowed' }),
   email: z.string()
-    .email({ message: '有効なメールアドレスを入力してください' }),
+    .email({ message: 'Enter a valid email address' }),
 });
 ```
 
-| 書くべき内容 | 書いてはいけない内容 |
+| Write | Do not write |
 |------------|-------------------|
-| 10文字以上、数字とハイフンのみ | 10〜11桁の数字（ハイフン許可） |
-| エラー: 「電話番号は10文字以上で入力してください」 | エラー: 「電話番号の形式が不正です」 |
+| At least 10 characters, digits and hyphens only | 10-11 digits (hyphens allowed) |
+| Error: "Enter a phone number of at least 10 characters" | Error: "The phone number format is invalid" |
 
-**特に注意**: 桁数・上限（例: Zod の `min()` / `max()`）の値、形式パターン（例: `regex()`）、エラー文言（例: `message`）を正確に転記すること。
+**Watch in particular**: copy the values of digit counts and limits (e.g. Zod `min()` / `max()`), format patterns (e.g. `regex()`) and error wording (e.g. `message`) accurately.
 
-### 3. エラーメッセージ
+### 3. Error messages
 
-**確認元**: バリデーション定義のメッセージ（例: Zod の `message`）、ハンドラ/ビジネスロジック層の戻り値（例: Server Actions の `return { error: '...' }`）、toast/Snackbarの文言
+**Where to check**: messages in the validation definitions (e.g. Zod `message`), return values of the handler/business logic layer (e.g. `return { error: '...' }` in Server Actions), toast/Snackbar wording
 
 ```typescript
-// 例: Server Actions での一例
+// Example: Server Actions
 // Server Actions
 if (!user) {
-  return { error: 'ユーザーが見つかりません' };
+  return { error: 'User not found' };
 }
 
 // Snackbar
-showSnackbar('プロフィールを更新しました', 'success');
+showSnackbar('Profile updated', 'success');
 ```
 
-| 書くべき内容 | 書いてはいけない内容 |
+| Write | Do not write |
 |------------|-------------------|
-| 「ユーザーが見つかりません」 | 「ユーザーが存在しません」 |
-| 「プロフィールを更新しました」 | 「保存しました」 |
+| "User not found" | "The user does not exist" |
+| "Profile updated" | "Saved" |
 
-### 4. 画面遷移・URL
+### 4. Screen transitions and URLs
 
-**確認元**: ルーティング/リダイレクト（例: `router.push()`, `redirect()`, `<Link href="...">`, `useRouter`）
+**Where to check**: routing/redirects (e.g. `router.push()`, `redirect()`, `<Link href="...">`, `useRouter`)
 
 ```typescript
-// 例: Next.js での一例
-// 実装コード例
+// Example: Next.js
+// Implementation code
 router.push('/dashboard');
 redirect('/onboarding?step=2');
 ```
 
-| 書くべき内容 | 書いてはいけない内容 |
+| Write | Do not write |
 |------------|-------------------|
-| `/dashboard` に遷移 | ダッシュボードに遷移（パスが不明） |
-| `/onboarding?step=2` に遷移 | ステップ2に遷移 |
+| Goes to `/dashboard` | Goes to the dashboard (path unknown) |
+| Goes to `/onboarding?step=2` | Goes to step 2 |
 
-### 5. フォーム項目
+### 5. Form fields
 
-**確認元**: ラベル要素（例: `<label>`, `<FormLabel>`, `aria-label`）、フォームライブラリのフィールド登録（例: React Hook Form の `register` 名）
+**Where to check**: label elements (e.g. `<label>`, `<FormLabel>`, `aria-label`), field registration in the form library (e.g. React Hook Form `register` names)
 
 ```typescript
-// 例: React + React Hook Form での一例
-// 実装コード例
-<FormField name="last_name" label="姓" required />
-<FormField name="first_name" label="名" required />
-<FormField name="nickname" label="ニックネーム" />
+// Example: React + React Hook Form
+// Implementation code
+<FormField name="last_name" label="Last name" required />
+<FormField name="first_name" label="First name" required />
+<FormField name="nickname" label="Nickname" />
 ```
 
-| 書くべき内容 | 書いてはいけない内容 |
+| Write | Do not write |
 |------------|-------------------|
-| 姓（必須）、名（必須） | 氏名（必須） |
-| ニックネーム（任意） | ニックネーム（必須） |
+| Last name (required), First name (required) | Full name (required) |
+| Nickname (optional) | Nickname (required) |
 
-### 6. 型定義・データモデル
+### 6. Type definitions and data model
 
-**確認元**: ドメインモデルの型（例: `domain/models/*.ts`）、生成された DB 型定義（例: Supabase の `database.types.ts`）
+**Where to check**: domain model types (e.g. `domain/models/*.ts`), generated DB type definitions (e.g. Supabase `database.types.ts`)
 
 ```typescript
-// 例: TypeScript / domain/models での一例
-// 実装コード例 - domain/models/user.ts
+// Example: TypeScript / domain/models
+// Implementation code - domain/models/user.ts
 export interface UserEntity {
   id: string;
   last_name: string | null;
@@ -128,89 +128,89 @@ export interface UserEntity {
 }
 ```
 
-| 書くべき内容 | 書いてはいけない内容 |
+| Write | Do not write |
 |------------|-------------------|
 | `last_name: string \| null` | `lastName: string` |
 | `phone: string` | `phone: string \| null` |
 
-**注意**: Entity型（DB層）はsnake_case、UI型はcamelCase。混同しないこと。
+**Note**: Entity types (DB layer) use snake_case, UI types use camelCase. Do not mix them up.
 
-### 7. DB操作・テーブル名
+### 7. DB operations and table names
 
-**確認元**: 生成された DB 型定義（例: Supabase の `database.types.ts`）、データアクセス層のクエリ（例: repository 層の `.from('table_name')`）
+**Where to check**: generated DB type definitions (e.g. Supabase `database.types.ts`), queries in the data access layer (e.g. `.from('table_name')` in the repository layer)
 
 ```typescript
-// 例: Supabase repository での一例
-// 実装コード例 - repository
+// Example: Supabase repository
+// Implementation code - repository
 const { data } = await supabase
   .from('users')
   .select('id, last_name, first_name')
   .eq('id', userId);
 ```
 
-| 書くべき内容 | 書いてはいけない内容 |
+| Write | Do not write |
 |------------|-------------------|
-| `users`テーブル | `user`テーブル（単数形） |
-| `last_name`カラム | `lastName`カラム |
+| `users` table | `user` table (singular) |
+| `last_name` column | `lastName` column |
 
 ---
 
-## よくある間違いパターン
+## Common mistake patterns
 
-### パターン1: 一般的な知識で書いてしまう
-
-```
-❌ 「電話番号は10〜11桁の数字」（日本の一般常識）
-✅ 「電話番号は10文字以上、数字とハイフンのみ」（実際のバリデーション定義。例: Zod スキーマ）
-```
-
-### パターン2: 似ているが違う文言
+### Pattern 1: Writing from general knowledge
 
 ```
-❌ 「戻る」ボタン（一般的なUI用語）
-✅ 「前へ」ボタン（実際のビュー/テンプレートのテキスト。例: JSX）
+❌ "The phone number is 10-11 digits" (common knowledge in Japan)
+✅ "The phone number is at least 10 characters, digits and hyphens only" (actual validation definition, e.g. Zod schema)
 ```
 
-### パターン3: カラム名の推測
+### Pattern 2: Similar but different wording
 
 ```
-❌ career テーブル（単数形で推測）
-✅ careers テーブル（生成された DB 型定義で確認。例: Supabase の database.types.ts）
+❌ "Back" button (generic UI term)
+✅ "Previous" button (actual text in the view/template, e.g. JSX)
 ```
 
-### パターン4: nullable の見落とし
+### Pattern 3: Guessing column names
 
 ```
-❌ first_name: string（nullableを見落とし）
-✅ first_name: string | null（生成された DB 型定義で確認。例: Supabase の database.types.ts）
+❌ career table (guessed as singular)
+✅ careers table (checked in the generated DB type definitions, e.g. Supabase database.types.ts)
+```
+
+### Pattern 4: Overlooking nullable
+
+```
+❌ first_name: string (overlooked nullable)
+✅ first_name: string | null (checked in the generated DB type definitions, e.g. Supabase database.types.ts)
 ```
 
 ---
 
-## 検証方法
+## How to verify
 
-### 1. Spec作成後のセルフレビュー
+### 1. Self-review after writing the spec
 
-Specに記載した各文言について、以下を確認する:
+For each piece of wording in the spec, check:
 
 ```
-□ この文言は、どのファイルの何行目から取得したか説明できるか？
-□ 実装コードを見ずに書いた推測的な記述はないか？
-□ 「〜だろう」「〜と思われる」という曖昧な表現はないか？
+□ Can you say which file and which line this wording came from?
+□ Is there any guesswork written without looking at the implementation code?
+□ Are there any vague expressions such as "probably" or "it seems"?
 ```
 
-### 2. /verifying-consistency の活用
+### 2. Use /verifying-consistency
 
-Spec・テスト・実装の3点整合性を自動チェックする。不整合が見つかった場合、原則としてSpecを実装に合わせて修正する。
+It automatically checks the three-way consistency of spec, tests and implementation. If a mismatch is found, in principle fix the spec to match the implementation.
 
-### 3. grep での文言一致確認
+### 3. Match wording with grep
 
 ```bash
-# REQUIREMENTS.mdに書いたボタンラベルが実装に存在するか確認
-# <app.path> は .stdd.config.yml の apps[].path（複数アプリは apps[] をループ）
-grep -r "保存して次へ" <app.path>/
+# Check that a button label written in REQUIREMENTS.md exists in the implementation
+# <app.path> is apps[].path in .stdd.config.yml (with multiple apps, loop over apps[])
+grep -r "Save and continue" <app.path>/
 
-# TECH_DESIGN.mdに書いたバリデーションルールが実装に存在するか確認
-# 例: Zod スキーマの min(10 を検索（採用スタックの記法に読み替える）
+# Check that a validation rule written in TECH_DESIGN.md exists in the implementation
+# Example: search for min(10 in a Zod schema (map it to the notation of the stack in use)
 grep -r "min(10" <app.path>/
 ```

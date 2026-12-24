@@ -27,7 +27,7 @@ STDD の定常運用は **Spec → Test → 実装** の一方向（順行）。
 
 - 遡行は **導入時の一度きり**。一巡したら順行に切り替わる。
 - 遡行フェーズでは「実装が真実」。理想論や推測で Spec を書かず、必ず実装・設定・型定義を確認する。
-- 確信が持てない箇所は**要確認マーカー**（`**⚠️要確認**｜仮説: … ／確認: …`）を残す。逆生成でも「実装からこう読めた」という**仮説とセット**で置き、人間レビューで是非を確定したら除去する。構文は `documenting-requirements` の「要確認マーカー」を SSoT とする。
+- 確信が持てない箇所は**要確認マーカー**（`**⚠️要確認**｜仮説: … ／確認: …`）を残す。逆生成でも「実装からこう読めた」という**仮説とセット**で置き、人間レビューで是非を確定したら除去する。構文は `documenting-requirements` の「"To confirm" marker」を SSoT とする。
 
 ---
 
@@ -55,7 +55,7 @@ STDD の定常運用は **Spec → Test → 実装** の一方向（順行）。
 - `.stdd.config.yml` をプロジェクト構成に合わせて作成（`apps[]`, `commands`, `docs.layout`）。
 - 単一アプリか複数アプリかで `docs.layout` のパス規約が変わる。
 - common 階層を使うなら `docs.layout.common_requirements` / `common_architecture` を設定。
-- 具体的な対話手順（点検 → 草案 → 確認 → 書き込み → schema 検証）は `introducing-stdd` スキルの「step 0: 対話的セットアップ」を参照。
+- 具体的な対話手順（点検 → 草案 → 確認 → 書き込み → schema 検証）は `introducing-stdd` スキルの「step 0: interactive setup」を参照。
 - 開発フィードバックの起票と工程テレメトリは、GitHub を使うなら導入直後から使える（`.stdd.config.yml` の `feedback` / `telemetry` は既定値で動く）。最初の起票の前に `recording-dev-feedback` がラベルを作る（`dev-feedback.sh setup`）。仕組みは `feedback-loop.md`。
 
 ### step 1: common spec のリバース

@@ -1,232 +1,232 @@
 ---
 name: reverse-engineering-feature-spec
 description: |-
-  既存の機能/ページの実装から feature 階層の Spec ドキュメント（REQUIREMENTS.md + TECH_DESIGN.md + TEST_PLAN.md）とテスト（E2E / Unit / Integration）をリバースエンジニアリングで作成するためのガイドライン。新規機能の仕様策定ではなく、既に動いている機能を正確にドキュメント化・テスト化する場合に使う。プロジェクト全体（common 階層）のリバースには reverse-engineering-common-spec を使用する。
+  Guidelines for reverse-engineering the implementation of an existing feature/page into feature-level spec documents (REQUIREMENTS.md + TECH_DESIGN.md + TEST_PLAN.md) and tests (E2E / Unit / Integration). Use it to accurately document and test a feature that already works, not to specify a new feature. To reverse-engineer the whole project (common level), use reverse-engineering-common-spec.
 when_to_use: |-
-  「リバースエンジニアリング」「既存コードからspec」「既存機能のドキュメント化」「機能のドキュメント化」「実装からテスト作成」「specカバー率向上」に関する作業のとき。
+  When working on "reverse engineering", "spec from existing code", "document an existing feature", "document a feature", "write tests from the implementation", "improve spec coverage", 「リバースエンジニアリング」「既存コードからspec」「既存機能のドキュメント化」「機能のドキュメント化」「実装からテスト作成」「specカバー率向上」.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
-# feature spec のリバースエンジニアリング
+# Reverse engineering a feature spec
 
-既に動いている **機能 / ページ単位**の実装コードを精読し、その挙動を正確に反映した feature 階層の Spec ドキュメント（REQUIREMENTS.md + TECH_DESIGN.md + TEST_PLAN.md）とテスト（E2E / Unit / Integration）を作成する。
+Closely read the implementation code of a **single feature / page** that already works, and create feature-level spec documents (REQUIREMENTS.md + TECH_DESIGN.md + TEST_PLAN.md) and tests (E2E / Unit / Integration) that accurately reflect its behavior.
 
-> **前提（推奨）**: プロジェクト全体の **common 階層**（`docs/common/REQUIREMENTS.md` + `ARCHITECTURE.md` + `TABLE_DEFINITION.md` + `API_SPEC.md`）が未作成なら、先に `reverse-engineering-common-spec` スキルで作成しておくと、レイヤ規約・共有ドメインモデル・テーブル定義・API contract を踏まえられて精度が上がる。既にある場合は本スキルから始める。データモデル・API は common 階層が SSoT のため、feature 側では common の `TABLE_DEFINITION.md` / `API_SPEC.md` を参照する。
+> **Prerequisite (recommended)**: if the project-wide **common level** (`docs/common/REQUIREMENTS.md` + `ARCHITECTURE.md` + `TABLE_DEFINITION.md` + `API_SPEC.md`) does not exist yet, create it first with the `reverse-engineering-common-spec` skill; you can then build on the layer conventions, shared domain model, table definitions and API contract, which improves accuracy. If it already exists, start with this skill. The common level is the SSoT for the data model and APIs, so the feature side refers to the common `TABLE_DEFINITION.md` / `API_SPEC.md`.
 
-## 原則
+## Principles
 
-### Specに記載する文言は正確に実装を反映すること
+### Wording in the spec accurately reflects the implementation
 
-リバースエンジニアリングでは、**実装が真実（Source of Truth）**である。Specは実装の挙動を忠実にドキュメント化したものであり、理想論や推測で書いてはならない。
+In reverse engineering, **the implementation is the truth (Source of Truth)**. The spec faithfully documents the behavior of the implementation; do not write it from ideals or guesses.
 
-一般常識（例: 電話番号は10〜11桁）や似た文言（例: 実際は「前へ」なのに「戻る」）で書かず、実装を確認してから書く。
+Do not write from common knowledge (e.g. phone numbers have 10-11 digits) or with similar wording (e.g. "Back" when it is actually "Previous"); check the implementation before writing.
 
-**具体的な確認項目**（「確認元」は**ソースの種別**。括弧内は代表スタックでの一例なので、採用スタックに読み替えること）:
+**What to check** ("Where to check" is the **kind of source**. The parentheses give an example from a representative stack, so map it to the stack in use):
 
-| 項目 | 確認元（ソースの種別） | よくある間違い |
+| Item | Where to check (kind of source) | Common mistakes |
 |------|--------|--------------|
-| ボタンラベル | ビュー/テンプレート内のテキスト（例: JSX） | 「送信」と書いたが実際は「保存」 |
-| バリデーションルール | バリデーション定義（例: Zod スキーマ `schema.ts`） | 桁数・形式を想像で書く |
-| エラーメッセージ | バリデーション定義のメッセージ（例: Zod の message） | 一般的なメッセージを推測で書く |
-| フォーム項目名 | ラベル要素（例: `<label>` / `getByLabel` / `aria-label`） | 項目名を想像で書く |
-| ページ遷移先 | ルーティング/リダイレクト（例: `router.push()` / `redirect()`） | パスを想像で書く |
-| API呼び出し | ハンドラ/通信層（例: Server Actions / fetch） | エンドポイントを想像で書く |
-| DB操作 | データアクセス層のメソッド（例: repository 層） | テーブル名・カラム名を想像で書く |
-| 型定義 | ドメインモデルの型（例: `domain/models` 配下） | フィールド名を想像で書く |
+| Button labels | Text in the view/template (e.g. JSX) | Wrote "Submit" but it is actually "Save" |
+| Validation rules | Validation definitions (e.g. Zod schema `schema.ts`) | Making up digit counts and formats |
+| Error messages | Messages in the validation definitions (e.g. Zod message) | Guessing a generic message |
+| Form field names | Label elements (e.g. `<label>` / `getByLabel` / `aria-label`) | Making up field names |
+| Page navigation targets | Routing/redirects (e.g. `router.push()` / `redirect()`) | Making up paths |
+| API calls | Handler/communication layer (e.g. Server Actions / fetch) | Making up endpoints |
+| DB operations | Data access layer methods (e.g. repository layer) | Making up table and column names |
+| Type definitions | Domain model types (e.g. under `domain/models`) | Making up field names |
 
-カテゴリ別の確認ポイント・よくある間違い・検証方法（grep での文言一致確認など）は [正確性ガイド](guides/accuracy.md) を参照。
+For what to check in each category, common mistakes, and how to verify (e.g. matching wording with grep), see the [accuracy guide](guides/accuracy.md).
 
 ---
 
 ## Quick Start
 
-### 前提条件
+### Prerequisites
 
-- 対象機能が既に動いている実装コードがある
-- 対応するSpecドキュメント（REQUIREMENTS.md / TECH_DESIGN.md / TEST_PLAN.md）が存在しない、または不十分
+- There is implementation code in which the target feature already works
+- The corresponding spec documents (REQUIREMENTS.md / TECH_DESIGN.md / TEST_PLAN.md) do not exist or are insufficient
 
-### 作業フロー
+### Workflow
 
-各フェーズの番号は下の Phase 見出しに対応する。
+The phase numbers correspond to the Phase headings below.
 
-1. 実装コードリーディング（精読）
-2. REQUIREMENTS.md 作成（ユーザー視点の挙動を記述）
-3. Playwright MCP で UI キャプチャ → Figma ファイル作成
-4. TECH_DESIGN.md 作成（ロジック設計中心。データモデル / API は common 参照）／4.5 TEST_PLAN.md 作成（テスト戦略）
-5. テスト作成（E2E、必要に応じて Unit / Integration）
-6. `/verifying-consistency` で整合性チェックし、不整合は Spec を実装に合わせて直す
-
----
-
-## Phase 1: 実装コードリーディング
-
-ページ/画面（エントリーポイント）→ クライアント/UI コンポーネント → バリデーション定義 → ハンドラ/ビジネスロジック層 → ドメイン層 → DB スキーマ の順に精読し、機能の全体像を把握する。UI テキスト・バリデーションの具体値・エラーメッセージ・テーブル名とカラム名は**正確に**読み取る。
-
-各層で確かめること（代表スタックでのファイルの位置の例を含む）と、読みながら控える項目（ルーティング・画面遷移・フォーム項目・ボタンラベル・条件分岐・エラーメッセージ・DB・外部連携）は [コードリーディングガイド](guides/code-reading.md) を読みながら進める。
+1. Read the implementation code (closely)
+2. Create REQUIREMENTS.md (describe the behavior from the user's viewpoint)
+3. Capture the UI with Playwright MCP → create a Figma file
+4. Create TECH_DESIGN.md (centered on logic design; refer to common for the data model / API) / 4.5 Create TEST_PLAN.md (test strategy)
+5. Write tests (E2E, plus Unit / Integration as needed)
+6. Check consistency with `/verifying-consistency` and fix mismatches by aligning the spec with the implementation
 
 ---
 
-## Phase 2: REQUIREMENTS.md作成
+## Phase 1: Read the implementation code
 
-`documenting-requirements` skillのテンプレートに従って作成する。
+Read closely in the order page/screen (entry point) → client/UI components → validation definitions → handler/business logic layer → domain layer → DB schema to understand the whole feature. Read UI text, concrete validation values, error messages, and table and column names **accurately**.
 
-### リバースエンジニアリング固有のルール
+Follow the [code reading guide](guides/code-reading.md) as you go: it covers what to check in each layer (with example file locations in a representative stack) and what to note while reading (routing, screen transitions, form fields, button labels, conditional branches, error messages, DB, external integrations).
 
-**1. ユースケース（振る舞い＋受入基準）は実装の挙動から抽出する**
+---
 
-実装コードの条件分岐・状態遷移を元に、ユーザーが辿るパスを網羅的に洗い出す。主要フローは振る舞い（番号付き手順・主語明示）に、例外・境界・分岐は受入基準（EARS）に落とす。
+## Phase 2: Create REQUIREMENTS.md
 
-**各ユースケースにはトレーサビリティ ID `UC-<feature>-NN` を付与する**（見出し直下の `**ID**:` 行。TECH_DESIGN §1.1 / TEST_PLAN の対象ID・作成テストのタイトルタグ `[UC-<feature>-NN]` まで貫通させる）。リバース対象の既存テストにも同じ ID タグを付け、`bash .claude/hooks/trace-audit.sh` で要件⇄設計⇄テスト⇄実装の抜け漏れが無いことを確認する。
+Follow the template of the `documenting-requirements` skill.
+
+### Rules specific to reverse engineering
+
+**1. Extract use cases (behavior + acceptance criteria) from the behavior of the implementation**
+
+From the conditional branches and state transitions in the code, identify the paths users take exhaustively. Put the main flow in the behavior (numbered steps, explicit subject), and exceptions, boundaries and branches in the acceptance criteria (EARS).
+
+**Give each use case a traceability ID `UC-<feature>-NN`** (the `**ID**:` line right under the heading; carry it through TECH_DESIGN §1.1 / the target IDs in TEST_PLAN / the title tags `[UC-<feature>-NN]` of the tests you write). Add the same ID tags to the existing tests of the target, and check with `bash .claude/hooks/trace-audit.sh` that there are no gaps across requirements ⇄ design ⇄ tests ⇄ implementation.
 
 ```
-# コードの条件分岐 → ユースケースの振る舞い / 受入基準
-if (form.isValid) → 正常系の振る舞い（手順）
-if (error.type === 'validation') → 受入基準（IF：バリデーションエラー時）
-if (error.type === 'network') → 受入基準（IF：ネットワークエラー時）
+# Conditional branch in the code → behavior / acceptance criterion of the use case
+if (form.isValid) → behavior of the normal case (steps)
+if (error.type === 'validation') → acceptance criterion (IF: on a validation error)
+if (error.type === 'network') → acceptance criterion (IF: on a network error)
 ```
 
-**2. UIテキストは実装から正確に転記する**
+**2. Copy UI text accurately from the implementation**
 
-ボタンラベル等は略さず実装のとおりに書く（例: 実装が「保存して次へ」なら「次へ」と書かない）。→ [正確性ガイド §1](guides/accuracy.md)
+Write button labels and the like exactly as implemented, without shortening (e.g. if the implementation says "Save and continue", do not write "Continue"). → [Accuracy guide §1](guides/accuracy.md)
 
-**3. Priority判定の基準**
+**3. Criteria for Priority**
 
-リバースエンジニアリングの場合、以下の基準でPriorityを判断する:
+When reverse engineering, decide Priority by these criteria:
 
-| Priority | 判断基準 |
+| Priority | Criteria |
 |----------|---------|
-| P0 | 主要な正常系フロー、ビジネスの中核機能 |
-| P1 | 重要なエラーハンドリング、バリデーション |
-| P2 | エッジケース、低頻度の操作 |
+| P0 | Main normal flows, core business features |
+| P1 | Important error handling, validation |
+| P2 | Edge cases, infrequent operations |
 
-**4. 実装から読み取れない項目には要確認マーカーを置く**
+**4. Place a "To confirm" marker on items that cannot be read from the implementation**
 
-ビジネス目標と Priority は実装だけでは決まらないので、該当箇所に仮説つきの[要確認マーカー](../documenting-requirements/SKILL.md)を置く。
-作成の経緯は書かない（SSOT 原則）。
-
----
-
-## Phase 3: UIキャプチャ → Figmaファイル作成
-
-REQUIREMENTS.md作成後、Playwright MCPを使って実装済みUIのスクリーンショットを取得し、Figmaデザインファイルとして整理する。
-
-手順は [Figmaキャプチャガイド](guides/figma-capture.md) に従う: キャプチャ計画（キャプチャすべき画面と状態の一覧）→ テストユーザーでログインして各画面を操作・取得 → ログアウト → Figma にフレームとして整理 → REQUIREMENTS.md の「2.4 UI/UX・画面」に node-id 付きリンクを記載 → スクリーンショットを削除（git にはコミットしない）。洗い出すべき画面状態（初期・データあり・フォーム・モーダル・操作結果・レスポンシブ）と記載フォーマットもガイドにある。
+Business goals and Priority cannot be settled from the implementation alone, so place a ["To confirm" marker](../documenting-requirements/SKILL.md) with a hypothesis there.
+Do not write how the document came about (SSoT principle).
 
 ---
 
-## Phase 4: TECH_DESIGN.md作成
+## Phase 3: Capture the UI → create a Figma file
 
-`documenting-tech-specs` skillのテンプレートに従って作成する。`docs.lineup: layered` では、Phase 4 で API_DESIGN.md / SCREEN_DESIGN.md、Phase 4.5 で層別のテスト設計と TEST_DESIGN.md を作る（以下の TECH_DESIGN / TEST_PLAN は読み替える）。章構成は **1.概要 / 2.主要な設計判断(任意) / 3.画面項目定義(画面 feature のみ必須) / 4.ロジック設計(コア) / 5.エラーハンドリング戦略 / 6.非機能要件(任意)**。
+After creating REQUIREMENTS.md, use Playwright MCP to take screenshots of the implemented UI and organize them as a Figma design file.
 
-> TECH_DESIGN のコアはロジック設計。データモデル / API は common 階層が SSoT（規則 4）。テスト戦略は別ファイル `TEST_PLAN.md`（Phase 4.5）。
-
-### リバースエンジニアリング固有のルール
-
-**1. 型定義は実装から正確にコピーする**
-
-ドメインモデルの型（例: domain/models 配下の Entity 型）やスキーマの型をそのまま記載し、転記元のファイルを添える。推測で型を書かない（フィールドの分割・nullable の見落としに注意）。→ [正確性ガイド §6](guides/accuracy.md)
-
-**2. バリデーションルールはバリデーション定義（例: Zod スキーマ）から正確に転記する**
-
-桁数・上限・形式パターンの具体値と、エラーメッセージの文言をそのまま書く。→ [正確性ガイド §2](guides/accuracy.md)
-
-**3. ロジック設計は実装のフローを正確に反映する**
-
-入力 → バリデーション → ビジネスロジック → 永続化 → 出力 の流れを、実装のハンドラ/ビジネスロジック層（例: Server Actions / service 層）から正確に書き起こす。
-
-**4. データモデル / API は common を参照する**
-
-テーブル定義・ER 図・API 設計を TECH_DESIGN に書かない（common と二重管理になる）。common の `TABLE_DEFINITION.md` / `API_SPEC.md` を参照し、生成された DB 型定義（例: Supabase の `supabase/generated/database.types.ts`）と一致させる。
+Follow the [Figma capture guide](guides/figma-capture.md): capture plan (list of screens and states to capture) → log in as a test user, operate and capture each screen → log out → organize as frames in Figma → add links with node-id to "2.4 UI/UX and screens" in REQUIREMENTS.md → delete the screenshots (do not commit them to git). The guide also has the screen states to identify (initial, with data, forms, modals, operation results, responsive) and the entry format.
 
 ---
 
-## Phase 4.5: TEST_PLAN.md作成
+## Phase 4: Create TECH_DESIGN.md
 
-テスト戦略は feature 単位の `TEST_PLAN.md` に記述する（TECH_DESIGN には書かない）。`documenting-tech-specs` skillのテンプレートに従う。
+Follow the template of the `documenting-tech-specs` skill. With `docs.lineup: layered`, create API_DESIGN.md / SCREEN_DESIGN.md in Phase 4, and the per-layer test designs and TEST_DESIGN.md in Phase 4.5 (read TECH_DESIGN / TEST_PLAN below accordingly). The chapters are **1. Overview / 2. Key design decisions (optional) / 3. Screen items (required only for features with screens) / 4. Logic design (core) / 5. Error handling / 6. Non-functional requirements (optional)**.
+
+> The core of TECH_DESIGN is the logic design. The common level is the SSoT for the data model / API (rule 4). The test strategy goes in a separate file, `TEST_PLAN.md` (Phase 4.5).
+
+### Rules specific to reverse engineering
+
+**1. Copy type definitions accurately from the implementation**
+
+Write domain model types (e.g. Entity types under domain/models) and schema types as they are, with the file they were copied from. Do not write types from guesses (watch for split fields and overlooked nullables). → [Accuracy guide §6](guides/accuracy.md)
+
+**2. Copy validation rules accurately from the validation definitions (e.g. Zod schema)**
+
+Write the concrete digit counts, limits and format patterns, and the error message wording, as they are. → [Accuracy guide §2](guides/accuracy.md)
+
+**3. The logic design accurately reflects the flow of the implementation**
+
+Write out the flow input → validation → business logic → persistence → output accurately from the handler/business logic layer of the implementation (e.g. Server Actions / service layer).
+
+**4. Refer to common for the data model / API**
+
+Do not write table definitions, ER diagrams or API design in TECH_DESIGN (they would be maintained twice, here and in common). Refer to the common `TABLE_DEFINITION.md` / `API_SPEC.md`, and keep them matching the generated DB type definitions (e.g. `supabase/generated/database.types.ts` for Supabase).
 
 ---
 
-## Phase 5: テスト作成
+## Phase 4.5: Create TEST_PLAN.md
 
-### E2Eテスト
+Write the test strategy in the per-feature `TEST_PLAN.md` (not in TECH_DESIGN). Follow the template of the `documenting-tech-specs` skill.
 
-`e2e-testing` skillに従い、TEST_PLAN.mdのテスト戦略に基づいて作成する。
+---
 
-**リバースエンジニアリング固有のポイント**:
+## Phase 5: Write tests
 
-1. **実際の画面を操作して動作確認してからテストを書く**
-   - テストデータ（seedデータ）がどのユーザー・どの状態で入っているか確認
-   - 実際のUI操作で画面遷移・表示を確認
+### E2E tests
 
-2. **Locatorは実装のビュー/テンプレート（例: JSX）から正確に取得する**（例: 実装のボタンテキストが「保存して次へ」なら `getByRole('button', { name: '保存して次へ' })`）
+Follow the `e2e-testing` skill and write them based on the test strategy in TEST_PLAN.md.
 
-3. **テストデータはseedファイルから確認する**
+**Points specific to reverse engineering**:
+
+1. **Operate the actual screen and check how it works before writing the test**
+   - Check which user the test data (seed data) belongs to and in what state
+   - Check screen transitions and display through actual UI operations
+
+2. **Take locators accurately from the implementation's view/template (e.g. JSX)** (e.g. if the button text in the implementation is "Save and continue", `getByRole('button', { name: 'Save and continue' })`)
+
+3. **Check test data in the seed files**
    ```
-   # 例: Supabase の seed での一例
+   # Example: Supabase seeds
    supabase/seeds/*.sql
    ```
 
-### Unit / Integrationテスト
+### Unit / Integration tests
 
-TEST_PLAN.mdのテスト戦略で定めたテストレベルに従って作成する。
-
----
-
-## Phase 6: 整合性チェック
-
-### `/verifying-consistency` の実行
-
-すべてのドキュメント・テスト作成後、`/verifying-consistency` コマンドで整合性を確認する。
-
-### 不整合発見時の修正方針
-
-リバースエンジニアリングの場合、**Specを実装に合わせる**のが原則。
-
-```
-❌ 実装をSpecに合わせて変更する（リバースエンジニアリングでは原則禁止）
-✅ Specを実装の実際の挙動に合わせて修正する
-```
-
-**例外**: 実装に明らかなバグがある場合は、バグとして記録し別途修正する。
+Write them at the test levels set by the test strategy in TEST_PLAN.md.
 
 ---
 
-## Spec粒度の基本方針
+## Phase 6: Consistency check
 
-| 原則 | ルール | 例 |
+### Run `/verifying-consistency`
+
+After all documents and tests are written, check consistency with the `/verifying-consistency` command.
+
+### How to fix mismatches
+
+In reverse engineering, the principle is to **align the spec with the implementation**.
+
+```
+❌ Change the implementation to match the spec (prohibited in principle in reverse engineering)
+✅ Fix the spec to match the actual behavior of the implementation
+```
+
+**Exception**: if the implementation has an obvious bug, record it as a bug and fix it separately.
+
+---
+
+## Basic policy on spec granularity
+
+| Principle | Rule | Example |
 |------|--------|------|
-| **A: 1フロー = 1 Spec** | 開始〜完了まで一連の操作は1 Spec | パスワードリセット、新規登録 |
-| **B: 関連画面はまとめる** | 同一データの一覧+詳細等は1 Spec | 通知一覧+詳細 |
-| **C: 複雑時はサブ分割** | ユースケース 7つ以上 or 実装1000行超で分割 | ダッシュボード（タブ別） |
-| **D: 機能追加は独立Spec可** | 既存画面への追加機能は独立Specとして配置可 | 評価ボタン追加 |
+| **A: 1 flow = 1 spec** | A series of operations from start to completion is 1 spec | Password reset, sign-up |
+| **B: Group related screens** | List + detail of the same data, etc. is 1 spec | Notification list + detail |
+| **C: Split when complex** | Split at 7 or more use cases or over 1000 lines of implementation | Dashboard (by tab) |
+| **D: An added feature may have its own spec** | A feature added to an existing screen may be placed as an independent spec | Adding a rating button |
 
-**作業開始前の確認**: 上記方針を踏まえたうえで、開発者にSpec粒度（どの画面・機能を1 Specにまとめるか）とスコープ（どこまでを対象とするか）を確認してから作業を開始する（粒度とスコープは後から変えると Spec とテストの両方を作り直すことになるため）。
+**Confirm before starting**: based on the policy above, confirm the spec granularity (which screens and features go into 1 spec) and the scope (how far to cover) with the developer before starting work (changing granularity or scope later means redoing both the spec and the tests).
 
 ---
 
-## チェックリスト
+## Checklists
 
-各フェーズ（コードリーディング・REQUIREMENTS.md・UIキャプチャ・TECH_DESIGN.md・TEST_PLAN.md・テスト・最終確認）を終えるたびに、[フェーズ別チェックリスト](guides/checklists.md) の該当する節で確かめる。
+Each time you finish a phase (code reading, REQUIREMENTS.md, UI capture, TECH_DESIGN.md, TEST_PLAN.md, tests, final check), go through the matching section of the [checklists by phase](guides/checklists.md).
 
 ---
 
 ## When NOT to Use This Skill
 
-以下の場合はこのスキルを使用しない:
+Do not use this skill for:
 
-- **プロジェクト全体 / common 階層のリバース**（STDD 導入時の `docs/common/` 作成）: `reverse-engineering-common-spec` skillを使用
-- **新規機能の仕様策定**: `documenting-requirements`（要件）／ `documenting-tech-specs`（技術設計）skillを使用
-- **実装タスクの計画**: `documenting-plans` skillを使用
-- **E2Eテストのみの作成**（Specドキュメントが既に存在する場合）: `e2e-testing` skillを使用
-- **バグ修正**: リバースエンジニアリングではなく直接修正
+- **Reverse engineering the whole project / common level** (creating `docs/common/` when introducing STDD): use the `reverse-engineering-common-spec` skill
+- **Specifying a new feature**: use the `documenting-requirements` (requirements) / `documenting-tech-specs` (technical design) skills
+- **Planning implementation tasks**: use the `documenting-plans` skill
+- **Writing only E2E tests** (when the spec documents already exist): use the `e2e-testing` skill
+- **Bug fixes**: fix directly instead of reverse engineering
 
 ---
 
-## 参照ファイル
+## Reference files
 
-本文中で挙げたもの（common spec のリバース・要件と技術設計の skill・本 skill の各ガイド）のほかに:
+In addition to those mentioned above (reverse engineering the common spec, the requirements and technical design skills, this skill's guides):
 
-- **E2Eテストガイド**: [e2e-testing skill](../../../plugins/playwright/skills/e2e-testing/SKILL.md)（`playwright` プラグイン）
-- **PLANドキュメント**: [documenting-plans skill](../documenting-plans/SKILL.md)
-- **STDD違反例**: [stdd-violations guide](../documenting-requirements/guides/stdd-violations.md)
-- **DB型定義**: 生成された DB 型定義（例: Supabase の `supabase/generated/database.types.ts`）
+- **E2E test guide**: [e2e-testing skill](../../../plugins/playwright/skills/e2e-testing/SKILL.md) (`playwright` plugin)
+- **PLAN documents**: [documenting-plans skill](../documenting-plans/SKILL.md)
+- **Examples of STDD violations**: [stdd-violations guide](../documenting-requirements/guides/stdd-violations.md)
+- **DB type definitions**: generated DB type definitions (e.g. `supabase/generated/database.types.ts` for Supabase)

@@ -1,214 +1,214 @@
-# STDD違反例と対策ガイド
+# STDD violations and countermeasures
 
-このドキュメントでは、実際に発生したSTDD違反例を記録し、同じミスを繰り返さないための教訓を共有します。
+This document records STDD violations that actually happened and shares the lessons, so that the same mistakes are not repeated.
 
-## 実装開始前の必須チェックリスト
+## Required checklist before starting implementation
 
-以下のチェックリストをすべて✅にしてから実装コードを書く（テストより先に実装を書くと、テストが実装の写しになり仕様の抜けを検出できないため）。
+Write implementation code only after every item in this checklist is ✅ (if the implementation is written before the tests, the tests become a copy of the implementation and cannot detect gaps in the specification).
 
 ```
-□ 1. 対応するREQUIREMENTS.mdを読んだ
-□ 2. 対応するTECH_DESIGN.mdを読んだ
-□ 3. TEST_PLAN.mdのテスト戦略で、対象IDごとのテストレベル（E2E / Integration / Unit）を確認した
-□ 4. テストファイルを作成した（Red状態）
-□ 5. テストファイルをコミットした
+□ 1. Read the corresponding REQUIREMENTS.md
+□ 2. Read the corresponding TECH_DESIGN.md
+□ 3. Checked the test level (E2E / Integration / Unit) for each target ID in the test strategy of TEST_PLAN.md
+□ 4. Created the test files (Red)
+□ 5. Committed the test files
 ```
 
 ---
 
-## 違反例1: テスト作成をスキップして実装開始
+## Violation 1: Starting implementation without writing tests
 
-**発生日**: 2026-01-04
-**機能**: パスワード再設定機能（`<app.id>`）
+**Date**: 2026-01-04
+**Feature**: Password reset (`<app.id>`)
 
-### ❌ 何が間違っていたか
-
-```
-1. REQUIREMENTS.md + TECH_DESIGN.md 作成 ✅
-2. Tasks分解 ✅
-3. Server Actions実装開始 ❌ ← ここが間違い！テストを飛ばした
-4. UI実装 ❌
-5. テスト作成（後から） ❌ ← 実装後にテストを書いてしまった
-```
-
-### ✅ 正しい手順
+### ❌ What went wrong
 
 ```
-1. REQUIREMENTS.md + TECH_DESIGN.md 作成 ✅
-2. Tasks分解 ✅
-3. Unit テスト作成 ✅ ← 実装の前に書く
-4. Integration テスト作成 ✅
-5. E2E テスト作成 ✅
-6. テストコミット ✅
-7. 実装 + テスト更新（Red → Green） ✅
-8. テスト実行・通過確認 ✅
+1. Create REQUIREMENTS.md + TECH_DESIGN.md ✅
+2. Break down into tasks ✅
+3. Start implementing Server Actions ❌ ← The mistake is here! Tests were skipped
+4. Implement the UI ❌
+5. Create tests (afterwards) ❌ ← Tests were written after the implementation
 ```
 
-### 教訓
+### ✅ Correct procedure
 
-- テストを先に書くことで、仕様の理解漏れを防ぎ、Red-Green-Refactorサイクルを回せる
-- タスクに分けるときは、テスト作成を実装より前に置く
+```
+1. Create REQUIREMENTS.md + TECH_DESIGN.md ✅
+2. Break down into tasks ✅
+3. Create Unit tests ✅ ← Written before the implementation
+4. Create Integration tests ✅
+5. Create E2E tests ✅
+6. Commit the tests ✅
+7. Implement + update tests (Red → Green) ✅
+8. Run the tests and confirm they pass ✅
+```
 
-### 再発防止策
+### Lessons
 
-- 実装タスクを開始する前に、「実装開始前の必須チェックリスト」を確認する
+- Writing tests first prevents gaps in understanding the specification and lets you run the Red-Green-Refactor cycle
+- When breaking work into tasks, place test creation before implementation
+
+### Preventing recurrence
+
+- Before starting an implementation task, go through the "Required checklist before starting implementation"
 
 ---
 
-## 違反例2: テスト計画を確認せずに実装
+## Violation 2: Implementing without checking the test plan
 
-❌ TEST_PLAN.md で Integration を実施とした対象 ID があるのに、Unit テストだけを書いて実装を始める。
+❌ TEST_PLAN.md has target IDs for which Integration is to be done, but you write only Unit tests and start implementing.
 
-✅ TEST_PLAN.md の表で、実施とした対象 ID とテストレベルを確かめ、そのテストをすべて書いてコミットしてから実装を始める。
-漏れは `bash .claude/hooks/trace-audit.sh` が「テスト実装漏れ」として検出する。
+✅ In the tables of TEST_PLAN.md, check the target IDs and test levels to be done, write and commit all of those tests, and then start implementing.
+`bash .claude/hooks/trace-audit.sh` detects omissions as "missing test implementation".
 
 ---
 
-## 違反例3: TEST_PLAN.mdを見ずにE2Eテストを作成
+## Violation 3: Creating E2E tests without looking at TEST_PLAN.md
 
-### ❌ 悪い例
+### ❌ Bad example
 
 ```typescript
-// TEST_PLAN.mdでは「利用規約のE2Eテストは不要」としているのに作成してしまう
-test('利用規約リンクが別タブで開く', async ({ page }) => {
-  // このテストはTEST_PLAN.mdに無い = 不要
+// TEST_PLAN.md says "no E2E test is needed for the terms of service", but one is created anyway
+test('terms of service link opens in a new tab', async ({ page }) => {
+  // This test is not in TEST_PLAN.md = not needed
 });
 ```
 
-### ✅ 正しい手順
+### ✅ Correct procedure
 
 ```
-1. タスク受領: "ログイン機能のE2Eテストを作成して"
-2. ドキュメント確認:
-   - docs/<app.id>/login/REQUIREMENTS.md を読む
-   - docs/<app.id>/login/TEST_PLAN.md を読む
-   - TEST_PLAN.mdの「ユースケース別テスト戦略」セクションを確認
-3. 実装:
-   - TEST_PLAN.mdで実施としたテストケースのみを実装
-   - TEST_PLAN.mdに無いテストは作成しない
+1. Receive the task: "Create E2E tests for the login feature"
+2. Check the documents:
+   - Read docs/<app.id>/login/REQUIREMENTS.md
+   - Read docs/<app.id>/login/TEST_PLAN.md
+   - Check the "Test strategy by use case" section of TEST_PLAN.md
+3. Implement:
+   - Implement only the test cases marked to be done in TEST_PLAN.md
+   - Do not create tests that are not in TEST_PLAN.md
 ```
 
 ---
 
-## 実装・テスト修正時のSpecドキュメント更新ルール
+## Rules for updating Spec documents when you change implementation or tests
 
-**原則**: テストや実装を修正した場合は、**対応するREQUIREMENTS.mdとTECH_DESIGN.mdも更新の必要がないか確認し、適宜更新する**（Spec だけが古いまま残ると、Spec が SSoT として信用できなくなるため）。
+**Principle**: When you change tests or implementation, **check whether the corresponding REQUIREMENTS.md and TECH_DESIGN.md also need updating, and update them as appropriate** (if only the Spec is left outdated, it can no longer be trusted as the SSoT).
 
-**更新時もSSOT原則を守る**。Specには「現在の最新仕様」だけを書き、変更前後の比較・変更理由・「今回の追加」は一切書かない。履歴はgit log・PR・issueに任せる。詳細は[SKILL.md「絶対ルール: SSOT原則」](../SKILL.md)を参照。
+**Keep the SSoT principle when updating too.** Write only the current, latest specification in the Spec, and no before/after comparisons, reasons for changes or "added this time". Leave history to git log, PRs and issues. For details, see [SKILL.md "SSoT principle"](../SKILL.md).
 
-### テスト修正時の更新ルール
+### Update rules when changing tests
 
-1. **テストを追加・除去した場合**
-   - TEST_PLAN.md の該当する行（対象 ID・テストレベル・根拠）を今のテストに合わせる。件数やテストケースの一覧は書かない
-   - **削除理由・「削除した」旨の注記は書かない**（履歴はgit logが保持する）
-   - 「このケースはUnitテストでカバーする」など、今の担保先の説明は根拠の列に書いてよい
+1. **When you add or remove tests**
+   - Bring the relevant rows of TEST_PLAN.md (target ID, test level, rationale) in line with the current tests. Do not write counts or lists of test cases
+   - **Do not write reasons for removal or notes that something "was removed"** (git log keeps the history)
+   - You may explain what covers it now in the rationale column, such as "this case is covered by a Unit test"
 
-2. **テストの実装方法を変更した場合**
-   - テストレベルが変わらなければ Spec は変えない（テストの書き方はテストファイルが持つ）
+2. **When you change how a test is implemented**
+   - If the test level does not change, do not change the Spec (the test file holds how the test is written)
 
-### 実装修正時の更新ルール
+### Update rules when changing implementation
 
-1. **実装方法を変更した場合**
-   - TECH_DESIGN.mdの該当する「主要な設計判断」「ロジック設計」セクションを**現在の方式のみ**に書き換える
-   - 「現在この方式を採用している理由」は書いてよい（設計根拠）。「以前の方式から変更した理由」は書かない（履歴）
+1. **When you change the implementation approach**
+   - Rewrite the relevant "Key design decisions" and "Logic design" sections of TECH_DESIGN.md to describe **only the current approach**
+   - You may write "the reason this approach is used now" (design rationale). Do not write "the reason for changing from the previous approach" (history)
 
-2. **UIを変更した場合**
-   - REQUIREMENTS.mdのユースケース（振る舞い＋受入基準）、画面仕様を**現在のUIのみ**を反映する形で書き換える
-   - TECH_DESIGN.mdの「画面項目定義」セクションを書き換える
-   - **E2Eテスト、Integrationテストの両方を確認・更新**
+2. **When you change the UI**
+   - Rewrite the use cases (behavior + acceptance criteria) and screen specifications in REQUIREMENTS.md so that they reflect **only the current UI**
+   - Rewrite the "Screen items" section of TECH_DESIGN.md
+   - **Check and update both the E2E tests and the Integration tests**
 
-### 更新チェックリスト
+### Update checklist
 
 ```
-□ 1. TEST_PLAN.mdの対象ID・テストレベル・根拠を確認・更新
-□ 2. TECH_DESIGN.mdの設計判断・ロジック設計を「現在の仕様のみ」に更新
-□ 3. 変更の経緯を書いた文が無いか、SKILL.md の Self-check で確認
-□ 4. REQUIREMENTS.mdのユースケース（振る舞い＋受入基準）、画面仕様を確認
-□ 5. E2Eテストが実装と整合しているか確認・更新
-□ 6. Integrationテストが実装と整合しているか確認・更新
+□ 1. Checked and updated the target IDs, test levels and rationale in TEST_PLAN.md
+□ 2. Updated the design decisions and logic design in TECH_DESIGN.md to "the current specification only"
+□ 3. Checked with the Self-check in SKILL.md that no sentence describes the history of changes
+□ 4. Checked the use cases (behavior + acceptance criteria) and screen specifications in REQUIREMENTS.md
+□ 5. Checked that the E2E tests are consistent with the implementation, and updated them
+□ 6. Checked that the Integration tests are consistent with the implementation, and updated them
 ```
 
-UI変更を行った場合は、E2EテストとIntegrationテストの**両方**を確認する（片方だけ直すと、もう片方が古い UI を前提に残るため）。
+When you change the UI, check **both** the E2E tests and the Integration tests (if you fix only one, the other keeps assuming the old UI).
 
 ---
 
-## 具体例
+## Examples
 
-### 例1: テストケースを除去した場合
+### Example 1: A test case was removed
 
-✅ **良い例**（TEST_PLAN.md に現在の担保先だけを書く）:
+✅ **Good example** (TEST_PLAN.md states only what covers it now):
 
 ```markdown
-| UC-signup-04 | メール形式の検証 | P1 | ❌ | ❌ | ✅ | HTML5 の検証が先に働くため、`signupSchema` の Unit で担保する |
+| UC-signup-04 | Email format validation | P1 | ❌ | ❌ | ✅ | HTML5 validation acts first, so this is covered by the Unit test of `signupSchema` |
 ```
 
-❌ **悪い例**（履歴・削除理由を書いている）:
+❌ **Bad example** (states history and the reason for removal):
 
 ```markdown
-~~UC-signup-04 の Integration~~ ← 削除
-**削除理由**: HTML5バリデーションが先に動くためテストできない
+~~Integration for UC-signup-04~~ ← Removed
+**Reason for removal**: Cannot be tested because HTML5 validation runs first
 ```
 
-### 例2: 実装方法を変更した場合
+### Example 2: The implementation approach was changed
 
-✅ **良い例**（現在の方式のみ記述）:
+✅ **Good example** (describes only the current approach):
 
 ```markdown
-### メール送信実装
+### Email sending
 
-リンク生成 API（例: `admin.generateLink()`）でリンクを生成し、メール送信サービス（例: Resend）経由でHTMLメールを送信する。
-HTMLテンプレートのカスタマイズ性を確保するため、認証サービス（例: Supabase Auth）の組み込みメール送信は使わない。
+Generate a link with the link generation API (e.g. `admin.generateLink()`) and send an HTML email through the email delivery service (e.g. Resend).
+To keep the HTML template customizable, the built-in email sending of the authentication service (e.g. Supabase Auth) is not used.
 ```
 
-❌ **悪い例**（変更前後を比較している）:
+❌ **Bad example** (compares before and after the change):
 
 ```markdown
-### メール送信実装
+### Email sending
 
-**変更前**: 認証サービス（例: Supabase Auth）の組み込みサインアップ API（例: `supabase.auth.signUp()`）経由でメール送信
-**変更後**: リンク生成 API（例: `admin.generateLink()`）+ メール送信サービス（例: Resend）経由でHTMLメール送信
-**変更理由**: テンプレートのカスタマイズ性
+**Before the change**: Send email through the built-in sign-up API (e.g. `supabase.auth.signUp()`) of the authentication service (e.g. Supabase Auth)
+**After the change**: Send HTML email through the link generation API (e.g. `admin.generateLink()`) + email delivery service (e.g. Resend)
+**Reason for the change**: Template customizability
 ```
 
-### 例3: issue や「今回」に言及した場合
+### Example 3: An issue or "this time" was mentioned
 
-✅ **良い例**（現在の仕様のみ記述）:
+✅ **Good example** (describes only the current specification):
 
 ```markdown
-## 機能要件
+## Functional requirements
 
-#### 新規ユーザー登録
+#### New user registration
 
 **Priority**: P0
 ```
 
-❌ **悪い例**（issue・今回への言及）:
+❌ **Bad example** (mentions an issue and this release):
 
 ```markdown
-## 機能要件
+## Functional requirements
 
-#### 新規ユーザー登録（issue #1234 で追加）
+#### New user registration (added in issue #1234)
 
-今回のリリースで対応する新規登録フロー。
+The new registration flow addressed in this release.
 ```
 
-## 要確認マーカーの例
+## "To confirm" marker examples
 
-構文と 3 つのルールは [SKILL.md「要確認マーカー」](../SKILL.md) を参照。
+For the syntax and the 3 rules, see [SKILL.md, "To confirm" marker](../SKILL.md).
 
-✅ 良い例（仮説とセット・章を保つ）:
+✅ Good example (paired with a hypothesis, chapter kept):
 
 ```markdown
-### 想定スケール
+### Expected scale
 
-初期は同時接続 100 程度を想定。
-**⚠️要確認**｜仮説: ローンチ後 3 ヶ月で MAU 1,000 規模／確認: 想定ユーザー数と成長見込み。
+Initially, about 100 concurrent connections are expected.
+**⚠️To confirm** | hypothesis: around 1,000 MAU 3 months after launch / confirm: the expected number of users and growth outlook.
 ```
 
-❌ 悪い例（仮説が無い・章を消す）:
+❌ Bad example (no hypothesis, chapter dropped):
 
 ```markdown
-### 想定スケール
+### Expected scale
 
-**⚠️要確認**   ← 仮説が無い。何を確認したいかも不明
+**⚠️To confirm**   ← No hypothesis. It is also unclear what to confirm
 ```

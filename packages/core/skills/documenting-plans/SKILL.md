@@ -1,221 +1,221 @@
 ---
 name: documenting-plans
 description: |-
-  PLAN ドキュメント（実装タスクリスト）の作成・管理ガイドライン。STDD 方法論において、セッションごとの実装計画を管理する。
+  Guidelines for creating and managing PLAN documents (implementation task lists). Manages the implementation plan of each session in the STDD methodology.
 when_to_use: |-
-  「PLAN」「タスクリスト」「実装計画」「セッション計画」「実装開始」「STDD実装」「機能実装」に関する作業のとき。
+  When working on a PLAN: "PLAN", "task list", "implementation plan", "session plan", "start implementation", "STDD implementation", "implement a feature", 「タスクリスト」「実装計画」「セッション計画」「実装開始」「STDD実装」「機能実装」.
 allowed-tools: Read, Write, Edit, Glob, Grep
 ---
 
-# PLAN ドキュメントの作成・管理
+# Creating and managing PLAN documents
 
-STDD（Spec and Test Driven Development）方法論において、セッションごとの実装タスクを管理するPLANドキュメントを作成・管理します。
+Create and manage PLAN documents, which hold the implementation tasks of each session in the STDD (Spec and Test Driven Development) methodology.
 
 ## Quick Start
 
-### PLANドキュメントとは
+### What a PLAN document is
 
-**当該セッションで行う実装のタスクを、実装可能な単位に分解したタスクリスト**
+**A task list that breaks the implementation work of the current session into implementable units**
 
-エージェントは実際の作業をこのタスクリストに従って進めます。
+The agent does the actual work by following this task list.
 
-### 目的
+### Purpose
 
-**SSoT（Single Source of Truth）としてのSpecドキュメントと、フローのドキュメントを明確に分けるため**
+**To clearly separate the Spec documents, which are the SSoT (Single Source of Truth), from flow documents**
 
-- Specドキュメント: 要件・仕様の SSoT（常に最新の状態を維持）
-- PLANドキュメント: 当該セッションの作業計画
+- Spec documents: the SSoT of requirements and specifications (always kept up to date)
+- PLAN documents: the work plan of the current session
 
-### テンプレート
+### Template
 
-詳細なテンプレートは [templates/plan.md](./templates/plan.md) を参照。
+For the detailed template, see [templates/plan.md](./templates/plan.md).
 
-## ドキュメント配置ルール
+## Document location rules
 
-配置先は `.stdd.config.yml` の `docs.layout.plan` のパステンプレートで決める。中立例:
+The location is set by the `docs.layout.plan` path template in `.stdd.config.yml`. Neutral example:
 
 ```
 docs/<app>/<feature-path>/plans/[yyyy-mm-dd].md
 ```
 
-`docs.layout.plan` は任意項目。設定が無いプロジェクトは PLAN を作らない体系なので、PLAN を作成しない。
+`docs.layout.plan` is optional. A project without this setting does not use PLANs, so do not create one.
 
-**例**:
+**Examples**:
 
 ```
 docs/<app.id>/projects/project-list/plans/2026-01-30.md
 docs/<app.id>/profile/skills/plans/2026-01-30.md
 ```
 
-## 作成タイミング
+## When to create
 
-### 新規機能を実装する場合（Specドキュメントを新規作成する場合）
+### Implementing a new feature (creating new Spec documents)
 
 ```
-1. REQUIREMENTS.md作成
+1. Create REQUIREMENTS.md
    ↓
-2. 技術設計とテスト計画を作成（`docs.lineup` の構成）
+2. Create the technical design and test plan (lineup set by `docs.lineup`)
    ↓
-3. ステークホルダー/アーキテクトレビュー
+3. Stakeholder / architect review
    ↓
-4. ★ PLANドキュメント作成
-   - タスクはテスト・実装のみになる
+4. ★ Create the PLAN document
+   - Tasks are tests and implementation only
    ↓
-5. テスト作成 → 実装
+5. Create tests → implement
    ↓
-6. レビュー
+6. Review
 ```
 
-### 既存機能に追加実装する場合（Specドキュメントが既に存在する場合）
+### Adding to an existing feature (Spec documents already exist)
 
 ```
-1. Specドキュメント更新（`revising-specs`）
+1. Update the Spec documents (`revising-specs`)
    ↓
-2. ★ PLANドキュメント作成
-   - タスクはテスト・実装のみになる
+2. ★ Create the PLAN document
+   - Tasks are tests and implementation only
    ↓
-3. テスト作成 → 実装
+3. Create tests → implement
    ↓
-4. レビュー
+4. Review
 ```
 
-## PLANドキュメントの構成
+## Structure of a PLAN document
 
-PLANドキュメントには以下のセクションを含める:
+Include the following sections in a PLAN document:
 
-### 1. 実装スコープ
+### 1. Implementation scope
 
-- REQUIREMENTS.md / TECH_DESIGN.md のどの範囲を実装するか
-- P0/P1/P2 のどれを対象とするか
+- Which part of REQUIREMENTS.md / TECH_DESIGN.md to implement
+- Which of P0/P1/P2 to target
 
-### 2. タスクリスト
+### 2. Task list
 
-テスト作成 → 実装の順序でタスクを分解:
+Break down tasks in the order test creation → implementation:
 
-1. **テスト作成（Red状態）**: Unit → Integration → E2E
-2. **実装（Green状態）**: テストに対応する実装
-3. **テスト実行・検証**
+1. **Create tests (Red)**: Unit → Integration → E2E
+2. **Implement (Green)**: the implementation corresponding to the tests
+3. **Run tests and verify**
 
-Spec の更新は PLAN の前に終える。セッション中に Spec の修正が必要になったら、先に Spec を直してから PLAN を合わせる。
+Finish Spec updates before the PLAN. If the Spec needs fixing during the session, fix the Spec first and then adjust the PLAN.
 
-### 3. ファイル構成
+### 3. File structure
 
-**目的**: 今回のセッションで作成・変更するファイルの一覧を明確にする
+**Purpose**: Make clear which files are created or changed in this session
 
-**凡例**:
+**Legend**:
 
-- `（新規）`: 新規作成するファイル
-- `（既存修正）`: 既存ファイルを修正
-- `（既存維持）`: 変更なし（参照のみ）
+- `(new)`: A file to create
+- `(modified)`: An existing file to modify
+- `(unchanged)`: No change (reference only)
 
-### 4. 実装詳細
+### 4. Implementation details
 
-各ファイルの実装方針を簡潔に記載:
+Describe the implementation approach of each file concisely:
 
-- ページコンポーネント: サーバー/クライアントコンポーネントの選択理由
-- Server Actions: 処理フローの概要
-- バリデーション: 主要なバリデーションルール
-- Domain層: Entity/Repository/Serviceの役割分担
+- Page components: why a server or client component was chosen
+- Server Actions: overview of the process flow
+- Validation: main validation rules
+- Domain layer: division of roles among Entity/Repository/Service
 
-**注意**: コード例は記載しない。詳細は実装ファイル自体を参照。
+**Note**: Do not include code examples. For details, refer to the implementation files themselves.
 
-### 5. 実装時の注意事項
+### 5. Implementation notes
 
-セッション中に把握した技術的な注意点を記録:
+Record the technical points to watch that you learned during the session:
 
-- 認証・セッションの制約
-- エラーハンドリングの方針
-- 外部サービスとの連携方法
+- Authentication and session constraints
+- Error handling approach
+- How external services are integrated
 
-**注意**: コード例は記載しない。詳細は実装ファイル自体を参照。
+**Note**: Do not include code examples. For details, refer to the implementation files themselves.
 
-### 6. 備考
+### 6. Remarks
 
-- セッション中に発生した課題や決定事項
-- 次回セッションへの引き継ぎ事項
+- Issues that came up and decisions made during the session
+- Items to hand over to the next session
 
-### 7. 既知の制限事項
+### 7. Known limitations
 
-- 現時点での制限
-- スコープ外の項目（REQUIREMENTS.mdの「Out of Scope」と連携）
+- Current limitations
+- Out-of-scope items (linked with "Out of scope" in REQUIREMENTS.md)
 
-## セッション開始時の確認事項
+## What to confirm at the start of a session
 
-**STDDにおいて、エージェントは毎セッションでPLANドキュメント作成前に以下を開発者に確認すること**:
+**In STDD, the agent confirms the following with the developer in every session before creating the PLAN document**:
 
-### 1. 実装スコープの確認
+### 1. Confirm the implementation scope
 
-- Specのうち一部を実装するのか、全部を実装するのか
-- 一部の場合、どの部分を今セッションで実装するのか
+- Whether to implement part of the Spec or all of it
+- If part, which part to implement in this session
 
-### 2. 確認の例
-
-```
-「REQUIREMENTS.mdを確認しました。今回のセッションでは以下のどの範囲を実装しますか？
-
-A) 全てのユースケース（P0〜P2）
-B) P0のCritical Pathsのみ
-C) 特定のユースケースのみ（指定してください）
-
-また、既存のPLANドキュメントがある場合は、そちらを継続しますか？」
-```
-
-### 3. この確認が必要な理由
-
-- 大きな機能は複数セッションに分割して実装することが多い
-- スコープを明確にすることで、PLANドキュメントの精度が上がる
-- 開発者との認識齟齬を防ぐ
-
-## タスク分解の原則
-
-**最初のタスク**: テスト戦略（TEST_PLAN.md など）に従ってテストを作成（Red状態）
-
-テスト作成の順序:
-
-1. **Unit testが必要** → Unit testを作成
-2. **Integration testが必要** → Integration testを作成
-3. **E2E testが必要** → E2E testを作成
-
-実装の順序:
-
-4. **Unit testに対応する実装**を作成
-5. **Integration testに対応する実装**を作成
-6. **E2E testに対応する実装**を作成
-
-## チェックリスト
-
-### PLANドキュメント作成時
+### 2. Example of the confirmation
 
 ```
-□ 開発者に実装スコープを確認した
-□ REQUIREMENTS.md と TECH_DESIGN.md を確認した
-□ 実装スコープを明記した
-□ ファイル構成を記載した（新規/既存修正/既存維持を区別）
-□ テスト作成タスクを優先的に配置した（Unit → Integration → E2E）
-□ 実装タスクを具体的に記載した
+"I have read REQUIREMENTS.md. Which of the following should I implement in this session?
+
+A) All use cases (P0 to P2)
+B) Only the P0 Critical Paths
+C) Only specific use cases (please specify)
+
+Also, if there is an existing PLAN document, should I continue with it?"
 ```
 
-### セッション終了時
+### 3. Why this confirmation is needed
+
+- Large features are often implemented over multiple sessions
+- A clear scope makes the PLAN document more accurate
+- It prevents misunderstandings with the developer
+
+## Principles of task breakdown
+
+**First task**: Create tests (Red) according to the test strategy (TEST_PLAN.md etc.)
+
+Order of test creation:
+
+1. **Unit tests are needed** → create the Unit tests
+2. **Integration tests are needed** → create the Integration tests
+3. **E2E tests are needed** → create the E2E tests
+
+Order of implementation:
+
+4. Create **the implementation for the Unit tests**
+5. Create **the implementation for the Integration tests**
+6. Create **the implementation for the E2E tests**
+
+## Checklist
+
+### When creating a PLAN document
 
 ```
-□ 完了したタスクにチェックを入れた
-□ 実装時の注意事項を記載した
-□ 未完了タスクがある場合、次回セッションへの引き継ぎ事項を備考に記載した
-□ 発生した課題や決定事項を備考に記載した
-□ 既知の制限事項を記載した（必要な場合）
+□ Confirmed the implementation scope with the developer
+□ Checked REQUIREMENTS.md and TECH_DESIGN.md
+□ Stated the implementation scope
+□ Wrote the file structure (distinguishing new/modified/unchanged)
+□ Placed test creation tasks first (Unit → Integration → E2E)
+□ Wrote concrete implementation tasks
+```
+
+### At the end of a session
+
+```
+□ Checked off the completed tasks
+□ Wrote the implementation notes
+□ If tasks remain, wrote the items to hand over to the next session in Remarks
+□ Wrote the issues that came up and the decisions made in Remarks
+□ Wrote the known limitations (if needed)
 ```
 
 ## When NOT to Use This Skill
 
-以下の場合はこのスキルを使用しない:
+Do not use this skill in the following cases:
 
-- **単純なバグ修正**: タスク分解が不要な場合
-- **ドキュメント修正のみ**: 実装を伴わない場合
-- **即時対応が必要な緊急修正**: 計画よりも実行を優先する場合
+- **Simple bug fixes**: when no task breakdown is needed
+- **Documentation fixes only**: when no implementation is involved
+- **Urgent fixes that need an immediate response**: when execution takes priority over planning
 
-## 参照ファイル
+## Reference files
 
-- [PLANドキュメントテンプレート](./templates/plan.md)
-- [STDD方法論ガイド](../../../packages/core/docs/stdd-methodology.md)
-- [要件定義書作成スキル](../documenting-requirements/SKILL.md)
-- [技術設計書作成スキル](../documenting-tech-specs/SKILL.md)
+- [PLAN document template](./templates/plan.md)
+- [STDD methodology guide](../../../packages/core/docs/stdd-methodology.md)
+- [Requirements document skill](../documenting-requirements/SKILL.md)
+- [Technical spec skill](../documenting-tech-specs/SKILL.md)

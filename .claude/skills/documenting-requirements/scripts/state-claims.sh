@@ -38,7 +38,7 @@ done
 CONFIG="$ROOT/.stdd.config.yml"
 
 # ---------------------------------------------------------------------------
-# .stdd.config.yml（外部依存なしのパーサ）
+# .stdd.config.yml (parser without external dependencies)
 # ---------------------------------------------------------------------------
 unquote() {
     local v="$1"
@@ -59,7 +59,7 @@ language() {
     v=$(unquote "$v")
     echo "${v:-ja}"
 }
-# docs.state_claims.<key> の一覧（[a, b] の形と、- a の形の両方）を 1 行 1 語で出す
+# Print the list in docs.state_claims.<key> (both the [a, b] form and the - a form), one word per line
 claims_list() {
     [ -f "$CONFIG" ] || return 0
     awk -v k="$1:" '
@@ -108,7 +108,7 @@ if [ -z "$WORDS" ]; then
     fi
 fi
 
-# 対象のファイル
+# Files to check
 collect() {
     local p pat
     if [ ${#PATHS[@]} -gt 0 ]; then
@@ -131,7 +131,7 @@ if [ -z "$FILES" ]; then
     exit 0
 fi
 
-# 正規表現の特殊文字を逃がして | でつなぐ
+# Escape regular expression special characters and join with |
 alt() { printf '%s\n' "$1" | sed '/^$/d; s/[][\.*^$+?(){}|/]/\\&/g' | paste -sd'|' -; }
 NOUN_RE=$(alt "$NOUNS")
 WORD_RE=$(alt "$WORDS")

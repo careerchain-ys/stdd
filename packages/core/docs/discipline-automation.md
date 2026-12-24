@@ -109,7 +109,7 @@ Codex が `.codex/hooks.json`（`scripts/build-adapters.mjs` が生成）で、`
   書き込みは宛先を問わず違反とし、シェルは読み取りの許可一覧に完全に一致する 1 コマンドだけを許す。連結・パイプ・リダイレクト・置換を
   含むものは違反とする。先頭のコマンド名だけで許可すると、連結や書き込み用のオプションで規律を抜けられるためである。
 - **フックで防げないもの**: 分離されたシェルから絶対パスで元の作業ツリーを書き換えること。統合のときにメインのセッションが、
-  起動の前後で `git status --porcelain` と HEAD が変わっていないことを確かめて検出する（`auto-implement` の phases.md「作業ツリーを分ける」）。
+  起動の前後で `git status --porcelain` と HEAD が変わっていないことを確かめて検出する（`auto-implement` の phases.md「Separate worktrees」）。
 
 名前を付けて起動した subagent や agent teams のメンバーでは、入力の `agent_type` に付けた名前が入ることがある。
 そのため、agent の名前に「-」と続けた名前（`code-reviewer-security` など）も reviewer として扱う。reviewer に名前を付けるときは
@@ -147,8 +147,8 @@ subagent を起動する側（メインのエージェント）が、作業す�
 | 配る agent に書き込みの道具を持たせない | テスト `test/agent-roles.test.mjs`（[`skill-and-agent.md`](skill-and-agent.md)） | — |
 | subagent は指定された作業ツリーで作業する | フック `worktree-lock-guard.sh` と宣言のスクリプト | 宣言するかどうかは起動する側の手順（`auto-implement` Step 4）に任せる |
 | Red / Green の確認ではテストの対象を絞る | フック `test-scope-guard.sh` | どのテストが対象かの選び方は技術スタックに依存する |
-| 確かめる量を決めておく（通ったテストを再実行しない・頼まれていない計測や比較をしない・範囲外の作業は一覧にして返す） | 文章のみ（`rules/stdd-spec-first.md`「確かめる量」と `auto-implement` の implementation.md §6）。全件の実行だけはフック `test-scope-guard.sh` | 再実行や計測が要るかは、変更の危険さによる判断を伴う |
-| reviewer の指摘は、現物で確かめてから従う | テストとコードの指摘は確信の段階の条件（`review-ledger.sh`）。それ以外は skill の手順（`auto-implement` の phases.md「依頼と判定」） | 要件や設計の指摘が当たっているかは判断を伴う |
+| 確かめる量を決めておく（通ったテストを再実行しない・頼まれていない計測や比較をしない・範囲外の作業は一覧にして返す） | 文章のみ（`rules/stdd-spec-first.md`「How much to verify」と `auto-implement` の implementation.md §6）。全件の実行だけはフック `test-scope-guard.sh` | 再実行や計測が要るかは、変更の危険さによる判断を伴う |
+| reviewer の指摘は、現物で確かめてから従う | テストとコードの指摘は確信の段階の条件（`review-ledger.sh`）。それ以外は skill の手順（`auto-implement` の phases.md「Requests and verdicts」） | 要件や設計の指摘が当たっているかは判断を伴う |
 | skill・agent の正本と生成物は一致している | `npm run check:adapters` | — |
 | 複数の agent に共通する規律は書き写さず、部品として差し込む | 生成器 `scripts/build-adapters.mjs`（参照が壊れていれば失敗）とテスト `node --test test/shared-parts.test.mjs`（書き写しの検出。`docs/config-driven-authoring.md` §10） | 1 文程度の言い回しの一致と、意図して文面を変えた箇所は追わない。部品にするかどうかは文面が揃っているかの判断を伴う |
 | skill・agent・rule の定義は文字数の上限と総量の基準値を超えない | `npm run check:harness-size`（`docs/config-driven-authoring.md` §7） | 基準値を上げるかどうかは判断を伴うので、理由を PR の本文に書く |

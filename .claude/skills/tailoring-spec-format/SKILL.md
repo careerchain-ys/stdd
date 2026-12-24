@@ -1,103 +1,103 @@
 ---
 name: tailoring-spec-format
 description: |-
-  このプロジェクト固有の spec フォーマット / ラインナップを策定し、テンプレートや設定へ反映する。STDD 導入（既存）・立ち上げ（新規）の初期フォーマット策定と、運用中のブラッシュアップの両方を担う。common spec と最初の feature spec を素材に、必須/任意の spec ファイル構成・固有セクション・docs.layout・Priority 基準・テスト層責務・命名を決め、決定を導入PLAN / 立ち上げPLANに記録してテンプレ/設定へ反映する。個別機能の spec 作成は documenting-requirements（要件）／ documenting-tech-specs（技術設計）を使う。
+  Decides this project's own spec format / lineup and applies it to the templates and configuration. Covers both the initial format decisions when introducing STDD (existing project) or bootstrapping (new project) and refinements during operation. Using the common spec and the first feature spec as material, it settles the required/optional spec files, project-specific sections, docs.layout, Priority criteria, test layer responsibilities and naming, records the decisions in the introduction PLAN / bootstrap PLAN, and applies them to the templates/configuration. To write the spec of an individual feature, use documenting-requirements (requirements) / documenting-tech-specs (technical design).
 when_to_use: |-
-  「specフォーマット策定」「テンプレ特化」「テーラリング」「spec構成を決める」「specフォーマットのブラッシュアップ」「STDDをプロジェクトに合わせる」に関する作業のとき。
+  When working on "deciding the spec format", "tailoring templates", "tailoring", "deciding the spec lineup", "refining the spec format", "adapting STDD to the project", 「specフォーマット策定」「テンプレ特化」「テーラリング」「spec構成を決める」「specフォーマットのブラッシュアップ」「STDDをプロジェクトに合わせる」.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
-# spec フォーマットのテーラリング
+# Tailoring the spec format
 
-STDD のテンプレートを**このプロジェクト固有**に仕立て直す（テーラリング）。
-STDD 導入（既存プロジェクト, step 3-4）・立ち上げ（新規プロジェクト, step 5）の **初期フォーマット策定** と、運用中の **ブラッシュアップ**（step 7）を担う。
+Rework the STDD templates to be **specific to this project** (tailoring).
+Covers the **initial format decisions** when introducing STDD (existing project, step 3-4) or bootstrapping (new project, step 5), and **refinements** during operation (step 7).
 
-> 導入/立ち上げフロー全体は [`guide-for-existing-project.md`](../../../packages/core/docs/guide-for-existing-project.md) / [`guide-for-new-project.md`](../../../packages/core/docs/guide-for-new-project.md)、
-> 駆動役は [`introducing-stdd`](../introducing-stdd/SKILL.md)（既存）/ [`starting-new-with-stdd`](../starting-new-with-stdd/SKILL.md)（新規）を参照。本スキルは単体でも呼べる。
+> For the whole introduction/bootstrap flow, see [`guide-for-existing-project.md`](../../../packages/core/docs/guide-for-existing-project.md) / [`guide-for-new-project.md`](../../../packages/core/docs/guide-for-new-project.md);
+> for the drivers, see [`introducing-stdd`](../introducing-stdd/SKILL.md) (existing) / [`starting-new-with-stdd`](../starting-new-with-stdd/SKILL.md) (new). This skill can also be called on its own.
 
-## 設計方針（重要）
+## Design policy (important)
 
-- **フォーマットの決定そのものは人間**（ビジネス・チーム判断）。本スキルはそれを**促し・記録し・反映する**手続きに徹する。
-- **agent オーケストレーションはしない**。エージェントがメインセッションで決定ポイントを 1 つずつ提示し、人間に決めてもらう。
-- 決定は **導入PLAN / 立ち上げPLAN の「フォーマット決定ログ」** に集約（SSOT）。spec 本体に経緯・履歴を書かない。
+- **The format decisions themselves belong to a human** (business and team judgment). This skill sticks to the procedure of **prompting, recording and applying** them.
+- **No agent orchestration**. The agent presents the decision points one at a time in the main session and has the human decide.
+- Decisions are collected in the **"Format decision log" of the introduction PLAN / bootstrap PLAN** (SSoT). Do not write background or history in the specs themselves.
 
-## 前提（素材）
+## Prerequisites (material)
 
-- **初期**: `docs/common/`（common spec）と最初の feature spec 1 つが既にある（既存導入なら reverse、新規立ち上げなら順行で作成）。
-- **ブラッシュアップ**: 既に複数の feature spec が運用されている。
+- **Initial**: `docs/common/` (common spec) and the first feature spec already exist (reverse-engineered for an existing-project introduction, written in forward order for a new-project bootstrap).
+- **Refinement**: multiple feature specs are already in operation.
 
 ---
 
-## 手順
+## Procedure
 
-### 1. 素材レビュー
+### 1. Review the material
 
-現状を把握する。
+Understand the current state.
 
 ```
-□ docs/common/REQUIREMENTS.md / ARCHITECTURE.md（common 階層の構成）
-□ 代表 feature spec（REQUIREMENTS.md / TECH_DESIGN.md / TEST_PLAN.md）の実物
-□ 現在の .stdd.config.yml（docs.layout / apps / commands）
-□ 利用中のテンプレ（`.claude/skills/documenting-requirements/templates/`・`.claude/skills/documenting-tech-specs/templates/` または プロジェクト側コピー）
-□ (step 7 のみ) 運用中の全 feature spec のばらつき・過不足
+□ docs/common/REQUIREMENTS.md / ARCHITECTURE.md (structure of the common level)
+□ The actual representative feature spec (REQUIREMENTS.md / TECH_DESIGN.md / TEST_PLAN.md)
+□ The current .stdd.config.yml (docs.layout / apps / commands)
+□ The templates in use (`.claude/skills/documenting-requirements/templates/`, `.claude/skills/documenting-tech-specs/templates/`, or copies on the project side)
+□ (step 7 only) Inconsistencies, excesses and gaps across all feature specs in operation
 ```
 
-### 2. 決定ポイントを 1 つずつ提示（★人間が決める）
+### 2. Present the decision points one at a time (★a human decides)
 
-各項目について **現状 → 選択肢 → 推奨** を提示し、ユーザーに決めてもらう。一度に押し付けない。
+For each item, present **current state → options → recommendation** and have the user decide. Do not push everything at once.
 
-| 決定ポイント | 論点 | 反映先 |
+| Decision point | Question | Where to apply |
 | ------------ | ---- | ------ |
-| **spec ファイル構成** | feature の技術 spec のラインナップ（`single`: TECH_DESIGN / TEST_PLAN ／ `layered`: API_DESIGN・SCREEN_DESIGN と層別のテスト設計・TEST_DESIGN。新規導入の既定は `layered`）・任意（wireframes）と common（技術 spec: TABLE_DEFINITION / API_SPEC / DESIGN）をどう組むか | `.stdd.config.yml` の `docs.lineup`・プロジェクトのテンプレ |
-| **common 固有セクション** | common ARCHITECTURE に足す横断トピック（認証・認可 / RLS・権限 / 通知 / 監査ログ 等） | `docs/common/ARCHITECTURE.md` |
-| **docs.layout パス規約** | 単一/複数アプリ、`feature_path` の切り方、common の置き場 | `.stdd.config.yml` の `docs.layout` |
-| **Priority 基準** | このプロジェクトでの P0/P1/P2 の具体定義（何を Critical とするか） | テンプレ注記 + 決定ログ |
-| **テスト層の責務分担** | E2E/Integration/Unit の線引き（既存テスト資産に合わせる） | TEST_PLAN テンプレのテスト戦略節 |
-| **命名・用語** | プロジェクト固有語彙（アクター名・ドメイン用語）、テンプレのプレースホルダ実値化 | テンプレ・common spec |
+| **Spec file lineup** | How to combine the lineup of feature technical specs (`single`: TECH_DESIGN / TEST_PLAN; `layered`: API_DESIGN, SCREEN_DESIGN, the per-layer test designs and TEST_DESIGN; the default for new installs is `layered`), optional files (wireframes) and common (technical specs: TABLE_DEFINITION / API_SPEC / DESIGN) | `docs.lineup` in `.stdd.config.yml`, the project's templates |
+| **Project-specific common sections** | Cross-cutting topics to add to common ARCHITECTURE (authentication and authorization / RLS and permissions / notifications / audit logs, etc.) | `docs/common/ARCHITECTURE.md` |
+| **docs.layout path convention** | Single/multiple apps, how to divide `feature_path`, where common lives | `docs.layout` in `.stdd.config.yml` |
+| **Priority criteria** | Concrete definitions of P0/P1/P2 in this project (what counts as Critical) | Template notes + decision log |
+| **Division of responsibility among test layers** | Where to draw the line between E2E/Integration/Unit (match the existing test assets) | Test strategy section of the TEST_PLAN template |
+| **Naming and terms** | Project-specific vocabulary (actor names, domain terms), replacing template placeholders with actual values | Templates, common spec |
 
-### 3. 決定を記録
+### 3. Record the decisions
 
-`docs/common/plans/` の PLAN（既存導入: `stdd-introduction.md` / 新規立ち上げ: `stdd-bootstrap.md`）の **「フォーマット決定ログ」** に各決定を追記する。
-PLAN が無い文脈（ブラッシュアップ単体実行など）では、プロジェクトの spec 規約ドキュメント（例: `docs/common/SPEC_CONVENTIONS.md`）に記録してよい。
+Append each decision to the **"Format decision log"** of the PLAN in `docs/common/plans/` (existing-project introduction: `stdd-introduction.md` / new-project bootstrap: `stdd-bootstrap.md`).
+Where there is no PLAN (e.g. running a refinement on its own), you may record them in the project's spec convention document (e.g. `docs/common/SPEC_CONVENTIONS.md`).
 
-### 4. テンプレ・設定へ反映（機械的）
+### 4. Apply to templates and configuration (mechanical)
 
-決定に従って、**プロジェクト側**の成果物を更新する（STDD core の `.claude/skills/*/templates/` 本体は壊さない）。
+Update the **project-side** artifacts according to the decisions (do not break the STDD core `.claude/skills/*/templates/` themselves).
 
 ```
-□ .stdd.config.yml の docs.lineup / docs.layout を更新（必要なら common_* を追加/変更）。章名・列名を変えるなら docs.structure、レスポンスコードの機能略号・共通コードを変えるなら response_codes に書く
-□ docs/common/ARCHITECTURE.md に固有セクションを追加
-□ プロジェクト側テンプレ（コピーを持つ場合）の不要セクション削除 / 固有セクション追加 / プレースホルダ実値化
-□ プロジェクト側テンプレを持たない場合は、決定ログに「次に作る feature spec へ適用する方針」として明記
+□ Update docs.lineup / docs.layout in .stdd.config.yml (add/change common_* if needed). To change chapter or column names, write them in docs.structure; to change the feature abbreviations or common codes of response codes, write them in response_codes
+□ Add the project-specific sections to docs/common/ARCHITECTURE.md
+□ In the project-side templates (if the project has copies): delete unneeded sections / add project-specific sections / replace placeholders with actual values
+□ If there are no project-side templates, state in the decision log that this is "the policy to apply to the next feature spec to be written"
 ```
 
-### 5. （step 7 のみ）既存 spec への影響を洗い出す
+### 5. (step 7 only) Identify the impact on existing specs
 
-フォーマットを変えた場合、運用中の feature spec に差分が出る。影響範囲を一覧化してユーザーに提示し、修正は別タスク（必要なら PLAN を切る）として扱う。一括自動修正はしない。
+Changing the format creates differences in the feature specs in operation. List the affected scope, present it to the user, and treat the fixes as a separate task (create a PLAN if needed). Do not fix everything automatically in bulk.
 
 ---
 
-## 守ること
+## Rules
 
-- **決定は人間**。skill は選択肢提示・記録・反映に徹する。
-- 一度に全項目を片付けず、**決定ポイントごとに合意**を取る。
-- **STDD core テンプレ（`.claude/skills/*/templates/`）を直接編集しない**。反映先はプロジェクト側。
-- 決定は決定ログに集約し、spec 本体に経緯・「変更前/後」を書かない（SSOT）。
+- **Decisions belong to a human**. The skill sticks to presenting options, recording and applying.
+- Do not settle all items at once; get **agreement on each decision point**.
+- **Do not edit the STDD core templates (`.claude/skills/*/templates/`) directly**. Apply changes on the project side.
+- Collect decisions in the decision log; do not write background or "before/after the change" in the specs themselves (SSoT).
 
 ---
 
 ## When NOT to Use This Skill
 
-- **個別機能の spec を書く**: `documenting-requirements`（要件）／ `documenting-tech-specs`（技術設計）を使う
-- **既存実装から spec を起こす**: `reverse-engineering-feature-spec` / `reverse-engineering-common-spec` を使う
-- **導入フロー全体を進める**: `introducing-stdd`（本スキルを step 3-4 / 7 で呼ぶ）
+- **Writing the spec of an individual feature**: use `documenting-requirements` (requirements) / `documenting-tech-specs` (technical design)
+- **Deriving specs from an existing implementation**: use `reverse-engineering-feature-spec` / `reverse-engineering-common-spec`
+- **Advancing the whole introduction flow**: `introducing-stdd` (it calls this skill at step 3-4 / 7)
 
 ---
 
-## 参照ファイル
+## Reference files
 
-- **導入ガイド（なぜ/判断基準）**: [guide-for-existing-project.md](../../../packages/core/docs/guide-for-existing-project.md) §step 3-4
-- **導入ドライバー**: [introducing-stdd skill](../introducing-stdd/SKILL.md)
-- **spec テンプレ**: `../documenting-requirements/templates/`（REQUIREMENTS: feature / common） / `../documenting-tech-specs/templates/`（TECH_DESIGN・TEST_PLAN、API_DESIGN・SCREEN_DESIGN と各テスト設計、common 技術階層） / `../documenting-plans/templates/`（PLAN）
-- **spec 作成スキル**: [documenting-requirements skill](../documenting-requirements/SKILL.md)（要件）／ [documenting-tech-specs skill](../documenting-tech-specs/SKILL.md)（技術設計）
-- **設定スキーマ**: `packages/core/schema/.stdd.config.schema.json`
+- **Introduction guide (why / decision criteria)**: [guide-for-existing-project.md](../../../packages/core/docs/guide-for-existing-project.md) §step 3-4
+- **Introduction driver**: [introducing-stdd skill](../introducing-stdd/SKILL.md)
+- **Spec templates**: `../documenting-requirements/templates/` (REQUIREMENTS: feature / common) / `../documenting-tech-specs/templates/` (TECH_DESIGN and TEST_PLAN; API_DESIGN, SCREEN_DESIGN and their test designs; common technical level) / `../documenting-plans/templates/` (PLAN)
+- **Spec writing skills**: [documenting-requirements skill](../documenting-requirements/SKILL.md) (requirements) / [documenting-tech-specs skill](../documenting-tech-specs/SKILL.md) (technical design)
+- **Configuration schema**: `packages/core/schema/.stdd.config.schema.json`

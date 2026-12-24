@@ -1,19 +1,19 @@
 {
   "_note": "skill / agent / rule の文字数の台帳。規約は docs/config-driven-authoring.md §7。減ったら --update-baseline、増やすと決めたら --accept-growth（理由を PR に書く）",
   "limits": {
-    "skill": 8000,
-    "skill-metadata": 500,
-    "agent": 6000,
-    "agent-description": 200,
-    "rule": 3000
+    "skill": 16000,
+    "skill-metadata": 1100,
+    "agent": 12000,
+    "agent-description": 400,
+    "rule": 6000
   },
   "over_limit": {},
   "totals": {
-    "skill": 112994,
-    "skill-metadata": 6942,
-    "agent": 24693,
-    "agent-description": 527,
-    "rule": 2510,
-    "all": 259371
+    "skill": 197595,
+    "skill-metadata": 15504,
+    "agent": 45759,
+    "agent-description": 1045,
+    "rule": 5346,
+    "all": 414762
   }
 }

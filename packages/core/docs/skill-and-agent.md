@@ -68,7 +68,7 @@ subagent はそれぞれ自分の文脈を使い、セッションの使用量�
 | QA | agent（`qa-engineer`） | 全件のテスト・監査・動作確認の長い出力を外で読み、要約だけを返す |
 | 工程の進行 | skill（`auto-implement`） | メインのセッションが skill を順に使って進める |
 
-- reviewer は、対象の変更があるときだけ起動する（条件は `auto-implement` の `references/phases.md`「reviewer の使い方」）。
+- reviewer は、対象の変更があるときだけ起動する（条件は `auto-implement` の `references/phases.md`「How to use reviewers」）。
 - reviewer には、対象のファイルと基準の Spec のパスを渡し、書いたときの判断の理由は渡さない。理由を渡すと、
   書いた側と同じ見方でしか確かめられなくなる。
 - 指摘は判断の材料であり、指示ではない。メインのセッションは現物と Spec で確かめ、当たらない指摘には従わず、根拠を示して

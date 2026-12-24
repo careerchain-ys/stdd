@@ -1,26 +1,26 @@
 ---
 name: create-pr
 description: |-
-  現在のブランチから主ブランチ（`.stdd.config.yml` の `project.primary_branch`）への Pull Request を作成する。差分情報の収集→変更内容の分析→PR description の自動生成→`gh pr create` 実行までを一括で行う。
+  Creates a Pull Request from the current branch to the primary branch (`project.primary_branch` in `.stdd.config.yml`). Does it all in one go: collects the diff, analyzes the changes, generates the PR description, and runs `gh pr create`.
 when_to_use: |-
-  「PR作成」「プルリクエスト」「pull request」「PR出して」「create PR」「マージリクエスト」など、ブランチを主ブランチにマージするための PR 作成依頼があったとき。
+  When the user asks to create a PR to merge a branch into the primary branch: "create PR", "pull request", "open a pull request", "merge request", 「PR作成」「プルリクエスト」「pull request」「PR出して」「create PR」「マージリクエスト」.
 allowed-tools: Bash, Read, Grep
 ---
 
-# Pull Request 作成
+# Create a Pull Request
 
-現在のブランチから主ブランチ（`.stdd.config.yml` の `project.primary_branch`）へのPRを作成する。差分を分析し、適切なtitle/descriptionを自動生成する。
+Create a PR from the current branch to the primary branch (`project.primary_branch` in `.stdd.config.yml`). Analyze the diff and generate a suitable title and description.
 
-以降のコマンド例では `<primary_branch>` を `.stdd.config.yml` の `project.primary_branch` の値に置き換えて実行する。
+In the commands below, replace `<primary_branch>` with the value of `project.primary_branch` in `.stdd.config.yml`.
 
-## 1. 差分情報の収集
+## 1. Collect the diff
 
 ```bash
-# <primary_branch> は .stdd.config.yml の project.primary_branch
+# <primary_branch> is project.primary_branch in .stdd.config.yml
 git fetch origin <primary_branch>
 ```
 
-以下を並列で実行:
+Run these in parallel:
 
 ```bash
 git log --oneline origin/<primary_branch>...HEAD
@@ -29,143 +29,143 @@ git diff origin/<primary_branch>...HEAD --stat
 git branch --show-current
 ```
 
-必要に応じて変更内容の詳細も確認:
+Check the details of the changes as needed:
 
 ```bash
 git diff origin/<primary_branch>...HEAD
 ```
 
-## 2. 変更内容の分析
+## 2. Analyze the changes
 
-1. **変更の種類を特定**: feat / fix / refactor / docs / test / style / perf / chore
-2. **影響範囲を特定**: `.stdd.config.yml` の各 `apps[].id` と、アプリの外で変更があった領域（DB・E2E・docs など、実在するもの）
-3. **主要な変更点を抽出**: 新規ファイル、削除ファイル、大幅変更ファイル
+1. **Identify the type of change**: feat / fix / refactor / docs / test / style / perf / chore
+2. **Identify the affected scope**: each `apps[].id` in `.stdd.config.yml`, and the areas outside the apps that changed (DB, E2E, docs, etc.; only those that exist)
+3. **Extract the main changes**: new files, deleted files, heavily changed files
 
-## 3. Issue情報の確認
+## 3. Check the issue information
 
-引数やコミットメッセージからissue番号（`#123`形式）を検出した場合:
+If you find an issue number (in the form `#123`) in the arguments or commit messages:
 
-- PR descriptionの末尾に `Closes #123` を追記してissueを自動クローズする
-- 複数ある場合は `Closes #123, Closes #456` のように列挙する
-- **`Closes` を付けるのは、この PR が実際に解決・反映する issue だけ**。`recording-dev-feedback` がこの作業中に起票した issue（備考に並べる番号）には付けない（この PR では反映されないので、マージで閉じてはいけない）
+- Add `Closes #123` at the end of the PR description so that the issue is closed automatically
+- If there are several, list them as `Closes #123, Closes #456`
+- **Put `Closes` only on issues that this PR actually resolves or addresses.** Do not put it on issues that `recording-dev-feedback` filed during this work (the numbers listed in Notes): this PR does not address them, so the merge should not close them
 
-## 4. PRの作成
+## 4. Create the PR
 
-`gh pr create` を使ってPRを作成する。**作る前に、PR 前レビューのゲートを通す**（`reviewing-changes` skill §6）。
+Create the PR with `gh pr create`. **Before creating it, pass the pre-PR review gate** (`reviewing-changes` skill §6).
 
 ```bash
-# <reviewing-changes> は reviewing-changes skill のディレクトリ
+# <reviewing-changes> is the directory of the reviewing-changes skill
 bash <reviewing-changes>/scripts/review-ledger.sh gate
 ```
 
-- 不合格なら、表示された対処（台帳の更新か、レビューのラウンド）を済ませてから作る。フック `review-gate.sh` も
-  `gh pr create` の直前に同じゲートを呼ぶ（強さは `.stdd.config.yml` の `workflow.enforce_review_gate`）。
-- レビューの要らない PR（誤字の修正だけなど）は、`STDD_REVIEW_GATE_SKIP_REASON="<理由>"` を `gh pr create` の前に置く。
-  §5 では同じ理由の区分を `--exempt` で申告する。
-- 合格したら、`review-ledger.sh summary` の出力を備考に貼る。
+- If it fails, complete the action it shows (update the ledger, or run a review round) before creating the PR. The hook `review-gate.sh` also
+  calls the same gate right before `gh pr create` (its strength is `workflow.enforce_review_gate` in `.stdd.config.yml`).
+- For a PR that needs no review (only typo fixes, for example), put `STDD_REVIEW_GATE_SKIP_REASON="<reason>"` before `gh pr create`.
+  In §5, declare the matching kind of reason with `--exempt`.
+- If it passes, paste the output of `review-ledger.sh summary` into Notes.
 
-### タイトル
+### Title
 
-- 70文字以内
-- 変更の種類をprefixに付ける（例: `feat: ユーザー一覧のフィルター機能を追加`）
+- 70 characters or fewer
+- Prefix it with the type of change (e.g. `feat: add filters to the user list`)
 
-### Description テンプレート
+### Description template
 
-緊急モードのブランチ（`choosing-work-mode` で宣言したもの。`work-mode.sh status` で確かめられる）では、本文の**冒頭**に
-「## 緊急モード」（英語では「## Emergency mode」）の節を置く。§5 の `pr-telemetry.sh` がこの見出しを確かめる。通常モードでは節ごと削除する。
+On an emergency mode branch (one declared with `choosing-work-mode`; check with `work-mode.sh status`), put a
+`## Emergency mode` section (`## 緊急モード` in Japanese documents) at the **top** of the body. `pr-telemetry.sh` in §5 checks for this heading. In normal mode, delete the whole section.
 
 ```markdown
-## 緊急モード
+## Emergency mode
 
-- 理由: [work-mode.sh status に出る宣言の理由]
-- 省いた工程: [例: コードレビュー、Spec の reviewer、Red の確認]
-- 不合格のまま残した検査: [例: commands.test の失敗 2 件、トレーサビリティ監査の抜け漏れ。無ければ「なし」]
-- 後追いが要るもの: [未レビューの範囲、不合格の解消、Figma の更新など]
+- Reason: [the reason for the declaration shown by work-mode.sh status]
+- Skipped phases: [e.g. code review, Spec reviewers, confirming Red]
+- Checks left failing: [e.g. 2 failures in commands.test, gaps in the traceability audit. "None" if there are none]
+- Needs follow-up: [unreviewed scope, fixing the failures, the Figma update, etc.]
 
-## 概要
+## Overview
 
-[変更の目的・背景を1-2文で説明]
+[Explain the purpose and background of the change in 1-2 sentences]
 
-## 変更内容
+## Changes
 
-- [変更点1]
-- [変更点2]
-- [変更点3]
+- [Change 1]
+- [Change 2]
+- [Change 3]
 
-## 影響範囲
+## Affected scope
 
-- [ ] <apps[].id>   <!-- .stdd.config.yml の apps[] を読み、apps[] の数だけ列挙する -->
-- [ ] <アプリの外の領域>   <!-- DB・E2E・docs など、実在するものだけを列挙する -->
+- [ ] <apps[].id>   <!-- Read apps[] in .stdd.config.yml and list one line per entry -->
+- [ ] <area outside the apps>   <!-- List only those that exist, such as DB, E2E, docs -->
 
-## 確認手順
+## How to check
 
-1. [確認手順1]
-2. [確認手順2]
+1. [Step 1]
+2. [Step 2]
 
-## 備考
+## Notes
 
-[レビュアーへの補足事項があれば記載]
-[recording-dev-feedback の triage が出力した「開発フィードバック: …」の 1 行（棚卸しをした場合）]
-[PR 前レビューの review-ledger.sh summary の出力（レビューをした場合）]
-[どちらもなければセクションごと削除]
+[Supplementary information for reviewers, if any]
+[The "Development feedback: ..." ("開発フィードバック: …") line printed by triage of recording-dev-feedback (if stocktaking was done)]
+[The output of review-ledger.sh summary for the pre-PR review (if a review was done)]
+[Delete the whole section if there are none of these]
 
-Closes #[issue番号]
+Closes #[issue number]
 ```
 
-### 作成コマンド
+### Create command
 
-bodyは一時ファイル経由で渡す（ヒアドキュメントは避ける）:
+Pass the body through a temporary file (avoid heredocs):
 
 ```bash
-# <primary_branch> は .stdd.config.yml の project.primary_branch
-# 本文はこのセッション専用の一時ファイルに書く（固定のパスだと、並行するセッションの本文と混ざる）
-gh pr create --base <primary_branch> --title "タイトル" --body-file <本文のファイル>
+# <primary_branch> is project.primary_branch in .stdd.config.yml
+# Write the body to a temporary file used only by this session (a fixed path gets mixed up with the body of a parallel session)
+gh pr create --base <primary_branch> --title "Title" --body-file <body file>
 ```
 
-## 5. 工程テレメトリを投稿する
+## 5. Post process telemetry
 
-**PR を作成した直後に、工程テレメトリを PR コメントとして投稿する。** レビューを省いた PR でも投稿する
-（投稿されない PR が偏ると、集計の結論が歪む）。`.stdd.config.yml` の `telemetry.enabled` が `false` なら省く。
-仕組みと項目の意味は `packages/core/docs/feedback-loop.md` を参照。
+**Right after creating the PR, post process telemetry as a PR comment.** Post it for PRs whose review was skipped too
+(if the PRs without it are skewed, the conclusions of the aggregation are distorted). Skip this if `telemetry.enabled` in `.stdd.config.yml` is `false`.
+For how it works and what the fields mean, see `packages/core/docs/feedback-loop.md`.
 
-同梱の `scripts/pr-telemetry.sh`（この skill のディレクトリからの相対パス）を使う。手で書かない。
+Use the bundled `scripts/pr-telemetry.sh` (path relative to the directory of this skill). Do not write it by hand.
 
 ```bash
-# レビューを通した PR（工程の記録 mark review start/end があれば回数は自動で数える）
+# A PR that went through review (if there are phase records from mark review start/end, rounds are counted automatically)
 bash <skill_dir>/scripts/pr-telemetry.sh post
 
-# 記録は無いが、レビューを N 回行った PR
+# A PR that has no records but was reviewed N times
 bash <skill_dir>/scripts/pr-telemetry.sh post --review-rounds <N>
 
-# レビューをしなかった PR は理由の区分を申告する
+# For a PR that was not reviewed, declare the kind of reason
 #   typo_format_only / link_fix_only / regenerate_only / user_waived
-bash <skill_dir>/scripts/pr-telemetry.sh post --exempt <区分>
+bash <skill_dir>/scripts/pr-telemetry.sh post --exempt <kind>
 
-# 緊急モードのブランチは、レビューをしたかどうかに関わらずこの区分で投稿する（回数はそのまま記録される）
+# On an emergency mode branch, post with this kind whether or not it was reviewed (the number of rounds is recorded as is)
 bash <skill_dir>/scripts/pr-telemetry.sh post --exempt emergency
 ```
 
-- 緊急モードのブランチで `--exempt emergency` を付けないと `post` は止まる。宣言していないブランチでは使えない。
-  `--exempt emergency` のときは、PR 本文にこの節が無いと止まる。
+- On an emergency mode branch, `post` stops without `--exempt emergency`. That kind cannot be used on a branch without a declaration.
+  With `--exempt emergency`, it stops if the PR body does not have the emergency mode section.
 
-- `post` は投稿のあとに PR を読み直し、head の SHA と一致する記録が載っているかを確かめる（`verify`）。
-  **ここで失敗したら PR 作成は完了していない**。原因（未 push、投稿の失敗）を直してから再実行する。
-- レビューの記録も免除の申告も無いと `post` は止まる。どちらかを明示する。
-- PR 前レビューの台帳（`reviewing-changes`）があれば、ラウンド数・指摘の処置の内訳・独立性・実行で確かめられなかった指摘の件数も
-  自動で記録に入る。
-- フィードバックの棚卸し（`recording-dev-feedback`）の記録が無いと警告が出る。棚卸しをしていなければ、ここで行ってから投稿し直す。
-- PR を作ったあとにコミットを積んだり、追加のレビューをしたりしたら、もう一度 `post` する（追記のみ。前のコメントは消さない）。
-- 免除の出典（誰の指示か）はコメントに入れない。必要なら PR の本文に書く。
+- After posting, `post` reads the PR back and checks that it has a record matching the head SHA (`verify`).
+  **If this fails, PR creation is not complete.** Fix the cause (not pushed, failed to post) and rerun.
+- `post` stops if there is neither a review record nor an exemption. State one of them explicitly.
+- If there is a pre-PR review ledger (`reviewing-changes`), the number of rounds, the breakdown of finding dispositions, independence, and the number of findings that could not be verified by running
+  are also recorded automatically.
+- It warns if there is no record of feedback stocktaking (`recording-dev-feedback`). If you have not done the stocktaking, do it here and post again.
+- If you add commits or do another review after creating the PR, `post` again (append only; do not delete earlier comments).
+- Do not put the source of the exemption (who instructed it) in the comment. Write it in the PR body if needed.
 
-## 6. 完了
+## 6. Finish
 
-作成したPRのURLを表示する。
+Show the URL of the PR you created.
 
-## 注意事項
+## Notes
 
-- 「何が変わったか」「なぜ変わったか」を `project.language` の言語で端的に記述する
-- 技術的な詳細より変更の目的を重視する
-- 影響範囲のチェックボックスは該当するもののみチェックを入れる
-- 確認手順には実際にレビュアーが確認すべき操作を具体的に記載する
-- 機密情報（APIキー、パスワードなど）が含まれていないか確認する
-- リモートにpushされていない場合は先にpushする
+- State concisely what changed and why, in the language of `project.language`
+- Put the purpose of the change before technical details
+- Check only the boxes that apply in the affected scope
+- In the steps to check, write the specific operations a reviewer should actually perform
+- Check that no confidential information (API keys, passwords, etc.) is included
+- If the branch has not been pushed to the remote, push it first

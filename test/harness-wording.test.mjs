@@ -15,11 +15,12 @@ const SCANNED_DIRS = [...["skills", "agents", "rules"].map((d) => path.join(core
 const SCANNED_FILES = [path.join(repoRoot, "AGENTS.md")];
 const SCANNED_EXT = new Set([".md", ".html"]);
 
-const BOOSTER = /必ず|絶対に|厳守|最重要|\*\*(⚠️\s*)?重要|\b(IMPORTANT|CRITICAL|MUST)\b/;
+const BOOSTER = /必ず|絶対に|厳守|最重要|\*\*(⚠️\s*)?重要|\*\*important\b|\b(IMPORTANT|CRITICAL|MUST|ALWAYS|NEVER)\b|\b(absolutely|under no circumstances|at all costs|(make|be) sure to|extremely important|most important)\b/;
 
 /** 1 行から強調の言葉を探す。語そのものに触れる「」とコード（`）の中は数えない。 */
 export function findBooster(line) {
-  const visible = line.replace(/「[^」]*」/g, "").replace(/`[^`]*`/g, "");
+  // EARS の `[ALWAYS]` は受入基準の書式なので数えない
+  const visible = line.replace(/「[^」]*」/g, "").replace(/"[^"]*"/g, "").replace(/`[^`]*`/g, "").replace(/\[ALWAYS\]/g, "");
   const m = BOOSTER.exec(visible);
   return m ? m[0] : null;
 }
@@ -40,9 +41,13 @@ test("findBooster: 強調の言葉を見つけ、言及は数えない", () => {
   assert.equal(findBooster("**⚠️ 重要**: 以下を守る"), "**⚠️ 重要");
   assert.equal(findBooster("## 最重要原則"), "最重要");
   assert.equal(findBooster("IMPORTANT: read this"), "IMPORTANT");
+  assert.equal(findBooster("NEVER edit the file"), "NEVER");
+  assert.equal(findBooster("Be careful and make sure to run it"), "make sure to");
   // 通す例: 語そのものへの言及、強調でない「重要」
   assert.equal(findBooster("「必ず」「注意して」のような強調の言葉を足さない"), null);
   assert.equal(findBooster("`MUST` は使わない"), null);
+  assert.equal(findBooster("[ALWAYS] The system shall log in UTC"), null);
+  assert.equal(findBooster("Do not add words such as \"make sure to\""), null);
   assert.equal(findBooster("重要な変更はリリースノートに書く"), null);
 });
 

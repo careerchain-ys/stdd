@@ -1,26 +1,26 @@
 #!/bin/bash
-# UserPromptSubmit Hook: ユーザーが「緊急モード」（英語では emergency mode）と明示したことを記録する。
+# UserPromptSubmit Hook: records that the user explicitly said "緊急モード" ("emergency mode" in English).
 #
-# 緊急モードはユーザーが選んだときだけ入る作業モード（skill choosing-work-mode）。宣言する
-# work-mode.sh declare は、このフックが残した「ユーザーの申し出」の記録が無いと宣言しない。
-# エージェントの発言やツールの出力ではこのフックは動かないので、AI が自分の判断で緊急モードに
-# 切り替えることを仕組みの側でも防ぐ。
+# Emergency mode is a work mode entered only when the user chooses it (skill choosing-work-mode). work-mode.sh declare,
+# which declares it, does not declare without the record of the user's request left by this hook.
+# This hook does not run on agent messages or tool output, so the mechanism itself also prevents the AI from
+# switching to emergency mode on its own judgment.
 #
-# 記録の置き場は作業ツリーの外（git の共通ディレクトリ配下の stdd-work-mode/request）。
-# 形式は 1 行 1 項目の key=value（requested_at=<epoch> / request=<発言の抜粋>）。
-# 読む側は packages/core/skills/choosing-work-mode/scripts/work-mode.sh。
+# The record lives outside the worktree (stdd-work-mode/request under the git common directory).
+# The format is one key=value per line (requested_at=<epoch> / request=<excerpt of the message>).
+# It is read by packages/core/skills/choosing-work-mode/scripts/work-mode.sh.
 #
-# 発言に「緊急モード」も emergency mode（大文字小文字は区別しない）も無ければ何もしない。記録を残したときは、skill に従うよう短い文脈を出力する
-# （UserPromptSubmit の標準出力は、Claude Code と Codex のどちらでもエージェントへの文脈として渡る）。
+# If the message contains neither "緊急モード" nor "emergency mode" (case-insensitive), it does nothing. When it leaves a record, it prints a short
+# context that says to follow the skill (in both Claude Code and Codex, the standard output of UserPromptSubmit is passed to the agent as context).
 #
-# .stdd.config.yml の emergency_mode.enabled が false なら何もしない。設定が無くても既定（有効）で動く。
-# 依存: bash 3.2 以上、git。jq があれば発言の本文だけを読み、無ければ入力全体から探す。
-# 失敗しても発言の送信は止めない（常に exit 0）。
+# If emergency_mode.enabled in .stdd.config.yml is false, it does nothing. Without a config it runs with the default (enabled).
+# Requires: bash 3.2 or later, git. With jq it reads only the message text; without it, it searches the whole input.
+# A failure does not stop the message from being sent (always exit 0).
 
 KEYWORD="緊急モード"
-# JSON で \uXXXX にエスケープされた場合の表記（緊急モード）
-# 英語の言い方。設定のキー（emergency_mode）や別の語の一部は申し出として扱わない
+# The English wording. The config key (emergency_mode) and parts of other words are not treated as a request
 KEYWORD_EN='(^|[^[:alnum:]_])emergency[ -]mode([^[:alnum:]_]|$)'
+# The Japanese keyword as escaped with \uXXXX in JSON
 KEYWORD_ESCAPED='\\u7dca\\u6025\\u30e2\\u30fc\\u30c9'
 
 input=$(cat)
@@ -51,7 +51,7 @@ common=$(cd "$ROOT_DIR" && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>
 dir="$common/stdd-work-mode"
 mkdir -p "$dir" 2>/dev/null || exit 0
 
-# 抜粋は 1 行に畳み、400 バイトで切る（切れた多バイト文字は iconv があれば取り除く）
+# Collapse the excerpt into one line and cut it at 400 bytes (a multibyte character cut in the middle is removed if iconv is available)
 excerpt=$(printf '%s' "$prompt" | tr '\r\n\t' '   ' | sed 's/  */ /g; s/^ //; s/ $//' | head -c 400)
 if command -v iconv >/dev/null 2>&1; then
     excerpt=$(printf '%s' "$excerpt" | iconv -c -f UTF-8 -t UTF-8 2>/dev/null || printf '%s' "$excerpt")

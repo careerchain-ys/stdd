@@ -62,7 +62,7 @@ if [ -z "$ROOT" ]; then
 fi
 CONFIG="$ROOT/.stdd.config.yml"
 
-# トップレベルのブロック内の leaf キーの値（外部依存なしのパーサ）
+# Value of a leaf key in a top-level block (parser without external dependencies)
 cfg() {
     local v
     [ -f "$CONFIG" ] || { printf '%s' "$3"; return; }
@@ -109,15 +109,15 @@ cmd_mark() {
     local step="${1:-}" edge="${2:-}" f
     case " $STEPS " in *" $step "*) ;; *) die "mark: step is one of $STEPS: '$step'" ;; esac
     case "$edge" in start|end) ;; *) die "mark: specify start or end" ;; esac
-    # 記録できなくても作業は止めない
+    # Failing to record does not stop the work
     f=$(events_file) || { warn "cannot determine where to record, so nothing is recorded (outside a git worktree, or detached HEAD)"; exit 0; }
     printf '%s\t%s\t%s\n' "$(now_epoch)" "$edge" "$step" >> "$f"
 }
 
 json_str() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
 
-# 記録から工程別の分（完了した start/end の組の合計）と、レビューの回数（完了した review の組の数）を出す
-#   出力: steps_json<TAB>review_rounds<TAB>first_epoch<TAB>feedback_json
+# From the records, print minutes by step (sum of completed start/end pairs) and the number of reviews (completed review pairs)
+#   Output: steps_json<TAB>review_rounds<TAB>first_epoch<TAB>feedback_json
 summarize_events() {
     local f="$1"
     awk -F'\t' -v steps="$STEPS" '
@@ -164,7 +164,7 @@ EOF
 $(summarize_events "$f")
 EOF
     fi
-    # PR 前レビューの台帳（reviewing-changes）の集計。ラウンド数は工程の記録と台帳の多いほう
+    # Totals from the pre-PR review ledger (reviewing-changes). The number of rounds is the larger of the step records and the ledger
     local ledger="null" lr
     if [ -f "$REVIEW_LEDGER" ]; then
         ledger=$(bash "$REVIEW_LEDGER" --root "$ROOT" summary --json 2>/dev/null) || ledger="null"
@@ -192,7 +192,7 @@ EOF
         exit 1
     fi
 
-    # 所要の起点: 最初の記録と、ブランチの最初のコミットの早いほう
+    # Start of the lead time: the earlier of the first record and the first commit of the branch
     local start="$first" c mb
     mb=$(git -C "$ROOT" merge-base HEAD "origin/$base" 2>/dev/null || true)
     if [ -n "$mb" ]; then
@@ -205,7 +205,7 @@ EOF
     local exempt_json="null"
     [ -n "$exempt" ] && exempt_json=$(json_str "$exempt")
 
-    # 台帳が無ければ findings / independent / unconfirmed は null（0 とは区別する）
+    # Without a ledger, findings / independent / unconfirmed are null (distinct from 0)
     local findings="null" independent="null" unconfirmed="null"
     if [ "$ledger" != "null" ]; then
         findings=$(printf '%s' "$ledger" | sed -n 's/.*"findings":\({[^}]*}\).*/\1/p')
@@ -231,8 +231,8 @@ comment_body() {
     echo '```'
 }
 
-# head の SHA と一致する payload の数と、そのうち feedback を持つ数（緊急モードの PR は棚卸しをしないので数に含める）
-#   出力: matched<TAB>with_feedback
+# Number of payloads matching the head SHA, and how many of them have feedback (emergency mode PRs skip the triage, so they are counted too)
+#   Output: matched<TAB>with_feedback
 count_payloads() {
     gh pr view --json headRefOid,comments --jq '
         .headRefOid as $h

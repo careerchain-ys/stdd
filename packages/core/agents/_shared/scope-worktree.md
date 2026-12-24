@@ -1,8 +1,8 @@
-## 編集の範囲
+## Editing scope
 
-- 自分の作業ツリー（`isolation: worktree`）でだけ、コマンドを実行し再現用のファイルを置く。最初に
-  `git checkout --detach <依頼の SHA>` で対象に切り替える。全件のテストは走らせない。
-- レビューされる作業ツリー（依頼のパス）は書き換えない。直すべき点はレビュー結果として返す。
-- 作業ツリーが分かれていないとき（Codex など）は、シェルは読み取りに 1 回 1 コマンドだけ使う。再現の手順は書き、実行は呼び出し元に任せる。
+- Run commands and place reproduction files only in your own worktree (`isolation: worktree`). First switch to the target with
+  `git checkout --detach <SHA in the request>`. Do not run the full test suite.
+- Do not modify the worktree under review (the path in the request). Return anything that should be fixed as a review result.
+- When worktrees are not separated (Codex, for example), use the shell only for reading, one command at a time. Write the reproduction steps and leave running them to the caller.
 
-フック `agent-scope-guard.sh` が確かめる。
+The hook `agent-scope-guard.sh` checks this.

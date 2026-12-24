@@ -1,35 +1,35 @@
 #!/bin/bash
-# PreToolUse Hook: git push 実行前にテスト・ビルドを実行
-# いずれかが失敗した場合、push を中止する。
+# PreToolUse Hook: runs tests and builds before git push.
+# If any of them fails, the push is stopped.
 #
-# このフックは下流プロジェクト固有の値をハードコードせず、リポジトリルートの
-# .stdd.config.yml を実行時に読み取って動作する（設定駆動）。
-#   - apps[].path            : 検査対象アプリのディレクトリ
-#   - commands.test          : 各アプリで実行するテストコマンド（必須）
-#   - commands.build         : 各アプリで実行するビルドコマンド（任意）
-#   - project.primary_branch : upstream 未設定時の比較先ブランチ
+# This hook hardcodes no project-specific values. It reads .stdd.config.yml at the repository root
+# at run time (config-driven).
+#   - apps[].path            : directories of the apps to check
+#   - commands.test          : test command run in each app (required)
+#   - commands.build         : build command run in each app (optional)
+#   - project.primary_branch : branch to compare with when no upstream is set
 #
-# 緊急モードのブランチ（skill choosing-work-mode で宣言したもの）では、テスト・ビルド・
-# トレーサビリティ監査を実行したうえで、失敗しても push を止めずに警告だけを出す。
-# 宣言の確認は choosing-work-mode/scripts/work-mode.sh active に任せる。
+# On a branch in emergency mode (declared with the skill choosing-work-mode), it still runs the tests, the build,
+# and the traceability audit, but a failure only prints a warning and does not stop the push.
+# Checking the declaration is left to choosing-work-mode/scripts/work-mode.sh active.
 #
-# 設定が無い / 必須キーが欠ける場合は push をブロックせずスキップする。
-# 詳細な記述規約は docs/config-driven-authoring.md を参照。
+# If there is no config or a required key is missing, it skips without blocking the push.
+# See docs/config-driven-authoring.md for the detailed conventions.
 
 hook_input=$(cat)
 command=$(echo "$hook_input" | jq -r '.tool_input.command // empty')
 
-# git push コマンドかどうかを判定
+# Check whether this is a git push command
 if ! echo "$command" | grep -qE "git push"; then
     exit 0
 fi
 
-# --no-verify オプションが付いている場合はスキップ
+# Skip if the --no-verify option is given
 if echo "$command" | grep -qE "\-\-no-verify"; then
     exit 0
 fi
 
-# プロジェクトルートディレクトリを取得
+# Get the project root directory
 ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 CONFIG="$ROOT_DIR/.stdd.config.yml"
 
@@ -38,9 +38,9 @@ if [ ! -f "$CONFIG" ]; then
     exit 0
 fi
 
-# --- .stdd.config.yml パーサ（外部依存なし） ---
+# --- .stdd.config.yml parser (no external dependencies) ---
 
-# 指定セクション直下のスカラー値を取得: $1=section, $2=key
+# Get a scalar value directly under a section: $1=section, $2=key
 yaml_scalar() {
     awk -v sec="$1:" -v k="$2:" '
         /^[^[:space:]]/ { insec = ($1 == sec) }
@@ -52,7 +52,7 @@ yaml_scalar() {
     ' "$CONFIG"
 }
 
-# apps[] の path を 1 行ずつ取得
+# Print each path in apps[], one per line
 yaml_apps_paths() {
     awk '
         /^[^[:space:]]/ { inapps = ($1 == "apps:") }
@@ -63,7 +63,7 @@ yaml_apps_paths() {
     ' "$CONFIG"
 }
 
-# 前後のクォートを除去
+# Remove surrounding quotes
 strip_quotes() {
     local v="$1"
     v="${v%\"}"; v="${v#\"}"
@@ -76,7 +76,7 @@ PRIMARY_BRANCH=${PRIMARY_BRANCH:-main}
 TEST_CMD=$(strip_quotes "$(yaml_scalar commands test)")
 BUILD_CMD=$(strip_quotes "$(yaml_scalar commands build)")
 
-# --- 作業モード（緊急モードなら品質ゲートを警告にとどめる） ---
+# --- Work mode (in emergency mode, the quality gates only warn) ---
 WORK_MODE="$ROOT_DIR/.claude/skills/choosing-work-mode/scripts/work-mode.sh"
 EMERGENCY=0
 if [ -f "$WORK_MODE" ] && bash "$WORK_MODE" --root "$ROOT_DIR" active >/dev/null 2>&1; then
@@ -84,11 +84,11 @@ if [ -f "$WORK_MODE" ] && bash "$WORK_MODE" --root "$ROOT_DIR" active >/dev/null
     echo "Pre-push check: this branch is in emergency mode. Failed checks only warn and do not stop the push"
 fi
 
-# --- トレーサビリティ監査ゲート（設定駆動） ---
-# trace-audit.sh 自身が traceability.enforce を解釈する:
-#   off / warn → 抜け漏れがあっても exit 0（ブロックしない）
-#   block      → 抜け漏れがあれば非ゼロ終了（push を中止）
-# 監査は commands.test の有無と独立に動くため、テストスキップより前に実行する。
+# --- Traceability audit gate (config-driven) ---
+# trace-audit.sh itself interprets traceability.enforce:
+#   off / warn → exit 0 even with gaps (does not block)
+#   block      → nonzero exit if there are gaps (stops the push)
+# The audit does not depend on commands.test, so it runs before the test skip.
 TRACE_AUDIT="$ROOT_DIR/.claude/hooks/trace-audit.sh"
 if [ -f "$TRACE_AUDIT" ]; then
     TRACE_OUT=$(bash "$TRACE_AUDIT" --root "$ROOT_DIR" 2>&1)
@@ -112,14 +112,14 @@ if [ -z "$TEST_CMD" ]; then
     exit 0
 fi
 
-# リモートブランチとの差分を取得（push対象のコミット）
-# upstream 未設定時は origin/<primary_branch> と比較
+# Get the diff from the remote branch (the commits to push)
+# If no upstream is set, compare with origin/<primary_branch>
 UPSTREAM=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null || echo "origin/$PRIMARY_BRANCH")
 CHANGED_FILES=$(git diff --name-only "$UPSTREAM"...HEAD 2>/dev/null \
     || git diff --name-only "origin/$PRIMARY_BRANCH"...HEAD 2>/dev/null \
     || echo "")
 
-# 検査対象アプリ（apps[].path）を取得。未定義ならリポジトリルートを単一アプリ扱い
+# Get the apps to check (apps[].path). If undefined, treat the repository root as a single app
 APPS_PATHS=$(yaml_apps_paths)
 if [ -z "$APPS_PATHS" ]; then
     APPS_PATHS="."
@@ -137,9 +137,9 @@ while IFS= read -r raw_path; do
     appdir=$(strip_quotes "$raw_path")
     [ -z "$appdir" ] && continue
 
-    # 変更があったか判定
+    # Check whether there are changes
     if [ "$appdir" = "." ]; then
-        # ルートを単一アプリとする構成: 何らかの変更があれば対象
+        # The root is the single app: any change makes it a target
         if [ -n "$CHANGED_FILES" ]; then changed=1; else changed=0; fi
     else
         if echo "$CHANGED_FILES" | grep -qE "^${appdir%/}/"; then changed=1; else changed=0; fi

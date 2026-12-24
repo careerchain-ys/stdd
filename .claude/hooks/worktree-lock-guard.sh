@@ -1,26 +1,26 @@
 #!/bin/bash
-# PreToolUse Hook: subagent の書き込み先と実行先を、セッションが宣言した作業ツリーと突き合わせる。
-# 登録: Claude は Edit / Write / MultiEdit / NotebookEdit と Bash（settings.json）、
-#       Codex は apply_patch|Edit|Write と Bash（.codex/hooks.json）。
+# PreToolUse Hook: checks where a subagent writes and runs commands against the worktree declared by the session.
+# Registered for: Claude: Edit / Write / MultiEdit / NotebookEdit and Bash (settings.json);
+#       Codex: apply_patch|Edit|Write and Bash (.codex/hooks.json).
 #
-# 規律（auto-implement）: 作業ツリーで作業するとき、subagent は指定された作業ツリーの中で作業する。
-#   同じ名前のファイルはほかの作業ツリーにもあるので、宛先を取り違えても編集は成功してしまい、
-#   成果物からは気づけない。依頼文で注意しても防げないため、ここで機械的に確かめる。
+# Discipline (auto-implement): when work is done in a worktree, a subagent works inside the worktree it was given.
+#   Files with the same names exist in other worktrees too, so an edit to the wrong place still succeeds and
+#   cannot be noticed from the output. A warning in the request does not prevent it, so it is checked mechanically here.
 #
-# 宣言: subagent を起動する側が skills/auto-implement/scripts/worktree-lock.sh lock で宣言する。
-#   宣言は git の共通ディレクトリ配下 stdd-worktree-lock/<セッション ID> に置かれる。
-#   宣言の無いセッションには何もしない（ほかのセッションや宣言しない運用を止めない）。
+# Declaration: the side that starts the subagent declares with skills/auto-implement/scripts/worktree-lock.sh lock.
+#   The declaration is stored in stdd-worktree-lock/<session ID> under the git common directory.
+#   Nothing is done for a session without a declaration (other sessions, and work without declarations, are not stopped).
 #
-# 判定（subagent の呼び出し＝入力に agent_id があるものだけ。メインのエージェントは通す）:
-#   - 書き込み（Edit / Write / MultiEdit / NotebookEdit / apply_patch）: 宛先が宣言した作業ツリー
-#     （または --allow のディレクトリ）の内側か。宣言した作業ツリーの中に入れ子になった別の作業ツリーは外側とみなす。
-#   - Bash: 実行先（先頭の「cd <dir> &&」があればその dir、無ければ入力の cwd）が宣言した作業ツリーの内側か。
-#     あわせて、コマンドの中に「宣言していない作業ツリー」の絶対パスがあれば違反とする（git -C などで
-#     実行先を差し替える形）。相対パスで外へ出る形（../other など）は見ない。
+# Decision (only subagent calls, that is, input with agent_id; the main agent passes):
+#   - Writes (Edit / Write / MultiEdit / NotebookEdit / apply_patch): is the target inside the declared worktree
+#     (or a directory given with --allow)? Another worktree nested inside the declared worktree counts as outside.
+#   - Bash: is the run directory (the dir of a leading "cd <dir> &&" if there is one, otherwise cwd in the input) inside the declared worktree?
+#     In addition, an absolute path to an undeclared worktree in the command is a violation (forms that replace the
+#     run directory, such as git -C). Forms that leave through a relative path (such as ../other) are not checked.
 #
-# 強さ: .stdd.config.yml の workflow.enforce_worktree_lock = off | warn（既定）| block。
-# 失敗時: 設定が無い・jq が無い・入力が読めないときは通す。
-# パスは字面で判定する（シンボリックリンクは宣言時に解決した形もあわせて記録してある）。
+# Strength: workflow.enforce_worktree_lock in .stdd.config.yml = off | warn (default) | block.
+# On failure: passes if there is no config, no jq, or the input cannot be read.
+# Paths are compared literally (for symbolic links, the form resolved at declaration time is recorded as well).
 
 command -v jq >/dev/null 2>&1 || exit 0
 hook_input=$(cat)
@@ -90,7 +90,7 @@ case "$MODE" in
     *) MODE=warn ;;
 esac
 
-# 登録済みの作業ツリー（宣言したもの以外）
+# Registered worktrees (other than the declared ones)
 OTHER_TREES=""
 while IFS= read -r t; do
     [ -z "$t" ] && continue
@@ -120,7 +120,7 @@ under() { # $1=path $2=dir
     return 1
 }
 
-under_any() { # $1=path, $2=改行区切りのディレクトリ
+under_any() { # $1=path, $2=newline-separated directories
     local d
     while IFS= read -r d; do
         [ -z "$d" ] && continue
@@ -131,7 +131,7 @@ EOF
     return 1
 }
 
-# 宣言の内側か（宣言の中に入れ子になった別の作業ツリーは外側）
+# Is it inside the declaration? (Another worktree nested inside the declared one is outside)
 inside_declared() {
     local p="$1"
     under_any "$p" "$ALLOWED" && return 0
@@ -197,14 +197,14 @@ esac
 CMD=$(jqr '.tool_input.command')
 [ -z "$CMD" ] && exit 0
 
-# 実行先: 先頭の cd <dir> &&（引用符つきも可）
+# Run directory: a leading cd <dir> && (quotes are allowed)
 RUN_DIR="$INPUT_CWD"
 CD_TARGET=$(printf '%s' "$CMD" | sed -n -E '1s/^[[:space:]]*cd[[:space:]]+("([^"]+)"|'"'"'([^'"'"']+)'"'"'|([^[:space:];&|]+))[[:space:]]*&&.*$/\2\3\4/p')
 [ -n "$CD_TARGET" ] && RUN_DIR=$(to_abs "$CD_TARGET" "$INPUT_CWD")
 RUN_DIR=$(normalize_abs "$RUN_DIR")
 inside_declared "$RUN_DIR" || violation "run a command in $RUN_DIR"
 
-# コマンドの中の絶対パスのうち、宣言していない作業ツリーを指すもの（glob は展開しない）
+# Absolute paths in the command that point to an undeclared worktree (globs are not expanded)
 set -f
 for tok in $(printf '%s' "$CMD" | tr '"'"'"'=:;&|<>()`' '            '); do
     case "$tok" in

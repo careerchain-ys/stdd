@@ -1,155 +1,155 @@
-# トラブルシューティングガイド
+# Troubleshooting guide
 
-## マイグレーションが適用されない
+## Migrations are not applied
 
-### 症状
+### Symptoms
 
-- `npm run reset`後もテーブルが作成されない
-- マイグレーションがスキップされる
+- The table is not created even after `npm run reset`
+- Migrations are skipped
 
-### 解決方法
+### Solution
 
 ```bash
-# 1. ローカルDBをリセット
+# 1. Reset the local DB
 npm run reset
 
-# 2. ログを確認
+# 2. Check the logs
 docker logs supabase_db_<project_name>
 
-# 3. マイグレーションファイルの構文エラーを確認
-# SQLの構文が正しいか手動でチェック
+# 3. Check the migration file for syntax errors
+# Manually check that the SQL syntax is correct
 ```
 
-### よくある原因
+### Common causes
 
-| 原因 | 対策 |
+| Cause | Countermeasure |
 |------|------|
-| ファイル名の形式が不正 | `YYYYMMDDHHMMSS_name.sql` 形式にする |
-| SQL構文エラー | セミコロン忘れ、括弧の対応を確認 |
-| 依存関係エラー | テーブル作成順序を確認 |
+| Invalid file name format | Use the `YYYYMMDDHHMMSS_name.sql` format |
+| SQL syntax error | Check for missing semicolons and unmatched parentheses |
+| Dependency error | Check the order of table creation |
 
-## 型定義が生成されない
+## Type definitions are not generated
 
-### 症状
+### Symptoms
 
-- `npm run generate-types`が失敗
-- `database.types.ts`が更新されない
+- `npm run generate-types` fails
+- `database.types.ts` is not updated
 
-### 解決方法
+### Solution
 
 ```bash
-# 1. Supabaseが起動しているか確認
+# 1. Check whether Supabase is running
 docker ps | grep supabase
 
-# 2. 起動していない場合
+# 2. If it is not running
 npm run start
 
-# 3. 手動で型生成
+# 3. Generate types manually
 npm run generate-types
 ```
 
-## RLSポリシーでアクセスできない
+## Access is blocked by an RLS policy
 
-### 症状
+### Symptoms
 
-- データが取得できない（空配列が返る）
-- 403エラーが発生
+- Data cannot be retrieved (an empty array is returned)
+- A 403 error occurs
 
-### 診断方法
+### Diagnosis
 
 ```sql
--- ポリシーの確認
+-- Check policies
 SELECT * FROM pg_policies WHERE tablename = 'your_table_name';
 
--- RLSが有効か確認
+-- Check whether RLS is enabled
 SELECT relname, relrowsecurity FROM pg_class WHERE relname = 'your_table_name';
 ```
 
-### よくある原因と対策
+### Common causes and countermeasures
 
-| 症状 | 原因 | 対策 |
+| Symptom | Cause | Countermeasure |
 |------|------|------|
-| データが空 | RLSポリシーが厳しすぎる | `USING`条件を確認 |
-| 403エラー | GRANT権限がない | `GRANT ALL TO service_role` |
-| 特定操作のみ失敗 | FOR句が不足 | SELECT/INSERT/UPDATE/DELETE各ポリシーを確認 |
+| Data is empty | The RLS policy is too restrictive | Check the `USING` condition |
+| 403 error | No GRANT permission | `GRANT ALL TO service_role` |
+| Only certain operations fail | Missing FOR clause | Check each SELECT/INSERT/UPDATE/DELETE policy |
 
-## service_roleでアクセスできない（403エラー）
+## service_role cannot access (403 error)
 
-### 症状
+### Symptoms
 
-- Edge FunctionやServer Actionから403エラー
-- RLSポリシーは設定済み
+- 403 error from an Edge Function or Server Action
+- The RLS policy is already set
 
-### 原因
+### Cause
 
-**RLSポリシーだけでは不十分**。GRANT権限も必要。
+**An RLS policy alone is not enough**. GRANT permissions are also needed.
 
-### 解決方法
+### Solution
 
 ```sql
--- 1. RLSポリシーを確認
+-- 1. Check the RLS policies
 SELECT * FROM pg_policies
 WHERE tablename = 'your_table_name'
 AND roles @> ARRAY['service_role'];
 
--- 2. GRANT権限を確認
+-- 2. Check the GRANT permissions
 SELECT grantee, privilege_type
 FROM information_schema.table_privileges
 WHERE table_name = 'your_table_name';
 
--- 3. 不足している場合は追加
+-- 3. Add them if missing
 GRANT ALL ON public.your_table_name TO service_role;
 ```
 
-## パフォーマンスが遅い
+## Performance is slow
 
-### 症状
+### Symptoms
 
-- クエリが数秒かかる
-- ページ読み込みが遅い
+- Queries take several seconds
+- Pages load slowly
 
-### 診断方法
+### Diagnosis
 
 ```sql
 EXPLAIN ANALYZE
 SELECT * FROM table_name WHERE user_id = 'uuid';
 ```
 
-### 確認ポイント
+### What to check
 
-| 状態 | 良い | 悪い |
+| State | Good | Bad |
 |------|------|------|
-| スキャン方式 | Index Scan | Seq Scan |
-| 実行時間 | < 10ms | > 100ms |
+| Scan method | Index Scan | Seq Scan |
+| Execution time | < 10ms | > 100ms |
 
-### 解決方法
+### Solution
 
 ```sql
--- インデックスを作成
+-- Create an index
 CREATE INDEX idx_table_name_user_id ON public.table_name(user_id);
 
--- auth.uid()をSELECTでラップ（ポリシー再作成）
+-- Wrap auth.uid() in SELECT (recreate the policy)
 DROP POLICY "policy_name" ON public.table_name;
 CREATE POLICY "policy_name" ON public.table_name
     FOR SELECT TO authenticated
-    USING ((SELECT auth.uid()) = user_id);  -- SELECTでラップ
+    USING ((SELECT auth.uid()) = user_id);  -- Wrapped in SELECT
 ```
 
-## マイグレーションファイル名の衝突
+## Migration file name collisions
 
-### 症状
+### Symptoms
 
-- 同日に複数のマイグレーションを作成すると上書きされる
-- マイグレーションが実行されない
+- Creating several migrations on the same day overwrites them
+- Migrations are not executed
 
-### 原因
+### Cause
 
-ファイル名の時分秒が`000000`になっている。
+The hours, minutes and seconds in the file name are `000000`.
 
-### 解決方法
+### Solution
 
 ```bash
-# 正しいファイル名の生成
+# Generate a correct file name
 touch supabase/migrations/$(date +%Y%m%d%H%M%S)_migration_name.sql
 ```
 
@@ -158,17 +158,17 @@ touch supabase/migrations/$(date +%Y%m%d%H%M%S)_migration_name.sql
 ✅ 20251225154732_add_table.sql
 ```
 
-## 外部キー制約エラー
+## Foreign key constraint errors
 
-### 症状
+### Symptoms
 
-- `violates foreign key constraint`エラー
-- 削除操作が失敗
+- `violates foreign key constraint` error
+- Delete operations fail
 
-### 解決方法
+### Solution
 
 ```sql
--- ON DELETE CASCADEを設定（子レコードも削除）
+-- Set ON DELETE CASCADE (child records are deleted too)
 ALTER TABLE public.child_table
 DROP CONSTRAINT child_table_parent_id_fkey,
 ADD CONSTRAINT child_table_parent_id_fkey
@@ -177,26 +177,26 @@ ADD CONSTRAINT child_table_parent_id_fkey
     ON DELETE CASCADE;
 ```
 
-## デバッグ用SQLクエリ集
+## SQL queries for debugging
 
 ```sql
--- すべてのテーブル一覧
+-- List all tables
 SELECT tablename FROM pg_tables WHERE schemaname = 'public';
 
--- テーブルのカラム情報
+-- Column information of a table
 SELECT column_name, data_type, is_nullable
 FROM information_schema.columns
 WHERE table_name = 'your_table_name';
 
--- すべてのRLSポリシー
+-- All RLS policies
 SELECT * FROM pg_policies WHERE schemaname = 'public';
 
--- インデックス一覧
+-- List indexes
 SELECT indexname, indexdef
 FROM pg_indexes
 WHERE tablename = 'your_table_name';
 
--- 外部キー制約一覧
+-- List foreign key constraints
 SELECT
     tc.constraint_name,
     tc.table_name,

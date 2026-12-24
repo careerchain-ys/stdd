@@ -41,7 +41,7 @@
 | --- | --- | --- |
 | Label fixes | | |
 | Promoted (promote) | | |
-| Declined (close-stale) | | |
+| Deferred (close-stale) | | |
 | Candidates to close because they are already reflected | | |
 
 ## 8. Proposals
