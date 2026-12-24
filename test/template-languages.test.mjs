@@ -38,11 +38,13 @@ const JAPANESE = /[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/;
 /** 言語に依らない構造を取り出す。日英で一致するはずのもの。 */
 export function shapeOf(file, text) {
   if (file.endsWith(".html")) {
-    const body = text.replace(/<!--[\s\S]*?-->/g, "").replace(/<style>[\s\S]*?<\/style>/g, "<style></style>");
-    return [...body.matchAll(/<(\/?[a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g)].map(([, tag, attrs]) => {
+    // コメントと <style> の中身は 1 つの塊として読み飛ばし、タグだけを取り出す
+    const tokens = text.matchAll(/<!--[\s\S]*?-->|<style>[\s\S]*?<\/style>|<(\/?[a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g);
+    return [...tokens].flatMap(([token, tag, attrs]) => {
+      if (!tag) return token.startsWith("<style>") ? ["style"] : [];
       const cls = /\bclass="([^"]*)"/.exec(attrs)?.[1] ?? "";
       const href = /\bhref="([^"]*)"/.exec(attrs)?.[1] ?? "";
-      return `${tag} ${cls} ${href}`.trim();
+      return [`${tag} ${cls} ${href}`.trim()];
     });
   }
   if (/\.ya?ml$/.test(file)) {
@@ -102,5 +104,6 @@ test("構造の食い違いを検出する", () => {
   assert.match(firstDiff(shapeOf("x.md", ja), shapeOf("x.md", "# Title\n\n| a |\n| --- |\n\n## 1. Chapter\n")), /row 2 .*row 1/);
   assert.match(firstDiff(shapeOf("x.md", ja), shapeOf("x.md", "# Title\n\n| a | b |\n| --- | --- |\n\n## 2. Chapter\n")), /heading 2 1 .*heading 2 2/);
   assert.notEqual(firstDiff(shapeOf("x.html", '<p class="wf-a">あ</p>'), shapeOf("x.html", '<p class="wf-b">a</p>')), null);
+  assert.equal(firstDiff(shapeOf("x.html", "<!-- <p>あ</p> --><style>/* あ */</style><p>い</p>"), ["style", "p", "/p"]), null);
   assert.notEqual(firstDiff(idsOf("UC-<feature>-01 と AT-02"), idsOf("UC-<feature>-01 and AT-03")), null);
 });
