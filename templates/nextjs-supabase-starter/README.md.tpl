@@ -15,12 +15,12 @@ Next.js (App Router) + Supabase 向けの STDD (Spec and Test Driven Development
 
 ## おすすめ: Claude に立ち上げを任せる
 
-`claude` を起動して「STDD で立ち上げを進めて」と伝えると、`.claude/skills/starting-new-with-stdd` が起動し、**下記の骨組み生成 → common ティア設計 → 最初の feature → フォーマット策定 → feature ループ**を 1 ステップずつ対話的に駆動します（進捗は `docs/common/plans/stdd-bootstrap.md` に保持）。
+`claude` を起動して「STDD で立ち上げを進めて」と伝えると、`.claude/skills/starting-new-with-stdd` が起動し、**プロダクト構想の聞き取り → 下記の骨組み生成 → common 階層の設計 → 最初の feature → フォーマット策定 → feature ループ**を 1 ステップずつ対話的に駆動します（進捗は `docs/common/plans/stdd-bootstrap.md` に保持）。
 立ち上げの考え方は stdd の `guide-for-new-project.md` を参照。
 
-## アプリ骨組み（step 1 の手順 / SSoT）
+## アプリ骨組み（step 2 の手順 / SSoT）
 
-`starting-new-with-stdd` の step 1 はこの手順を参照して駆動します。手動で進める場合もここに従ってください。
+`starting-new-with-stdd` の step 2 はこの手順を参照して駆動します。手動で進める場合もここに従ってください。
 
 1. アプリ本体をセットアップ（未作成の場合）
 
@@ -37,7 +37,7 @@ Next.js (App Router) + Supabase 向けの STDD (Spec and Test Driven Development
 
 ## 手動でフローを回す場合
 
-`claude` を起動し、common ティア（`docs/common/`）を設計後、機能要望を伝えると `.claude/skills/auto-implement` が REQUIREMENTS / TECH_DESIGN / PLAN / テスト / 実装 / PR 草案を生成します。プラグインの skill（`implementing-ui` / `e2e-testing` 等）も必要に応じて参照されます。
+`claude` を起動し、common 階層（`docs/common/`）を設計後、機能要望を伝えると `.claude/skills/auto-implement` が REQUIREMENTS / 技術設計書 / PLAN / テスト / 実装 / PR 草案を生成します。プラグインの skill（`implementing-ui` / `e2e-testing` 等）も必要に応じて参照されます。
 
 設定スキーマの詳細は [stdd リポジトリ](https://github.com/careerchain-ys/stdd) を参照してください。
 

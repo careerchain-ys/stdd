@@ -98,7 +98,7 @@ the quota does not grow.
 - **The reason for the limit is that applying is the bottleneck.** Filing beyond the capacity to apply does not get things applied; it only adds
   effort for stocktaking and duplicate checks. Without a limit, the unapplied backlog grows without end.
 - **Record the number not filed.** Without it, you cannot judge later whether the limit is too strict or too loose.
-  Record the number in the process telemetry ([`../SKILL.md`](../SKILL.md) §6).
+  Record the number in the process telemetry ([`../SKILL.md`](../SKILL.md) §5).
 - Regular work issues without `dev-feedback` are not subject to the limit.
 
 ## 6. Recurrence and raising the priority

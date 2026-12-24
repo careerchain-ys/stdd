@@ -284,9 +284,9 @@ For an implementation with UI changes, check whether the target Spec document (R
 
 ### Deciding whether to run
 
-1. Read the target REQUIREMENTS.md and check for a `### Figma design` section (`### Figmaデザイン` in Japanese documents)
+1. Read the target REQUIREMENTS.md and check for a `#### Figma design` section (`#### Figmaデザイン` in Japanese documents)
 2. If the section exists and has a Figma file URL → **run the Figma update**
-3. If the section does not exist → **skip** (go to Phase 5)
+3. If the section does not exist → **skip** (go to Phase 4.8)
 
 ### Update steps
 
@@ -301,7 +301,7 @@ For an implementation with UI changes, check whether the target Spec document (R
 
 ### On errors
 
-- If the Figma MCP is not available or an error occurs, **skip** and go to Phase 5
+- If the Figma MCP is not available or an error occurs, **skip** and go to Phase 4.8
 - Write the reason for skipping in the notes column of the completion report
 - A failed Figma update does not block PR creation
 

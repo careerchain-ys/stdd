@@ -120,7 +120,7 @@ If not, branch 3 ways depending on **whether the user specified a technology sta
 ```
 ① The user explicitly specified Next.js / Supabase
    → Follow the bundled nextjs-supabase starter / plugin
-     ("Next steps" in the README of the source template is the SSoT; playwright is bundled too)
+     ("アプリ骨組み" (application skeleton) in the README of the source template is the SSoT; playwright is bundled too)
 
 ② The user explicitly specified a technology other than Next.js/Supabase (Rails / Django / Laravel / Vite+React, etc.)
    → Drive that framework's official scaffold procedure generically (2-2 route B)
@@ -144,7 +144,7 @@ If not, branch 3 ways depending on **whether the user specified a technology sta
 
 **Present the chosen stack's steps one at a time and run them with the user's confirmation**. This skill holds no concrete commands; follow the referenced source.
 
-- **Route A (nextjs-supabase)**: "Next steps" in the starter template README / each plugin guide is the SSoT (e.g. `create-next-app` / `supabase init` / installing Playwright).
+- **Route A (nextjs-supabase)**: "アプリ骨組み" (application skeleton) in the starter template README and each plugin guide are the SSoT (e.g. `create-next-app` / `supabase init` / installing Playwright).
 - **Route B (any other stack)**: the framework's official scaffold CLI is the SSoT; confirm and run the initialization commands one at a time (e.g. `rails new` / `django-admin startproject` / `npm create vite@latest`). After generation, find out the test / type check / build and other commands, and align `commands.*` in `.stdd.config.yml` with them in 2-3.
 
 ### 2-3. Align the configuration with reality (★confirm)

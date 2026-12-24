@@ -144,7 +144,7 @@ test('can update user information', async ({ page, testUser }) => {
 
 - Tests in the same spec file run in parallel by default
 - Spec files also run in parallel with each other
-- Each test runs in a separate worker (a separate OS process)
+- Tests are distributed over the workers (separate OS processes). A worker runs several tests in turn, and tests on different workers run at the same time
 
 In other words, different specs insert/update/delete **the same tables** at the same time. Tests that ignore this become flaky tests that pass when run alone and fail when run in CI.
 

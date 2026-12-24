@@ -1,4 +1,4 @@
-<!-- translation-of: SECURITY.md sha256:47835ca46464d9f94f4ece4a0c2b595c2a3b89696a89eff298e129a8385d3d9e -->
+<!-- translation-of: SECURITY.md sha256:b491b39ca50d75097c43d358134a27416c2d737d1371b5de3dde336cc0c4c104 -->
 > This is a translation. The Japanese original is [SECURITY.md](./SECURITY.md).
 
 # Security policy
@@ -9,14 +9,14 @@ Thank you for finding a security vulnerability in the stdd project. This documen
 
 ## Supported versions
 
-Only the latest **single minor version series** is supported.
+Within the latest major version, the **latest minor and the previous minor** are supported.
 
-| Version | Support status        |
-| ------- | --------------------- |
-| 0.1.x   | ✅ Supported (latest) |
-| < 0.1.0 | ❌ Not supported      |
+| Version                                                 | Support status   |
+| ------------------------------------------------------- | ---------------- |
+| The latest and previous minors of the latest major      | ✅ Supported     |
+| Older minors than those, and earlier majors             | ❌ Not supported |
 
-From v1.0.0 onward, the policy will change to supporting "the latest major + the previous minor".
+You can check the latest version at [`@careerchain/stdd` on npm](https://www.npmjs.com/package/@careerchain/stdd).
 
 ---
 
@@ -34,7 +34,7 @@ Use the standard GitHub flow below. Your report is kept in a private area that o
 
 ### If you need an alternative
 
-If you cannot use the route above, for example because you do not have a GitHub account, contact the maintainers and we will tell you another way to reach us. Details of the contact route will be added to this document when v1.0.0 is released.
+If you cannot use the route above, for example because you do not have a GitHub account, contact the maintainers and we will tell you another way to reach us.
 
 ### Information to include in the report
 

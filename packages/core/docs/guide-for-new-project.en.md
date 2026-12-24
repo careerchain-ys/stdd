@@ -1,4 +1,4 @@
-<!-- translation-of: guide-for-new-project.md sha256:bc8edd0564a8f98728821e1dfc270e0ae403107c0a7339198103c3bdbf07c589 -->
+<!-- translation-of: guide-for-new-project.md sha256:a5c7658f257648870b78a176232ec8fdc5d5ad696a5d5d3f5068afc3a01ff7e6 -->
 > This is a translation. The Japanese original is [guide-for-new-project.md](./guide-for-new-project.md).
 
 # STDD bootstrap guide (new projects)
@@ -79,7 +79,7 @@ Key points:
 
 ### step 4: The first feature
 
-- Choose 1 P0 core feature and write its spec in forward order (REQUIREMENTS → wireframe if needed → TECH_DESIGN).
+- Choose 1 P0 core feature and write its spec in forward order (REQUIREMENTS → wireframe if needed → technical specs: API_DESIGN / SCREEN_DESIGN and their test designs with `layered`, TECH_DESIGN / TEST_PLAN with `single`).
 - The spec written here becomes the material for deciding the format in step 5. **Take one all the way through before generalizing** (Rule of Three).
 - **Always confirm the Spec granularity (which screens and functions go into 1 Spec).**
 

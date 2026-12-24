@@ -31,13 +31,13 @@ docs:
   #   single : 機能ごとに TECH_DESIGN と TEST_PLAN の 2 本（layout に tech_design / test_plan を書く）
   lineup: "layered"
   layout:
-    # common ティア（プロジェクト全体の俯瞰 spec）
+    # common 階層（プロジェクト全体の俯瞰 spec）
     common_requirements: "docs/common/REQUIREMENTS.md"
     common_architecture: "docs/common/ARCHITECTURE.md"
     common_table_definition: "docs/common/TABLE_DEFINITION.md"
     common_api_spec: "docs/common/API_SPEC.md"
     common_design: "docs/common/DESIGN.md"
-    # feature ティア（機能単位の spec）
+    # feature 階層（機能単位の spec）
     requirements: "docs/{{feature_path}}/REQUIREMENTS.md"
     api_design: "docs/{{feature_path}}/API_DESIGN.md"
     api_test_design: "docs/{{feature_path}}/API_TEST_DESIGN.md"

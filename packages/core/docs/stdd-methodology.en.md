@@ -1,4 +1,4 @@
-<!-- translation-of: stdd-methodology.md sha256:ae8c227ad5f356afafbd55a966bfaea4eb23a488e6a8a2aab4d8f74c5effc47b -->
+<!-- translation-of: stdd-methodology.md sha256:b8b66e4f8cae6f22e6845ee403592404fa3641bd5a2714bebc3d8f26c97ca181 -->
 > This is a translation. The Japanese original is [stdd-methodology.md](./stdd-methodology.md).
 
 # STDD (Spec and Test Driven Development): Methodology guide
@@ -408,7 +408,7 @@ STDD has encouraged "always starting from the Spec, even when changing tests or 
 
 ### 6.5 Audit and enforcement level
 
-Run the traceability audit with the **`verifying-consistency` skill** (interactive, forward + reverse) and with the scanner it shares, **`hooks/trace-audit.sh`** (a POSIX shell script without dependencies that can be called from pre-push / CI). Configure the behavior with `traceability` in `.stdd.config.yml`.
+Run the traceability audit with the **`verifying-consistency` skill** (interactive, forward + reverse) and with the scanner it shares, **`hooks/trace-audit.sh`** (a bash script that can be called from pre-push / CI; only the cross-check of design document tables needs `jq`). Configure the behavior with `traceability` in `.stdd.config.yml`.
 
 - `traceability.enabled`: enables the traceability audit
 - `traceability.enforce`: `off` / `warn` (default, report only) / `block` (gaps make pre-push and CI fail)

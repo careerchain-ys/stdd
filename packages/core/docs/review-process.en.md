@@ -1,4 +1,4 @@
-<!-- translation-of: review-process.md sha256:0b79574326bab16e57d0495f672b59f31ae92bc28e6ac6d3bcd3263f5aaf69ad -->
+<!-- translation-of: review-process.md sha256:bb97fcd0630ce9fefa170b480b61cf50a7c161a2fc3fb2590c82d884d6b90b49 -->
 > This is a translation. The Japanese original is [review-process.md](./review-process.md).
 
 # Pre-PR review
@@ -118,7 +118,7 @@ It was rewritten to fit the phases of STDD and the constraints on reviewers.
   The idea of putting a limit on retries and returning repeated failures to a person follows the recommendation in
   [Unhobbling agent harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/).
 - The **fix acceptance check** is advice to follow before running another round, not a gate condition. Mutation runs, which break a fix on purpose and confirm that the tests
-  fail, depend on the technology stack, so they are placed in plugins. Sort the results into "fix", "confirmed that it is correct as it is" and "defer (reason)",
+  fail, depend on the technology stack, so core does not automate them (use a mechanism if a plugin provides one). Sort the results into "fix", "confirmed that it is correct as it is" and "defer (reason)",
   and write them in the report.
 
 ## 7. Gate before creating the PR

@@ -181,7 +181,7 @@ Projects - Delete confirmation dialog
 
 ## Step 4: Add entries to REQUIREMENTS.md
 
-Using the onboarding REQUIREMENTS.md as a reference, write in the following format.
+Write in the following format.
 
 ### Entry format
 

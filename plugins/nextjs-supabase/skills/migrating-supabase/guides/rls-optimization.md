@@ -135,7 +135,12 @@ CREATE POLICY "Authenticated users only" ON public.table_name
 ### Test steps
 
 ```sql
--- Performance with RLS enabled
+-- SET LOCAL works only inside a transaction
+BEGIN;
+
+-- Performance with RLS enabled (run as a signed-in user)
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claims = '{"sub": "uuid", "role": "authenticated"}';
 EXPLAIN ANALYZE
 SELECT * FROM table_name WHERE user_id = 'uuid';
 
@@ -143,6 +148,8 @@ SELECT * FROM table_name WHERE user_id = 'uuid';
 SET LOCAL ROLE postgres;
 EXPLAIN ANALYZE
 SELECT * FROM table_name WHERE user_id = 'uuid';
+
+ROLLBACK;
 ```
 
 ### What to check

@@ -167,7 +167,7 @@ Separate the API types from the form types (input fields handle strings, while t
 
 Use useEffect only in the cases listed in "When useEffect is acceptable" below (using it for derived calculations causes extra re-renders and state drift).
 
-❌ **Bad**: calling form.reset() in useEffect
+❌ **Bad**: building the values inside useEffect (the initial values are defined in two places, and the form is not cleared when editing ends)
 ```typescript
 const form = useForm<FormType>({
   resolver: zodResolver(schema),
@@ -184,7 +184,7 @@ useEffect(() => {
 }, [isEditing, editingItem]);
 ```
 
-✅ **Good**: generating defaultValues dynamically with useMemo
+✅ **Good**: building defaultValues in one place with useMemo, and using useEffect only to reset when they change
 ```typescript
 const defaultValues = useMemo(() => {
   if (isEditing && editingItem) {
@@ -205,15 +205,17 @@ const form = useForm<FormType>({
 
 useEffect(() => {
   form.reset(defaultValues);
-}, [defaultValues]);
+}, [form, defaultValues]);
 ```
 
 ### Handling undefined items
 
-- In the form's defaultValues, set undefined items to null or an empty string ('')
-- Use an empty string ('') for string fields
-- Use an appropriate default value (0, false, etc.) for number and boolean fields
-- Use null or an empty array [] for optional reference types (arrays, objects)
+Do not leave undefined in the form's defaultValues. Replace it according to the type of the field.
+
+- String: an empty string ('')
+- Number, boolean: an appropriate default value (0, false, etc.)
+- Array: an empty array []
+- Object: null
 
 ### When useEffect is acceptable
 

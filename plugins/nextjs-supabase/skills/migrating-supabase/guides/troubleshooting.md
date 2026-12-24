@@ -4,14 +4,14 @@
 
 ### Symptoms
 
-- The table is not created even after `npm run reset`
+- The table is not created even after running `commands.db_reset` (.stdd.config.yml)
 - Migrations are skipped
 
 ### Solution
 
 ```bash
 # 1. Reset the local DB
-npm run reset
+<commands.db_reset>
 
 # 2. Check the logs
 docker logs supabase_db_<project_name>
@@ -32,7 +32,7 @@ docker logs supabase_db_<project_name>
 
 ### Symptoms
 
-- `npm run generate-types` fails
+- `commands.db_types` (.stdd.config.yml) fails
 - `database.types.ts` is not updated
 
 ### Solution
@@ -42,10 +42,10 @@ docker logs supabase_db_<project_name>
 docker ps | grep supabase
 
 # 2. If it is not running
-npm run start
+npx supabase start
 
 # 3. Generate types manually
-npm run generate-types
+<commands.db_types>
 ```
 
 ## Access is blocked by an RLS policy

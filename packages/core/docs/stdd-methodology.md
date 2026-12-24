@@ -405,7 +405,7 @@ STDD は「テスト・実装の改修も必ず Spec 起点で行う」ことを
 
 ### 6.5 監査と強制レベル
 
-トレーサビリティ監査は **`verifying-consistency` スキル**（対話的・順方向 + 逆方向）と、その共通スキャナである **`hooks/trace-audit.sh`**（依存なしの POSIX shell・pre-push / CI から呼べる）で実行する。挙動は `.stdd.config.yml` の `traceability` で設定する。
+トレーサビリティ監査は **`verifying-consistency` スキル**（対話的・順方向 + 逆方向）と、その共通スキャナである **`hooks/trace-audit.sh`**（bash スクリプト。pre-push / CI から呼べる。設計書の表の突合だけは `jq` が要る）で実行する。挙動は `.stdd.config.yml` の `traceability` で設定する。
 
 - `traceability.enabled` — トレーサビリティ監査の有効化
 - `traceability.enforce` — `off` / `warn`（既定・レポートのみ）/ `block`（抜け漏れで pre-push・CI を失敗させる）

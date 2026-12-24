@@ -11,11 +11,13 @@ STDD (Spec and Test Driven Development) の **方法論ドキュメント**, **S
 
 ```
 packages/core/
-├── docs/
-│   └── stdd-methodology.md       # STDD とは / 開発フロー（Mermaid 図を含む）
-├── schema/
-│   └── .stdd.config.schema.json  # .stdd.config.yml の JSON Schema (Draft 2020-12)
-└── README.md                     # 本ファイル
+├── docs/     # 方法論と運用のドキュメント（入口は stdd-methodology.md）
+├── skills/   # skill と、spec / PLAN のテンプレート
+├── agents/   # 専門エージェントの定義
+├── hooks/    # フックと監査スクリプト
+├── rules/    # 常に適用する規約（spec-first）
+├── schema/   # .stdd.config.yml の JSON Schema (Draft 2020-12)
+└── README.md # 本ファイル
 ```
 
 > spec / PLAN テンプレートは `.claude/skills/documenting-requirements/templates/`（REQUIREMENTS）・
@@ -89,7 +91,7 @@ common 階層を使わないプロジェクトでは省略してよい。なお 
 ```
 
 (B) は本パッケージを直接 vendoring せず GitHub 上から都度フェッチする方式。
-本番運用ではバージョン固定のため、`main` をリリースタグ (例: `v0.1.0`) に置き換えることを推奨する。
+本番運用ではバージョン固定のため、`main` をリリースタグ (例: `v2.0.0`) に置き換えることを推奨する。
 
 > **注記**: 上記 URL に含まれる組織名 (`careerchain-ys`) は **公開リポジトリのホスト組織名** にすぎず、stdd の利用に当該組織固有の概念・依存はない。`$id` の URL は JSON Schema の identifier として下流プロジェクトの `yaml-language-server` 参照から解決されるため、互換性維持のためにそのまま維持している。将来 GitHub org / repo のリネームが行われた場合は別 Phase で URL を更新する。
 
@@ -117,12 +119,9 @@ npx -y ajv-cli@5 validate --spec=draft2020 \
 ## このパッケージに含めないもの
 
 - 各エージェント向けの生成物（`.claude/` `.agents/` `.codex/`）→ `scripts/build-adapters.mjs` が `packages/core/{skills,agents,hooks,rules}` から生成し、リポジトリルートに committed（本パッケージには含めない）
-- プラグイン (`@stdd/plugin-nextjs-supabase`, `@stdd/plugin-playwright`, `@stdd/plugin-worktree`)
-- 設定駆動化レンダラ (`packages/shared-rendering/`)
-- **テストファイル配置の宣言** (`e2e/tests/...`, `<app>/components/*.test.tsx` 等は現状テンプレ内に直接記述)。schema に `tests.layout` を導入するかは Phase 1-B で再評価する
-- サンプルプロジェクト (`examples/`)
-
-これらは Phase 1-B 以降の別 issue / 別 PR で順次追加する。
+- プラグイン → `plugins/`（nextjs-supabase / playwright / worktree）
+- 導入コマンド → `packages/stdd`（`@careerchain/stdd`）
+- **テストファイル配置の宣言** (`e2e/tests/...`, `<app>/components/*.test.tsx` 等はテンプレート内に直接記述)
 
 ---
 

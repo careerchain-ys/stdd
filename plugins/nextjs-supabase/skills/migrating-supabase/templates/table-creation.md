@@ -147,6 +147,6 @@ CREATE TRIGGER update_table_name_updated_at
 □ SELECT/INSERT/UPDATE/DELETE ポリシーがある
 □ service_role ポリシーがある
 □ GRANT ALL TO service_role がある
-□ npm run reset でエラーなし
-□ npm run generate-types で型が生成される
+□ `commands.db_reset`（.stdd.config.yml）でエラーなし
+□ `commands.db_types`（.stdd.config.yml）で型が生成される
 ```
