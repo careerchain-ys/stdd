@@ -28,7 +28,7 @@ How to edit:
 
 - [ ] step 0: Check `.stdd.config.yml` (the common level is assumed)
 - [ ] step 1: Interview about the product concept (copy it to "Product concept" below)
-- [ ] step 2: Generate the application skeleton (stack-specific. Confirm that `apps[].path` / `commands.*` work)
+- [ ] step 2: Generate the application skeleton (stack-specific. Confirm that `apps[].path` / `commands.*` work → set up CI with `setting-up-ci`)
 - [ ] step 3: Design the common level up front (`docs/common/REQUIREMENTS.md` + `ARCHITECTURE.md`. Hypotheses)
 - [ ] step 4: Write the spec of the first feature in forward order ([Feature name])
 - [ ] step 5: Decide the format → tailor the templates (to the "decision log" below)

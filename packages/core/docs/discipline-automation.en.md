@@ -1,4 +1,4 @@
-<!-- translation-of: discipline-automation.md sha256:493df3852e935f977f3a587a5722ef77d195192c3bdaec03527bdf0744e3af55 -->
+<!-- translation-of: discipline-automation.md sha256:544c5dd00f0268ce3e6afcd870e54466b741876f523a03af8fcf04baffdfe645 -->
 > This is a translation. The Japanese original is [discipline-automation.md](./discipline-automation.md).
 
 # Automating disciplines
@@ -135,6 +135,23 @@ run all tests, or runs prefixed with a reason. Tests started inside the pre-push
 not affected. How to select the tests to run from a diff depends on the technology stack, so STDD itself does not provide it
 (provide it as a plugin if needed).
 
+### 3.4 Checks in CI (`ci-check.sh`)
+
+Hooks only work on local agents, so the same checks are run in CI before a merge. STDD divides the work as follows.
+
+| Part | Who takes care of it |
+| --- | --- |
+| What to check | `scripts/ci-check.sh` of the `setting-up-ci` skill. It runs typecheck, lint, test and build from `commands` in every `apps[]` entry, and runs `trace-audit.sh` once |
+| Runtime environment (language versions, dependencies, DB) | The `setting-up-ci` skill inspects the target project and drafts a workflow. If CI already exists, it proposes adding a step instead of replacing it |
+| Conditions for merging (required checks, code owners) | The administrator of the target project sets them. They are permission settings of the repository, so the agent does not change them |
+
+`ci-check.sh` is the last line of defense, so unlike the hooks it fails, rather than passes, when it cannot judge.
+
+- It fails when the configuration file, `apps[].path` or `commands.test` cannot be read, or when the directory of an app does not exist.
+- If an optional command (such as lint) is not set, it shows that the check was not performed.
+- If a check fails, it still runs the rest and lists the failed checks at the end.
+- Whether gaps in the traceability audit cause a failure follows `traceability.enforce` (a failure only with `block`).
+
 ## 4. Mapping of disciplines to automation
 
 The disciplines adopted in each chapter and the means that verify them. When you add a new discipline, add a row here or to the mapping table in the chapter on that mechanism.
@@ -142,6 +159,7 @@ The disciplines adopted in each chapter and the means that verify them. When you
 | Discipline | Means of checking | Part not automated and why |
 | --- | --- | --- |
 | Update the Spec and tests before the implementation | Hook `spec-first-check.sh`. The scope of impact by ID is checked with `trace-audit.sh` | Whether a change alters the behavior in the specification needs judgment |
+| Pass type checks, lint, tests, the build and the traceability audit in CI before merging | `ci-check.sh` (§3.4) | The CI runtime environment depends on the technology stack, so the skill drafts it. Making the check required needs administrator permission, so STDD only shows the steps |
 | Carry IDs through requirements, design, tests and implementation | Check script `trace-audit.sh` (pre-push, CI) | — |
 | The paired document takes up the rows and response codes of a design document with nothing missing and nothing extra | The table matching in `trace-audit.sh` ([`id-chain.en.md`](id-chain.en.md)) | Agreement in meaning (such as a wrongly summarized acceptance criterion) cannot be judged, so it is read in review |
 | Check scripts do not pass on 0 items or on tables they cannot read | Behavior tests (`test/trace-tables.test.sh` and others; `docs/config-driven-authoring.md` §9) | — |

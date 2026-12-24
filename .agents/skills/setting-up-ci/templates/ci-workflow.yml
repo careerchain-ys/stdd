@@ -1,0 +1,33 @@
+# STDD の検査を PR ごとに実行する。何を検査するかは .stdd.config.yml の commands で決まる。
+# <...> は導入先に合わせて置き換える。
+name: stdd
+
+on:
+  # pull_request_target は使わない（外部の PR のコードが、シークレットを読める権限で動くため）
+  pull_request:
+  push:
+    branches: [<project.primary_branch>]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stdd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # この名前を必須チェックに指定する。if や paths で絞らない（スキップされたジョブは合格と扱われ、起動しないと待ち続けるため）
+  stdd-check:
+    name: stdd-check
+    runs-on: ubuntu-latest
+    timeout-minutes: <手元の実行時間の 3 倍ほど>
+    steps:
+      - uses: actions/checkout@<コミット SHA> # <版>
+        with:
+          persist-credentials: false
+      # <言語の準備: 版は導入先のファイル（.nvmrc / .python-version など）から読む>
+      # <依存の導入: ロックファイルのとおりに入れるコマンド（npm ci など）>
+      # <テストに要るサービス: DB の起動と初期化。値はテスト用だけを使い、本番のシークレットは渡さない>
+      - name: STDD の検査
+        # Codex だけを導入しているときは .agents/skills/setting-up-ci/scripts/ci-check.sh
+        run: bash .claude/skills/setting-up-ci/scripts/ci-check.sh

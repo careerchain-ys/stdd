@@ -59,6 +59,7 @@ Check the installer command with `npm test -w @careerchain/stdd` (includes the b
 | Verify the pre-PR review ledger and gate | `bash test/review-gate.test.sh` (choosing reviewers, deriving dispositions, the gate's 3 conditions, and the hook just before `gh pr create`) |
 | Verify detection of overlapping parallel work | `bash test/work-overlap.test.sh` (checks detection of overlap with other worktrees and PRs in progress) |
 | Verify the emergency mode script and hooks | `bash test/work-mode.test.sh` (checks recording the request, declaring and lifting the mode, and the relaxed pre-push) |
+| Verify the checks for CI of downstream projects | `bash test/ci-check.test.sh` (confirms that `ci-check.sh` of `setting-up-ci` fails when a check fails or cannot be judged, and that trailing comments in `.stdd.config.yml` do not change the result) |
 | Verify the discipline hooks | `bash test/agent-scope-guard.test.sh` / `bash test/worktree-lock.test.sh` / `bash test/test-scope-guard.test.sh` (check the limits on reviewer writes, the worktree check, and the suppression of full test runs) |
 | Verify how the review launch method is chosen | `bash test/review-runner.test.sh` (determines whether agent teams are available: env in settings, environment variables, Codex) |
 | Check agent roles | `node --test test/agent-roles.test.mjs` (whether distributed agents have no write tools; the criteria are in `packages/core/docs/skill-and-agent.md`) |

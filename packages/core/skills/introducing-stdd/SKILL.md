@@ -52,7 +52,7 @@ Each step has a "skill to call" and "what to stop and confirm with a human".
 | 2 | Reverse-engineer 1 representative feature | `reverse-engineering-feature-spec` | ★ Spec granularity and scope |
 | 3-4 | Decide the format → tailor the templates | `tailoring-spec-format` | ★★ Format decisions (tailoring) |
 | 5 | Loop through the remaining features in priority order | `reverse-engineering-feature-spec` | ★ Granularity of each feature |
-| 6 | Move to forward operation | `auto-implement` (from here on) | Confirm the introduction is complete |
+| 6 | Move to forward operation. Set up CI first, so that later PRs go through the checks | `setting-up-ci` → `auto-implement` (from here on) | ★ CI draft; confirm the introduction is complete |
 
 After reverse-engineering each feature, check that spec ⇔ test ⇔ implementation are consistent with `verifying-consistency`.
 

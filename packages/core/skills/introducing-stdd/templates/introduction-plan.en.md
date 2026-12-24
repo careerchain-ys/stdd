@@ -43,7 +43,7 @@ Priority order (P0 → P1 → P2). Each feature = `reverse-engineering-feature-s
 
 ### Transition
 
-- [ ] step 6: The specs of all existing features are done → from here on, use `auto-implement` (forward operation)
+- [ ] step 6: The specs of all existing features are done → set up CI (`setting-up-ci`) → from here on, use `auto-implement` (forward operation)
 
 ---
 

@@ -43,7 +43,7 @@
 
 ### 移行
 
-- [ ] step 6: 既存機能の spec が一巡 → 以降は `auto-implement`（順行運用）へ
+- [ ] step 6: 既存機能の spec が一巡 → CI を設定（`setting-up-ci`）→ 以降は `auto-implement`（順行運用）へ
 
 ---
 
