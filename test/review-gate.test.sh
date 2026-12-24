@@ -44,26 +44,26 @@ echo "review-gate tests"
 echo "[処置の導出]"
 new_repo "$TMP_ROOT/derive"
 L derive --role cross --frequency always --impact major --target "src/a.ts"
-assert_contains "常時 × 単一 → 中、プロダクト × 中 × 支障 → 直す" "scope single / likelihood medium / action: fix"
+assert_contains "常時 × 単一 → 中、プロダクト × 中 × 支障 → 直す" "scope single / likelihood medium / disposition: fix"
 L derive --role cross --frequency conditional --impact major --target "src/a.ts"
-assert_contains "条件付き × 単一 → 低、プロダクト × 低 × 支障 → 起票" "likelihood low / action: file"
+assert_contains "条件付き × 単一 → 低、プロダクト × 低 × 支障 → 起票" "likelihood low / disposition: file"
 L derive --role cross --frequency conditional --impact major --target "src/a.ts, src/b.ts"
-assert_contains "影響先が 2 つ以上なら範囲は複数" "scope multiple / likelihood medium / action: fix"
+assert_contains "影響先が 2 つ以上なら範囲は複数" "scope multiple / likelihood medium / disposition: fix"
 L derive --role cross --frequency rare --impact minor --target "認可の判定"
-assert_contains "全体の語を含めば範囲は全体（稀 × 全体 → 中 → 見送り可）" "scope global / likelihood medium / action: may-defer"
+assert_contains "全体の語を含めば範囲は全体（稀 × 全体 → 中 → 見送り可）" "scope global / likelihood medium / disposition: may-defer"
 L derive --role cross --frequency always --impact minor --target "docs/common/REQUIREMENTS.md"
-assert_contains "全体のパスを含めば範囲は全体（高 × 軽微 → 起票）" "scope global / likelihood high / action: file"
+assert_contains "全体のパスを含めば範囲は全体（高 × 軽微 → 起票）" "scope global / likelihood high / disposition: file"
 L derive --role cross --frequency rare --impact critical --target "src/a.ts"
-assert_contains "致命は起こりやすさに関わらず直す" "action: fix"
+assert_contains "致命は起こりやすさに関わらず直す" "disposition: fix"
 L derive --role security --impact minor --target "src/a.ts" --evidence 4
-assert_contains "セキュリティは頻度を見ず、軽微でも起票" "likelihood - / action: file"
+assert_contains "セキュリティは頻度を見ず、軽微でも起票" "likelihood - / disposition: file"
 L add --id X --role security --frequency rare --impact minor --trigger t --target src/a.ts --evidence 4
 assert_rc "セキュリティの指摘に頻度を書けば拒否する" 1
 
 H2="$TMP_ROOT/harness"; new_repo "$H2"
 ( cd "$H2" && git checkout -q main && git checkout -qb claude/harness && mkdir -p .claude/skills/x && echo a > .claude/skills/x/SKILL.md && git add -A && git commit -qm harness-only )
 D="$H2"; L derive --role cross --frequency conditional --impact major --target "src/a.ts, src/b.ts"
-assert_contains "差分がハーネスだけなら種別はハーネス（中 × 支障 → 見送り可）" "kind harness / scope multiple / likelihood medium / action: may-defer"
+assert_contains "差分がハーネスだけなら種別はハーネス（中 × 支障 → 見送り可）" "kind harness / scope multiple / likelihood medium / disposition: may-defer"
 
 C="$TMP_ROOT/config"; new_repo "$C" "" $'review:\n  global_words: "決済"\n  harness_paths: "^src/"'
 D="$C"; L derive --role cross --frequency rare --impact major --target "決済の画面"
@@ -80,7 +80,7 @@ EXPECTED='Likelihood (frequency x scope)
   always       global:high multiple:high single:medium
   conditional  global:high multiple:medium single:low
   rare         global:medium multiple:low single:low
-Action (kind x likelihood x impact)
+Disposition (kind x likelihood x impact)
   product high critical:fix major:fix minor:file
   product medium critical:fix major:fix minor:may-defer
   product low critical:fix major:file minor:may-defer
@@ -129,26 +129,26 @@ echo "[台帳への記録]"
 D="$TMP_ROOT/derive"
 L round start --independent yes
 L add --id R1-cq-1 --role code-quality --trigger "空の入力" --frequency always --impact major --target src/a.ts --evidence 3
-assert_contains "コードの担当の「直す」は、実行で確かめていなければ（段 3 以下）未確認にする" "action: unconfirmed"
+assert_contains "コードの担当の「直す」は、実行で確かめていなければ（段 3 以下）未確認にする" "disposition: unconfirmed"
 L raise --id R1-cq-1 --evidence 2
 assert_rc "確信の段階は下げられない" 1
 L raise --id R1-cq-1 --evidence 4
-assert_contains "実行で確かめたら（段 4）直すになる" "action: fix"
+assert_contains "実行で確かめたら（段 4）直すになる" "disposition: fix"
 L add --id R1-cq-2 --role code-quality --trigger "空の入力" --frequency conditional --impact major --target src/a.ts --evidence 2
-assert_contains "コードの担当でも「直す」以外は段 2 のまま載せる" "action: file"
+assert_contains "コードの担当でも「直す」以外は段 2 のまま載せる" "disposition: file"
 L derive --role test --frequency always --impact major --target src/a.ts --evidence 3
-assert_contains "derive も同じ規則で未確認を出す（Phase 2.5 のレビュー）" "action: unconfirmed"
+assert_contains "derive も同じ規則で未確認を出す（Phase 2.5 のレビュー）" "disposition: unconfirmed"
 L derive --role requirements --frequency always --impact major --target docs/a/REQUIREMENTS.md --evidence 2
-assert_contains "Spec の担当は段 2 でも直すになる" "action: fix"
+assert_contains "Spec の担当は段 2 でも直すになる" "disposition: fix"
 L add --id R1-cross-1 --role cross --trigger "空の入力" --frequency conditional --impact minor --target src/a.ts --evidence 2
 assert_rc "横断の担当は段 2 でも載せられる" 0
-assert_contains "処置を表示する" "action: may-defer"
+assert_contains "処置を表示する" "disposition: may-defer"
 L add --id R1-cross-1 --role cross --trigger x --frequency always --impact minor --target src/a.ts --evidence 2
 assert_rc "同じ ID は二重に載せない" 1
 L raise --id R1-cross-1 --impact minor --frequency rare
 assert_rc "4 項目は下げられない" 1
 L raise --id R1-cross-1 --impact critical
-assert_contains "4 項目を上げると処置を導き直す" "action: fix"
+assert_contains "4 項目を上げると処置を導き直す" "disposition: fix"
 L raise --id R1-cross-1 --impact minor
 assert_rc "影響だけを下げる raise も拒否する" 1
 L raise --id R1-cross-1 --frequency rare
@@ -200,8 +200,8 @@ for r in $(lines_of launch); do [ "$r" = cross ] && L report --role cross --ids 
 L round end
 L gate
 assert_rc "直す・起票が残っていれば不合格" 1
-assert_contains "直すの指摘を知らせる" "Condition 2: the action for R1-cross-1 is fix"
-assert_contains "起票の指摘を知らせる" "Condition 2: the action for R1-cross-2 is file"
+assert_contains "直すの指摘を知らせる" "Condition 2: the disposition for R1-cross-1 is fix"
+assert_contains "起票の指摘を知らせる" "Condition 2: the disposition for R1-cross-2 is file"
 printf '%s' "$OUT" | grep -q "R1-cross-3" && ng "見送り可は条件にしない" || ok "見送り可は条件にしない"
 L filed --id R1-cross-2 --issue 12
 commit "fix"; L fixed --id R1-cross-1 --commit HEAD
@@ -218,7 +218,7 @@ L filed --id R1-cross-1 --issue 3
 L filed --id R1-cross-2 --issue 4
 L gate
 assert_rc "処置が直すの指摘を起票済みにしても不合格" 1
-assert_contains "直すの指摘を知らせる" "Condition 2: the action for R1-cross-1 is fix"
+assert_contains "直すの指摘を知らせる" "Condition 2: the disposition for R1-cross-1 is fix"
 L fixed --id R1-cross-1 --commit HEAD
 assert_rc "レビューした時点のコミットを修正のコミットにできない" 1
 L fixed --id R1-cross-1 --commit HEAD~1
@@ -299,7 +299,7 @@ for t in "src/session.ts" "src/permissions/list.ts" "sessional"; do
     assert_contains "パスや別の語の一部は全体の語として数えない: $t" "scope single"
 done
 L derive --role cross --frequency 条件付き --impact 支障 --target "src/a.ts"
-assert_contains "日本語の値も受け付け、英語に揃える" "likelihood low / action: file"
+assert_contains "日本語の値も受け付け、英語に揃える" "likelihood low / disposition: file"
 L derive --role cross --frequency often --impact major --target "src/a.ts"
 assert_rc "知らない値は拒否する" 1
 
@@ -322,12 +322,12 @@ esac; done
 assert_rc "英語の報告の末尾の行も読む" 0
 L round end
 L gate
-assert_contains "日本語の台帳の「直す」が残っていれば不合格" "Condition 2: the action for R1-cross-1 is fix"
+assert_contains "日本語の台帳の「直す」が残っていれば不合格" "Condition 2: the disposition for R1-cross-1 is fix"
 printf '%s' "$OUT" | grep -qE "R1-cross-[234]|R1-cq-1" && ng "日本語の台帳の起票済み・見送り・未確認は条件にしない" || ok "日本語の台帳の起票済み・見送り・未確認は条件にしない"
 L raise --id R1-cross-1 --frequency rare
 assert_rc "日本語の値で載せた指摘も下げられない" 1
 L raise --id R1-cross-3 --impact critical
-assert_contains "日本語の値で載せた指摘も上げられる" "action: fix"
+assert_contains "日本語の値で載せた指摘も上げられる" "disposition: fix"
 ( cd "$D" && echo fix >> src/a.ts && git add -A && git commit -qm fix )
 printf 'state\tR1-cross-1\t修正済み\t%s\n' "$(git -C "$D" rev-parse HEAD)" >> "$LF"
 L fixed --id R1-cross-3 --commit HEAD

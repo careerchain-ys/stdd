@@ -5,7 +5,7 @@
 # Discipline (reviewing-changes skill, docs/review-process.md): create a PR only after it passes review. This is the only gate,
 #   and it checks only the following three conditions. Tests and automated checks are left to CI; completing them locally is not a condition.
 #   1. The content of the PR is reviewed (the reviewed commit is an ancestor of HEAD, and later commits are only fixes that fixed findings point to)
-#   2. No finding that must be fixed remains (every finding with the action "fix" is fixed, and every "file" has an issue)
+#   2. No finding that must be fixed remains (every finding with the disposition "fix" is fixed, and every "file" has an issue)
 #   3. No finding is missing from the record (every finding ID at the end of the reviewer reports is in the ledger)
 #   The decision itself is made by reviewing-changes/scripts/review-ledger.sh gate. This hook only calls it.
 #
