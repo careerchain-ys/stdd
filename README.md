@@ -1,125 +1,128 @@
+<!-- translation-of: README.ja.md sha256:5a493368329965344a76e0008bc223552a5a58549ed99bae1be79ca57b7ee526 -->
+English | [日本語](README.ja.md)
+
 # STDD (Spec and Test Driven Development)
 
 [![npm version](https://img.shields.io/npm/v/@careerchain/stdd)](https://www.npmjs.com/package/@careerchain/stdd)
 [![npm downloads](https://img.shields.io/npm/dm/@careerchain/stdd)](https://www.npmjs.com/package/@careerchain/stdd)
 [![license](https://img.shields.io/npm/l/@careerchain/stdd)](LICENSE)
 
-STDD は、AI エージェントと人間の開発者が協働して仕様駆動・テスト駆動でソフトウェアを開発するための **方法論・テンプレート・skill / agent 群** を提供する OSS プロジェクトです。
+STDD is an open source project that provides a **methodology, templates, and a set of skills and agents** for AI agents and human developers to build software together, driven by specs and tests.
 
 ```bash
-npx @careerchain/stdd init   # 既存・新規どちらのプロジェクトにも STDD を導入
+npx @careerchain/stdd init   # Introduce STDD into an existing or new project
 ```
 
-「**Spec → Test → Implementation**」を一方向に流す開発フローを軸に、Spec / Plan / Test / Code の整合性を AI エージェントが継続的に検証することで、プロジェクトの規模が拡大し、開発が長期にわたり継続しても、一貫したドキュメントとプロジェクトが両立できる開発体験を目指しています。
+The development flow runs in one direction, "**Spec → Test → Implementation**", and AI agents continuously verify that Spec, Plan, Test and Code are consistent. The aim is a development experience in which consistent documents and the project can coexist, even as the project grows and development continues over a long period.
 
 ---
 
-## STDD の始め方
+## Getting started with STDD
 
-**新規・既存のどちらでも手順は同じ**です。STDD を導入して Claude Code または Codex に「導入して」と伝えるだけ。
-新規 / 既存の判定はルータースキル (`setup-stdd`) が自動で行い、適切な駆動スキルへ振り分けます。
+**The steps are the same for new and existing projects.** Install STDD and tell Claude Code or Codex to set it up.
+The router skill (`setup-stdd`) determines automatically whether the project is new or existing, and hands over to the matching driver skill.
 
 ```bash
-cd my-project                 # 既存プロジェクト、または新規の空ディレクトリ
-npx @careerchain/stdd init    # ① STDD 一式を導入（既定で Claude/Codex 両対応。--agent claude|codex|both）
-claude                        # ② Claude Code（または codex）を起動
-# ③ 「STDD を導入して」と伝える
+cd my-project                 # An existing project, or a new empty directory
+npx @careerchain/stdd init    # (1) Install the STDD set (both Claude and Codex by default. --agent claude|codex|both)
+claude                        # (2) Start Claude Code (or codex)
+# (3) Say "Set up STDD"
 ```
 
-3 ステップの内訳:
+What the 3 steps do:
 
-1. **`npx @careerchain/stdd init`** — 選んだエージェントのビューと `.stdd.config.yml`・`docs/` を**現在のディレクトリ**に配置します（`--agent claude|codex|both`、既定 both）。Claude ビューは `.claude/`（skill / agent / hook / settings）、Codex ビューは `.agents/skills`・`.codex/`（agents / hooks / config）と `AGENTS.md`（spec-first ルール注入）。いずれもファイル単位で**非破壊マージ**（既存設定やユーザー自作ファイルを汚染しない／`settings.json` は deep-merge・`AGENTS.md` はマーカーブロックのみ更新）。導入物は manifest（`.claude/.stdd/manifest.json` / `.stdd/codex-manifest.json`）で STDD 由来と判別できます。
-2. **`claude`（または `codex`）** — AI コーディングエージェントを起動します。
-3. **「STDD を導入して」** — `setup-stdd` ルーターがコードの有無を調べ、確認のうえ次へ委譲します。
+1. **`npx @careerchain/stdd init`** — places the views for the selected agents, `.stdd.config.yml` and `docs/` in the **current directory** (`--agent claude|codex|both`, default both). The Claude view is `.claude/` (skills / agents / hooks / settings). The Codex view is `.agents/skills`, `.codex/` (agents / hooks / config) and `AGENTS.md` (the spec-first rule is injected). Everything is **merged non-destructively**, file by file (existing settings and files you wrote are not polluted; `settings.json` is deep-merged, and only the marker block of `AGENTS.md` is updated). A manifest (`.claude/.stdd/manifest.json` / `.stdd/codex-manifest.json`) identifies what came from STDD.
+2. **`claude` (or `codex`)** — starts the AI coding agent.
+3. **"Set up STDD"** — the `setup-stdd` router checks whether there is code, confirms with you, and delegates as follows.
 
-| 判定 | 委譲先スキル | 駆動するフロー | 手順ガイド |
+| Verdict | Skill it delegates to | Flow it drives | Guide |
 | --- | --- | --- | --- |
-| **新規**（コードなし） | `starting-new-with-stdd` | アプリ骨組み → common 設計 → 最初の feature → フォーマット策定 → feature ループ | [`guide-for-new-project.md`](packages/core/docs/guide-for-new-project.md) |
-| **既存**（コードあり） | `introducing-stdd` | 共通spec 逆生成 → 機能インベントリ → 代表機能リバース → フォーマット策定 → 機能ループ → 順行運用 | [`guide-for-existing-project.md`](packages/core/docs/guide-for-existing-project.md) |
+| **New** (no code) | `starting-new-with-stdd` | App scaffold → common design → first feature → format decisions → feature loop | [`guide-for-new-project.en.md`](packages/core/docs/guide-for-new-project.en.md) |
+| **Existing** (has code) | `introducing-stdd` | Reverse-engineer the common spec → feature inventory → reverse-engineer a representative feature → format decisions → feature loop → forward operation | [`guide-for-existing-project.en.md`](packages/core/docs/guide-for-existing-project.en.md) |
 
-進捗は `docs/common/plans/`（新規=`stdd-bootstrap.md` / 既存=`stdd-introduction.md`）に保持され、セッションを跨いで再開できます。
-新規 / 既存が明確な場合は、ルーターを介さず `starting-new-with-stdd` / `introducing-stdd` を直接指名しても構いません。
+Progress is kept in `docs/common/plans/` (new = `stdd-bootstrap.md` / existing = `stdd-introduction.md`), so you can resume across sessions.
+If it is clear whether the project is new or existing, you can also name `starting-new-with-stdd` / `introducing-stdd` directly without going through the router.
 
-### 以前の版から更新するとき
+### Updating from an earlier version
 
-`npx @careerchain/stdd init` を再実行すると、配布から外れたファイルは、編集していなければ削除され、編集していれば残して報告されます。
-要件・技術設計・PLAN の writer と `implementer` の agent は配布をやめ、メインのセッションが skill を使って書く形に変わりました
-（[`skill-and-agent.md`](packages/core/docs/skill-and-agent.md)）。編集していて残った `requirements-writer` / `tech-specs-writer` /
-`plan-writer` / `implementer` の定義は `auto-implement` から呼ばれないので、不要なら削除してください。
+When you run `npx @careerchain/stdd init` again, files that are no longer distributed are deleted if you have not edited them, and kept and reported if you have.
+The writer agents for requirements, technical design and PLAN, and the `implementer` agent, are no longer distributed. The main session now writes using skills
+([`skill-and-agent.en.md`](packages/core/docs/skill-and-agent.en.md)). If definitions of `requirements-writer` / `tech-specs-writer` /
+`plan-writer` / `implementer` remain because you edited them, `auto-implement` does not call them, so delete them if you do not need them.
 
 ---
 
-## ディレクトリ構成
+## Directory structure
 
 ```
 stdd/
-├── README.md                  # 本ファイル
-├── AGENTS.md                  # AI エージェント設定（agents.md 標準準拠）
+├── README.md / README.ja.md   # This file (English / Japanese)
+├── AGENTS.md                  # AI agent configuration (follows the agents.md standard)
 ├── LICENSE                    # Apache License 2.0
-├── NOTICE                     # 著作権表記
+├── NOTICE                     # Copyright notice
 ├── packages/
-│   ├── core/                  # SSoT（エージェント非依存）— 各ビューの生成元
-│   │   ├── docs/  schema/     # 方法論 / 導入ガイド / JSON Schema
-│   │   └── skills/ agents/ hooks/ rules/  # skill / agent / hook / spec-first ルール
-│   └── stdd/                  # 導入 CLI（npm パッケージ `@careerchain/stdd`）
+│   ├── core/                  # SSoT (agent-independent) — source for generating each view
+│   │   ├── docs/  schema/     # Methodology / introduction guides / JSON Schema
+│   │   └── skills/ agents/ hooks/ rules/  # skills / agents / hooks / spec-first rule
+│   └── stdd/                  # Introduction CLI (npm package `@careerchain/stdd`)
 ├── scripts/
-│   └── build-adapters.mjs     # core → 各エージェントビュー生成器（--check でドリフト検査）
-├── templates/                 # 参照用プロジェクトテンプレート
-│   ├── minimal/               # 最小構成テンプレート
-│   └── nextjs-supabase-starter/ # Next.js + Supabase スターター（プラグイン同梱）
-├── plugins/                   # 技術スタック別プラグイン
-│   ├── nextjs-supabase/       # Next.js + Supabase 向け skill
-│   ├── playwright/            # Playwright E2E 向け skill
-│   └── worktree/              # git worktree + devcontainer 向け skill
-├── .claude/                   # Claude ビュー（core から生成・committed）: agents / skills / hooks / rules
-├── .agents/skills/            # Codex ビュー: skills（同一 SKILL.md 標準・生成）
-├── .codex/                    # Codex ビュー: agents(TOML) / hooks / config（生成）
-└── docs/                      # 方針・オーサリング規約・設計メモ
+│   └── build-adapters.mjs     # Generator from core to each agent view (--check detects drift)
+├── templates/                 # Project templates for reference
+│   ├── minimal/               # Minimal template
+│   └── nextjs-supabase-starter/ # Next.js + Supabase starter (plugins included)
+├── plugins/                   # Plugins by technology stack
+│   ├── nextjs-supabase/       # Skills for Next.js + Supabase
+│   ├── playwright/            # Skills for Playwright E2E
+│   └── worktree/              # Skills for git worktree + devcontainer
+├── .claude/                   # Claude view (generated from core, committed): agents / skills / hooks / rules
+├── .agents/skills/            # Codex view: skills (same SKILL.md standard, generated)
+├── .codex/                    # Codex view: agents (TOML) / hooks / config (generated)
+└── docs/                      # Policies, authoring conventions, design notes
 ```
 
-`.claude/` ・ `.agents/` ・ `.codex/` は `packages/core/` から `scripts/build-adapters.mjs` が生成する committed 生成物です（編集は core 側で行い、`npm run check:adapters` でドリフトを検査）。各プラグインディレクトリには `plugin.json`（プラグインメタデータ）と `skills/` が含まれます。プラグインの分離方針は [`docs/plugin-separation-policy.md`](docs/plugin-separation-policy.md) を参照してください。
+`.claude/`, `.agents/` and `.codex/` are committed artifacts that `scripts/build-adapters.mjs` generates from `packages/core/` (edit on the core side, and check for drift with `npm run check:adapters`). Each plugin directory contains `plugin.json` (plugin metadata) and `skills/`. For the plugin separation policy, see [`docs/plugin-separation-policy.md`](docs/plugin-separation-policy.md).
 
 ---
 
-## 関連ドキュメント
+## Related documents
 
-**導入ガイド（ユースケース別）**
+**Introduction guides (by use case)**
 
-- [`packages/core/docs/guide-for-new-project.md`](packages/core/docs/guide-for-new-project.md) — 新規プロジェクトの立ち上げ（最初から順行）
-- [`packages/core/docs/guide-for-existing-project.md`](packages/core/docs/guide-for-existing-project.md) — 既存プロジェクトへの導入（遡行ブートストラップ → 順行）
+- [`packages/core/docs/guide-for-new-project.en.md`](packages/core/docs/guide-for-new-project.en.md) — bootstrapping a new project (forward from the start)
+- [`packages/core/docs/guide-for-existing-project.en.md`](packages/core/docs/guide-for-existing-project.en.md) — introduction to an existing project (retroactive bootstrap → forward)
 
-**方法論**
+**Methodology**
 
-- [`packages/core/docs/stdd-methodology.md`](packages/core/docs/stdd-methodology.md) — STDD 方法論（Spec 起点の一方向フロー・Spec の 2 階層構造・テスト戦略・開発フロー図）
+- [`packages/core/docs/stdd-methodology.en.md`](packages/core/docs/stdd-methodology.en.md) — the STDD methodology (one-way flow starting from the Spec, two-level Spec structure, test strategy, development flow diagrams)
 
-**開発・運用の参考**
+**Reference for development and operation**
 
-- [`AGENTS.md`](AGENTS.md) — AI エージェント向けのプロジェクト情報
-- [`packages/core/README.md`](packages/core/README.md) — core パッケージ・`.stdd.config.yml` の詳細
-- [`docs/plugin-separation-policy.md`](docs/plugin-separation-policy.md) — プラグイン分離方針・core skill 一覧
-- [`docs/config-driven-authoring.md`](docs/config-driven-authoring.md) — skill / agent / hook の設定駆動オーサリング規約
-- [`SECURITY.md`](SECURITY.md) — セキュリティ脆弱性の報告経路
-
----
-
-## 現状の制約
-
-- **対象は「ブラウザで操作する Web アプリ」に限定**しています。方法論・テンプレート自体は技術スタック非依存で、任意の Web フレームワーク（Next.js / Rails / Django / Laravel など）で立ち上げられますが、QA フローのブラウザ動作確認（Playwright MCP）やワイヤーフレーム / UI キャプチャが**ブラウザ UI を前提**とするため、ネイティブモバイルアプリ（React Native 等）や UI を持たない CLI / バックエンド専用サービスは現状の主対象外です。
-- **方法論としての適用限界**があります。STDD は既定で品質を優先するため、要件が頻繁に変わる段階や速度が求められる段階では負担が大きくなります。速さが必要な場面のための緊急モード（ユーザーが明示したときだけ入る）と、STDD をそのまま当てるべきでない局面の判断の目安は [`作業モードと適用限界`](packages/core/docs/work-modes-and-limits.md) にまとめています。
-- 公式に対応している AI エージェントは **Claude Code** と **OpenAI Codex** です。単一の SSoT（`packages/core`）から各エージェントのネイティブ形式（Claude=`.claude/`、Codex=`.agents/skills`・`.codex/`・`AGENTS.md`）を生成します。`npx @careerchain/stdd init --agent claude|codex|both`（既定 both）で選択できます。Claude Code では Opus 5.6（別名 `opus`）を既定のモデルとし、v2.1.354 以降を推奨します（詳細は [`model-selection.md`](packages/core/docs/model-selection.md)）。他エージェントも agents.md 標準の `AGENTS.md` を提供しているため随時対応を検討中です。
+- [`AGENTS.md`](AGENTS.md) — project information for AI agents
+- [`packages/core/README.en.md`](packages/core/README.en.md) — the core package and details of `.stdd.config.yml`
+- [`docs/plugin-separation-policy.md`](docs/plugin-separation-policy.md) — plugin separation policy and list of core skills
+- [`docs/config-driven-authoring.md`](docs/config-driven-authoring.md) — conventions for config-driven authoring of skills / agents / hooks
+- [`SECURITY.en.md`](SECURITY.en.md) — how to report security vulnerabilities
 
 ---
 
-## コントリビューションについて
+## Current limitations
 
-本リポジトリは **read-only 配布** です。外部からの Issue / Pull Request / コミュニティ貢献は受け付けていません（Apache License 2.0 の範囲で自由に fork・利用できます）。
-
-例外として、**セキュリティ脆弱性の報告のみ** [`SECURITY.md`](SECURITY.md) に記載の GitHub Private Vulnerability Reporting 経由で受け付けます。
+- **The scope is limited to "web apps operated in a browser".** The methodology and templates themselves do not depend on a technology stack, and you can bootstrap with any web framework (Next.js / Rails / Django / Laravel, etc.). However, browser checks in the QA flow (Playwright MCP), wireframes and UI captures **assume a browser UI**, so native mobile apps (React Native, etc.) and CLIs or backend-only services without a UI are currently outside the main scope.
+- **The methodology has limits of applicability.** STDD prioritizes quality by default, so the burden is heavy at stages where requirements change often or speed is needed. [`Work modes and limits`](packages/core/docs/work-modes-and-limits.en.md) describes emergency mode, for situations that need speed (entered only when the user explicitly says so), and guides for judging when STDD should not be applied as is.
+- The officially supported AI agents are **Claude Code** and **OpenAI Codex**. The native format of each agent (Claude = `.claude/`, Codex = `.agents/skills`, `.codex/` and `AGENTS.md`) is generated from a single SSoT (`packages/core`). Select with `npx @careerchain/stdd init --agent claude|codex|both` (default both). For Claude Code, Opus 5.6 (alias `opus`) is the default model, and v2.1.354 or later is recommended (details in [`model-selection.en.md`](packages/core/docs/model-selection.en.md)). Support for other agents is under consideration as needed, since `AGENTS.md`, which follows the agents.md standard, is also provided.
 
 ---
 
-## ライセンス
+## Contributing
+
+This repository is **distributed read-only**. Issues, pull requests and community contributions from outside are not accepted (you are free to fork and use it within the terms of the Apache License 2.0).
+
+The one exception is **reports of security vulnerabilities**, which are accepted through GitHub Private Vulnerability Reporting as described in [`SECURITY.en.md`](SECURITY.en.md).
+
+---
+
+## License
 
 [Apache License 2.0](LICENSE)
 
-著作権表記は [`NOTICE`](NOTICE) を参照してください。
+For the copyright notice, see [`NOTICE`](NOTICE).

@@ -338,13 +338,17 @@ node --test test/doc-structure.test.mjs
 
 ## 13. 原文の言語
 
+会話はユーザーが話しかけた言語、成果物（Spec・PLAN・PR・issue・計測の報告）は `project.language` で書く。英語で指示しても、
+日本語のプロジェクトの Spec を日本語に保つためである。STDD 自身の原文の言語は次のとおり。
+
 | 対象 | 原文 | 理由 |
 | --- | --- | --- |
 | skill・agent・rule・`AGENTS.md` | 英語 1 本 | 読むのは AI で、2 言語を保つと規則が食い違う |
 | skill の `when_to_use` | 英語。日本語の起動の語を併記する | 日本語の依頼でも同じように起動させる |
 | フックと同梱スクリプト（コメント・メッセージ・内部の値） | 英語 1 本 | §9 |
 | テンプレート・例・設定の雛形 | 日英の 2 版 | §12 |
-| 人向けドキュメント | 日本語が原文、英語が翻訳版 | |
+| 人向けドキュメント | 日本語が原文、英語が翻訳版 | §14 |
+| `stdd init` の表示とエラー | 日英の 2 版（`packages/stdd/src/messages.ts`） | 人が直接読むので、導入に使う言語に合わせる |
 | `docs/` とこのリポジトリのテスト・道具 | 日本語 | 配布しない |
 
 - skill の出力の例は英語で書く。日本語のプロジェクトでは、常時読み込まれる rule「Language」に従って AI が訳す。
@@ -357,4 +361,19 @@ node --test test/doc-structure.test.mjs
 ```bash
 node --test test/harness-language.test.mjs
 node --test test/output-language.test.mjs
+```
+
+## 14. 人向けドキュメントの英語版を原文に追随させる
+
+- 日本語版が原文である。先に日本語版を直し、同じ変更を英語版に入れる。
+- 英語版は `<名前>.en.md` に置く。README だけは、GitHub と npm が `README.md` を表示するので、`README.md` を英語、`README.ja.md` を日本語にする。
+- 対象は `packages/core/docs/`、`packages/core/README.md`、`SECURITY.md`、ルートと `packages/stdd` の README。文書を足したら英語版も足す。
+- 英語版の 1 行目に原文のハッシュを記録する。英語版を直したら記録し直す。直さずに記録だけを更新しない（ずれを見つけられなくなるため）。
+- 英語版からのリンクは、英語版がある文書なら英語版を指す。
+
+### 14.1 検証
+
+```bash
+npm run check:doc-translations
+node --test test/doc-translations.test.mjs
 ```
